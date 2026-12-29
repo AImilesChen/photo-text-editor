@@ -67,5 +67,18 @@
 <label id="quality-row" hidden>JPG quality (%)<input type="number" id="quality" min="10" max="100" value="92"></label>
 <button class="btn primary" id="download">Download PNG</button></div>
 </div></aside></div>
+<section id="results-page" aria-labelledby="results-heading" hidden>
+<div class="results-top"><button id="return-edit">← Back to editor</button><button id="drafts">History</button></div>
+<h2 id="results-heading" tabindex="-1">Results</h2>
+<div id="render-task" role="status">
+ <div class="task-head"><span id="render-label">Preparing image…</span><span id="render-count"></span></div>
+ <div class="progress-track"><progress id="render-progress" aria-label="Generation progress"></progress></div>
+ <button id="cancel-render">Cancel</button>
+</div>
+<div id="gallery" hidden>
+ <div id="result-cards"></div>
+ <div class="gallery-actions"><button id="start-over">New image</button><button id="download-all" class="btn primary">Download all</button></div>
+</div>
+</section>
 <div class="editor-reset"><button id="clear">← Clear image</button><button id="finish">← New image</button><span>Images stay in your browser.</span></div>
 <div class="strip"><span>Local development · No credits used</span><span>Images stay on this computer. <button class="underline" data-info="privacy">How it works</button></span></div></section>

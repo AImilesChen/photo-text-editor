@@ -21,6 +21,7 @@ function put(name,data){
 const copy=name=>put(name,fs.readFileSync('dist/'+name))
 const enhanced=browserModels(put)
 copy('assets/quick-lines.mjs')
+copy('assets/results.mjs')
 if(!enhanced)copy('assets/photo-lines.mjs')
 for(const name of ['favicon.ico','og-image.png'])copy(name)
 for(const d of ['ocr','assets/fonts','assets']){
@@ -39,6 +40,7 @@ const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
 let app=get('assets/app.mjs')
+ .replace("'./results.mjs'",`'./results.mjs?v=${files['assets/results.mjs'].slice(0,12)}'`)
  .replace("'./quick-lines.mjs'",`'./quick-lines.mjs?v=${files['assets/quick-lines.mjs'].slice(0,12)}'`)
  .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
  if(title==='Image privacy'||title==='Use your own images')id('dialogbody').insertAdjacentHTML('beforeend','<p class="notice-links">${legalLinks}</p>')`)

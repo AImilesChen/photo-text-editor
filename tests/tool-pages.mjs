@@ -47,6 +47,9 @@ try{
    await p.fill('#color','#ffecc1')
   }
   await p.click('#add');await p.click('#generate')
+  await p.waitForSelector('#gallery:visible')
+  assert.equal(await p.locator('.result-thumb').count(),i===9?1:4)
+  await p.locator('.result-thumb').first().click()
   await p.waitForSelector('#result:visible')
   const slider=p.locator('#sheet .photo-reveal input')
   await slider.focus()

@@ -1,3 +1,4 @@
+import {layouts,bundle,saveFile} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
 import {suggest,detected,direction} from './typography.mjs'
@@ -91,6 +92,9 @@ recent.id='recent';recent.className='recent-button'
 recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg> <span>History</span>'
 recent.setAttribute('aria-label','History for this image')
 rail.append(recent)
+const galleryLink=document.createElement('button')
+galleryLink.id='all-results';galleryLink.textContent='← Results'
+rail.prepend(galleryLink)
 const editScan=id('edit-scan')
 function showScan(open){
  id('scan-options').hidden=!open
@@ -225,6 +229,7 @@ function stop(){
  setBusy(null)
 }
 function reset(){
+ leaveResults()
  revisions.length=0;settings(false);stop();epoch++;original=output=background=resize=null
  setPair(false)
  id('type').open=false
@@ -621,7 +626,7 @@ function paintResult(v,clean=false){
  id('before').classList.toggle('chosen',!clean&&v===0);id('after').classList.toggle('chosen',v===100)
 }
 const useImage=async file=>{
- if(!file||busy)return
+ if(!file||busy||editor.dataset.results)return
  if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>8388608){say('Choose another image','Choose a JPG, PNG or WebP file up to 8 MB.');return}
  prepareFonts()
  const seq=++epoch
@@ -865,6 +870,118 @@ function review(indexes){
  ok.onclick=()=>{dialog.close();generate(true)}
  body.append(ok)
 }
+// A separate view in this tab keeps the user's photo out of URLs and storage.
+let versions=[],selectedVersion=0,returnURL='',exporting=false
+const resultPage=id('results-page'),cards=id('result-cards')
+const suffix=i=>'ABCD'[i]
+const resultName=i=>'Result '+suffix(i)
+const originalTitle=document.title
+const nextPaint=()=>new Promise(resolve=>{
+ if(document.hidden)return resolve()
+ const timer=setTimeout(resolve,120)
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve()}))
+})
+function leaveResults(){
+ if(!editor.dataset.results)return
+ delete editor.dataset.results
+ resultPage.hidden=true
+ document.title=originalTitle
+ if(location.hash==='#results')window.history.replaceState(null,'',returnURL||location.pathname+location.search)
+ cards.replaceChildren();versions=[];selectedVersion=0
+}
+function resultView(view){
+ editor.dataset.results=view
+ const running=view==='progress'
+ resultPage.hidden=view==='detail'
+ id('render-task').hidden=!running
+ id('gallery').hidden=running
+ id('drafts').hidden=running
+ id('results-heading').textContent=running?'Generating…':'Results'
+ document.title=(running?'Generating…':view==='detail'?resultName(selectedVersion):'Results')+' | Photo Text Editor'
+ if(view!=='detail')id('results-heading').focus({preventScroll:true})
+ window.scrollTo({top:0,behavior:'instant'})
+}
+function progress(label,done,total){
+ id('render-label').textContent=label
+ const bar=id('render-progress')
+ bar.max=total
+ bar.parentElement.toggleAttribute('data-waiting',done===0)
+ if(done===0)bar.removeAttribute('value')
+ else bar.value=done
+ id('render-count').textContent=done?done+' / '+total:''
+}
+function backToEditor(){
+ if(editor.dataset.results==='progress'){
+  stop();leaveResults();sync();message('Generation cancelled.')
+  id('generate').focus()
+ }else if(output)id('again').click()
+}
+action('return-edit',backToEditor)
+action('cancel-render',backToEditor)
+action('start-over',reset)
+action('drafts',()=>recent.click())
+window.addEventListener('popstate',()=>{
+ if(editor.dataset.results&&location.hash!=='#results')backToEditor()
+ else if(!editor.dataset.results&&location.hash==='#results')window.history.replaceState(null,'',location.pathname+location.search)
+})
+if(location.hash==='#results')window.history.replaceState(null,'',location.pathname+location.search)
+function drawVersion(context,i){
+ context.putImageData(background.image,0,0)
+ for(const b of versions[i])if(!b.erase)typeset(context,b)
+}
+function compareVersion(i){
+ selectedVersion=i
+ resultView('detail')
+ zoom=1;setPair(false);fit()
+ drawVersion(ctx,i)
+ output=ctx.getImageData(0,0,canvas.width,canvas.height)
+ splitPixel=null;paintResult(50)
+ $('#result h2').textContent=resultName(i)
+ id('all-results').focus({preventScroll:true})
+}
+action('all-results',()=>{
+ setPair(false);resultView('grid')
+ cards.children[selectedVersion]?.querySelector('button').focus({preventScroll:true})
+})
+function addCard(i){
+ const card=document.createElement('div'),open=document.createElement('button'),save=document.createElement('button')
+ const preview=document.createElement('canvas'),tag=document.createElement('span')
+ const scale=Math.min(1,780/Math.max(canvas.width,canvas.height))
+ preview.width=Math.max(1,Math.round(canvas.width*scale))
+ preview.height=Math.max(1,Math.round(canvas.height*scale))
+ preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height)
+ tag.textContent=resultName(i)
+ open.className='result-thumb'
+ open.setAttribute('aria-label','Enlarge and compare '+resultName(i))
+ open.append(preview,tag)
+ open.onclick=()=>compareVersion(i)
+ save.className='card-download'
+ save.setAttribute('aria-label','Download '+resultName(i)+' as PNG')
+ save.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download'
+ save.onclick=()=>exportCards([i],save)
+ card.append(open,save);cards.append(card)
+}
+action('download-all',()=>exportCards(versions.map((_,i)=>i),id('download-all')))
+async function exportCards(indices,button){
+ if(exporting||!versions.length)return
+ const target=versions
+ exporting=true
+ const label=[...button.childNodes]
+ const files=[],temp=document.createElement('canvas')
+ temp.width=canvas.width;temp.height=canvas.height
+ const context=temp.getContext('2d',{willReadFrequently:true})
+ try{
+  for(const i of indices){
+   if(versions!==target)return
+   button.textContent=indices.length>1?'Saving '+(i+1)+' / '+indices.length:'Saving…'
+   drawVersion(context,i)
+   files.push({name:'edited-'+suffix(i)+'.png',file:await blob(temp)})
+  }
+  const zipped=indices.length>1,file=zipped?await bundle(files):files[0].file
+  if(versions===target)saveFile(file,zipped?'photo-text-results.zip':files[0].name)
+ }catch{say('Download failed','Try downloading one image at a time.')}
+ finally{temp.width=temp.height=1;button.replaceChildren(...label);exporting=false}
+}
 action('generate',()=>generate(false))
 async function generate(confirmed){
  if(busy)return
@@ -872,45 +989,73 @@ async function generate(confirmed){
  if(!changes.length){notice('Enter new text or choose Remove text in this area.');id('erase-text').focus();return}
  const overlap=overlapping(batch)
  if(!confirmed&&overlap.length)return review(overlap)
- $('.workspace').scrollIntoView({block:'start'})
  const key=repairKey(id('repair').value,changes)
  const cached=key===background?.key
  const seq=++job
- const timer=setTimeout(()=>{if(seq===job&&busy){stop();message('Repair timed out. Try Quick repair.')}},90000)
+ const timer=setTimeout(()=>{
+  if(seq===job&&busy){stop();leaveResults();sync();message('Repair timed out. Try Quick repair.')}
+ },90000)
  try{
- message('Repairing the background…')
+ returnURL=location.pathname+location.search+location.hash
+ window.history.pushState(null,'','#results')
+ versions=layouts(changes)
+ setBusy({})
+ resultView('progress')
+ progress(cached?'Preparing previews…':'Repairing background…',0,versions.length)
+ await nextPaint()
+ if(seq!==job)return
  const repaired=cached?background.image:await repair(changes)
  if(seq!==job)return
  background={key,image:repaired}
- ctx.putImageData(repaired,0,0)
- for(const b of changes)if(!b.erase)typeset(ctx,b)
+ setBusy({})
+ await prepareFonts()
+ if(seq!==job)return
+ cards.replaceChildren()
+ for(let i=0;i<versions.length;i++){
+  progress('Rendering '+resultName(i)+'…',i,versions.length)
+  await nextPaint()
+  if(seq!==job)return
+  drawVersion(ctx,i);addCard(i)
+  progress('Rendering previews…',i+1,versions.length)
+ }
+ id('download-all').hidden=versions.length===1
+ id('download-all').textContent='Download all ('+versions.length+')'
+ drawVersion(ctx,0)
  output=ctx.getImageData(0,0,canvas.width,canvas.height)
  items=batch.map((b,i)=>items[i].queued?{...structuredClone(b),queued:b}:items[i])
  active=items.findIndex(b=>b.queued)
  revisions.unshift(snapshot());if(revisions.length>4)revisions.pop()
  id('result-changes').textContent=changes.map(describe).join(' · ')
  phase('finished');paint();paintResult(50)
- id('dimensions').textContent=canvas.width+' × '+canvas.height+' px · Original dimensions'
+ id('dimensions').textContent=canvas.width+' × '+canvas.height+' px'
  const hint=reviewRepair(changes,original,repaired,id('repair').value)
- message(hint?'Result ready. '+hint:cached?'Background reused. Check the updated lettering.':'Result ready. Compare the lettering before downloading.')
- $('.workspace').scrollIntoView({block:'start'})
- }catch{if(seq===job){ctx.putImageData(original,0,0);message('Could not finish the edit. Check the mask or retry with Quick repair.')}}
+ message(hint?'Result ready. '+hint:cached?'Background reused.':'Result ready.')
+ resultView('grid')
+ }catch{
+  if(seq===job){
+   leaveResults();output=null;phase('editing');sync()
+   ctx.putImageData(original,0,0)
+   message('Could not finish the edit. Check your selection or try Quick repair.')
+   id('generate').focus()
+  }
+ }
  finally{clearTimeout(timer);if(seq===job)setBusy(null)}
 }
 action('compare-view',()=>paintResult(50))
 action('clean',()=>paintResult(0,true))
-action('again',()=>{setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();message('Edit a line or adjust its mask.')})
+action('again',()=>{leaveResults();setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();fit();message('Edit a line or adjust its mask.');$('.workspace').scrollIntoView({block:'start'})})
 action('before',()=>paintResult(0));action('after',()=>paintResult(100))
 id('compare').oninput=e=>paintResult(+e.target.value)
 id('format').onchange=e=>{id('quality-row').hidden=e.target.value!=='jpeg';id('download').textContent=e.target.value==='jpeg'?'Download JPG':'Download PNG'}
 action('download',async()=>{
  if(!output)return
+ if(id('format').value==='png')return exportCards([selectedVersion],id('download'))
  const c=layer(output),jpeg=id('format').value==='jpeg'
  if(jpeg){const a=c.getContext('2d');a.globalCompositeOperation='destination-over';a.fillStyle='white';a.fillRect(0,0,c.width,c.height)}
  try{
  const file=await blob(c,jpeg?'image/jpeg':'image/png',clamp(+id('quality').value,10,100)/100)
- const a=document.createElement('a');a.download='edited.'+(jpeg?'jpg':'png');a.href=URL.createObjectURL(file);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
- }catch{message('Export failed. Try PNG or a smaller image.')}
+ saveFile(file,'edited-'+suffix(selectedVersion)+(jpeg?'.jpg':'.png'))
+ }catch{say('Download failed','Try PNG or a smaller image.')}
 })
 phase('empty')
 if(location.hash==='#sample')id('try').click()

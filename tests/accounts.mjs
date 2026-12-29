@@ -70,7 +70,7 @@ try{
  }
  await go('edits');await go('editor')
  assert.equal(await p.inputValue('#replace'),'Saved in canvas')
- await p.click('#add');await p.click('#generate');await p.waitForSelector('#result:visible')
+ await p.click('#add');await p.click('#generate');await p.locator('.result-thumb').first().click({timeout:90000});await p.waitForSelector('#result:visible')
  await size(1366);await p.reload();await p.waitForFunction(()=>document.querySelector('#sign-in').textContent==='Account')
  await open();await wait('input[name=name]')
  assert.equal(await p.inputValue('#identity input[name=name]'),'Jordan Lee')

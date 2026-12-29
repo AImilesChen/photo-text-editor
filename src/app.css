@@ -357,3 +357,67 @@
  #editor #canvasbar #message{flex:1 1 110px}
  #editor #canvasbar [data-action=manual]{font-size:12px;padding:6px}
 }
+
+/* In-tab results page. Keep the original canvas for full-size comparison. */
+body:has(#editor[data-results]) :is(.tool-links,#pv),
+main:has(#editor[data-results]) > :not(#editor),
+body:has(#editor[data-results]) footer,
+#editor[data-results] .editor-reset,
+#editor[data-results]:not([data-results=detail]) .workspace,
+#editor:not([data-results=detail]) #all-results,
+#editor[data-results=detail] :is(.rail .change,#canvasbar,#result-changes,#dimensions){display:none}
+#editor[data-results]{min-height:calc(100svh - 138px);margin:28px auto 40px}
+#results-page{color:#142039}
+.results-top,.gallery-actions,.task-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#results-page button,#editor #all-results{font-size:15px;font-weight:650;line-height:1.4}
+#results-page button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#results-page :is(#return-edit,#start-over,#drafts,#cancel-render),#editor #all-results{color:#415575;min-height:40px}
+#results-page :is(#return-edit,#start-over,#drafts,#cancel-render):hover,#editor #all-results:hover{color:var(--blue)}
+#results-page #results-heading{text-align:left;margin:16px 0 22px;font-size:clamp(30px,3.3vw,40px);font-weight:700;line-height:1.18;letter-spacing:-.04em;outline:0}
+#render-task,#gallery{border:1px solid #d9e1ee;border-radius:18px;padding:20px;background:white;box-shadow:0 7px 24px #1a254508}
+#render-task{padding:28px}
+.task-head{font-size:16px;font-weight:600}
+#render-count{font-variant-numeric:tabular-nums;color:#52627b;white-space:nowrap}
+#render-task .progress-track{position:relative;height:8px;margin:18px 0 10px;overflow:hidden;border-radius:12px;background:#e9eef9}
+#render-task progress{display:block;appearance:none;border:0;background:none;accent-color:var(--blue);width:100%;height:100%}
+#render-task progress::-webkit-progress-bar{background:none}
+#render-task progress::-webkit-progress-value{background:var(--blue);border-radius:8px}
+#render-task progress::-moz-progress-bar{background:var(--blue);border-radius:8px}
+#render-task [data-waiting] progress{opacity:0}
+#render-task [data-waiting]:after{content:'';position:absolute;inset:0 65% 0 0;background:#3254f4;border-radius:8px;animation:indeterminate 1.35s ease-in-out infinite alternate}
+@keyframes indeterminate{to{transform:translateX(186%)}}
+@media(prefers-reduced-motion:reduce){#render-task [data-waiting]:after{animation:none}}
+#result-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#result-cards:has(> :only-child){grid-template-columns:minmax(0,480px);justify-content:center}
+#result-cards>div{min-width:0;display:flex;flex-direction:column;border:1px solid #dfe5ee;padding:5px;border-radius:13px;gap:5px}
+#result-cards>div:hover{border-color:#9db2ef}
+#results-page .result-thumb{position:relative;cursor:zoom-in;border-radius:9px;overflow:hidden;width:100%;background:#eef2fa;display:grid;place-items:center;flex:1}
+.result-thumb canvas{width:100%;height:auto;object-fit:contain;max-height:52svh;min-height:150px}
+#result-cards:has(> :only-child) canvas{max-height:45svh}
+.result-thumb span{position:absolute;left:9px;top:9px;border-radius:6px;padding:4px 8px;font-size:12px;color:white;background:#101727d9}
+#results-page .card-download{display:flex;align-items:center;justify-content:center;gap:7px;color:#182540;background:#f4f6fb;border-radius:8px;min-height:40px;font-size:14px}
+#results-page .card-download:hover{background:#e8eeff;color:var(--blue)}
+.gallery-actions{margin-top:20px;border-top:1px solid #e6ebf3;padding-top:16px}
+#results-page #download-all{padding:0 24px;height:46px}
+#editor[data-results=detail] #edit{padding-top:18px}
+#editor[data-results=detail] #viewport{height:clamp(310px,55svh,650px)}
+#editor[data-results=detail] .exports{margin-top:16px}
+@media(max-width:850px){
+ #result-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #gallery{padding:12px}
+ #editor[data-results]{margin-top:12px}
+ #results-page #results-heading{margin:8px 0 16px}
+ .result-thumb canvas{min-height:110px;max-height:33svh}
+ #editor[data-results=detail] #viewport{height:46svh}
+}
+@media(max-width:480px){
+ #gallery{padding:8px}
+ #result-cards{gap:6px}
+ #result-cards>div{padding:3px}
+ #results-page .card-download{font-size:13px;gap:4px}
+ #results-page #download-all{padding:0 10px;font-size:14px}
+ .result-thumb span{font-size:11px;padding:2px 6px;top:6px;left:6px}
+ .gallery-actions{margin-top:10px;padding:10px 4px 3px}
+ #render-task{padding:16px}
+ #editor #all-results{font-size:13px}
+}
