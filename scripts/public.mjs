@@ -22,6 +22,7 @@ const copy=name=>put(name,fs.readFileSync('dist/'+name))
 const enhanced=browserModels(put)
 copy('assets/quick-lines.mjs')
 copy('assets/results.mjs')
+copy('assets/auto-ocr.mjs')
 if(!enhanced)copy('assets/photo-lines.mjs')
 for(const name of ['favicon.ico','og-image.png'])copy(name)
 for(const d of ['ocr','assets/fonts','assets']){
@@ -40,6 +41,7 @@ const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
 let app=get('assets/app.mjs')
+ .replace("'./auto-ocr.mjs'","'./auto-ocr.mjs?v="+files['assets/auto-ocr.mjs'].slice(0,12)+"'")
  .replace("'./results.mjs'",`'./results.mjs?v=${files['assets/results.mjs'].slice(0,12)}'`)
  .replace("'./quick-lines.mjs'",`'./quick-lines.mjs?v=${files['assets/quick-lines.mjs'].slice(0,12)}'`)
  .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
@@ -55,6 +57,7 @@ let app=get('assets/app.mjs')
 if(/\/api\/|LaMa|local server|development build|backend='local'/.test(app))throw Error('Local dependency in public script')
 if(enhanced){
  app="import {inference} from './browser-inference.mjs'\n"+app
+  .replace("const photoScan=null","const photoScan=inference")
   .replace("let boxes\n {\n if(!window.Tesseract",`let boxes
  if(backend==='photo'){
   try{
@@ -68,7 +71,7 @@ if(enhanced){
   .replace("throw Error('Unknown repair mode')","return inference(image,changes,setBusy,message)")
   .replace('},60000)','},backend===\'photo\'?180000:60000)')
   .replace("},90000)","},id('repair').value==='lama'?240000:90000)")
- if(!app.includes('boxes=await inference')||!app.includes('return inference(image'))throw Error('Missing browser engine')
+ if(!app.includes('const photoScan=inference')||!app.includes('boxes=await inference')||!app.includes('return inference(image'))throw Error('Missing browser engine')
 }
 app=app.replace('.slice(0,100-items.length)','.slice(0,Math.max(0,96-items.length))')
 put('assets/app.mjs',app)

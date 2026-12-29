@@ -163,6 +163,10 @@ export function analyze(image,rect){
   }
   a=Math.abs(a/ids.length);d=Math.abs(d/ids.length)
   const bw=r-l+1,bh=b-t+1,span=tall?bw/W:bh/H
+  // Large poster detections can surround a whole panel. Exclude peripheral
+  // stripes and thin rules but keep detached strokes such as percent dots.
+  if(wide&&H>image.height*.3&&W>image.width*.6&&Math.abs(angle)<.3&&
+     (span<.17||span>1||d>.32||a>.43||l===0||r===w-1||t===0||b===h-1||bw>W*.45))return
   if(a>.5||d>(decal?.50:.46)||span<.07)return
   if(oversized&&(d>.35||bw>W*.6||span>.8||span<.14))return
   if(!tall&&((bh>1.08*H&&bw>W&&!glow)||(a>.47&&d>.3&&!decal)))return

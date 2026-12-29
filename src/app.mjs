@@ -1,3 +1,4 @@
+import {needsPhoto,combineScans} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
@@ -166,6 +167,7 @@ recent.onclick=()=>{
  }
 }
 
+const photoScan=null
 let otherLines=[]
 const snapshot=()=>structuredClone({items,active,otherLines})
 function record(){
@@ -216,6 +218,7 @@ function setBusy(task){
  id('scan-state').hidden=!task
  $('#scan-state b').textContent=scanning?'Scanning text…':'Processing…'
  id('detector').disabled=!!task&&!scanning
+ id('cancel').textContent=task?.quick?'Use quick scan':'Cancel'
  id('cancel').hidden=!task
  id('retry').hidden=!!task||editor.className!=='editing'
  id('controls').inert=!!task
@@ -758,6 +761,23 @@ async function scan(){
  }
  otherLines=grouped.uncertain.filter(b=>!items.some(it=>it.x===b.x&&it.y===b.y)).slice(0,Math.max(0,96-items.length-boxes.length))
  }finally{worker.terminate()}
+ if(seq!==job)return
+ if(photoScan&&backend==='eng'&&needsPhoto(original,boxes,navigator.connection?.saveData)){
+  clearTimeout(timer)
+  let deadline
+  try{
+   const pixels=new ImageData(original.data.slice(),c.width,c.height)
+   const photo=await photoScan(pixels,null,task=>{
+    setBusy({...task,quick:true})
+    $('#scan-state b').textContent='Enhancing scan on this device…'
+    deadline=setTimeout(task.abort,45000)
+   },message)
+   if(seq!==job)return
+   boxes=combineScans(boxes,photo)
+  }catch{
+   // Interrupted, offline or low-memory devices retain the first pass.
+  }finally{clearTimeout(deadline)}
+ }
  }
  if(seq!==job)return
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
@@ -826,7 +846,7 @@ action('read-area',async()=>{
  }catch{if(job===seq)message('Reading unavailable. Enter the wording manually.')}
  finally{clearTimeout(timer);worker?.terminate();if(job===seq)setBusy(null)}
 })
-action('cancel',()=>{const wasScanning=scanning;stop();sync();if(wasScanning)showScan(true);message('Stopped waiting. Your image is unchanged. Background work may finish locally.')})
+action('cancel',()=>{if(busy?.quick){busy.abort();return}const wasScanning=scanning;stop();sync();if(wasScanning)showScan(true);message('Stopped waiting. Your image is unchanged. Background work may finish locally.')})
 async function repair(changes){
  const image=new ImageData(original.data.slice(),canvas.width,canvas.height)
  if(id('repair').value==='fast'){
