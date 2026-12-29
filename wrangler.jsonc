@@ -5,6 +5,7 @@
   "preview_urls":false,
   "dev":{"host":"localhost"},
   "main":"scripts/edge.mjs",
+  "d1_databases":[{"binding":"DB","database_name":"phototexteditor-accounts","database_id":"ecea1445-d415-41e3-8dfc-09ec20fa9dd4"}],
   "assets":{"directory":"./.release/web","binding":"ASSETS","run_worker_first":true,"html_handling":"drop-trailing-slash","not_found_handling":"none"},
   "routes":[
     {"pattern":"phototexteditor.net","custom_domain":true,"zone_name":"phototexteditor.net"},
