@@ -3,8 +3,9 @@ export function repairKey(method,changes){
  return JSON.stringify([method,changes.map(({x,y,w,h,solid,grow,brush,runs,bounds})=>
   [x,y,w,h,solid,grow,brush,solid===2?[bounds,runs]:null])])
 }
+export const changed=b=>b.erase===true||!!b.value.trim()
 export function uncertain(items){
- return items.flatMap((b,index)=>b.value.trim()&&b.conf!==undefined&&
+ return items.flatMap((b,index)=>changed(b)&&b.conf!==undefined&&
   (b.conf<80||!b.text.trim())?[index]:[])
 }
 // Recommendations never switch engines or trigger a download.
@@ -39,7 +40,7 @@ export function reviewRepair(items,original,result,method){
  return hints.find(s=>method==='fast'||!s.includes('detailed repair'))||''
 }
 export function overlapping(items){
- const selected=items.flatMap((b,i)=>b.value.trim()?[i]:[])
+ const selected=items.flatMap((b,i)=>changed(b)?[i]:[])
  return selected.filter(i=>selected.some(j=>{
   const a=items[i],b=items[j]
   return i!==j&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h

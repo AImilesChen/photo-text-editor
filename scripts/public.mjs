@@ -4,12 +4,15 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
+import {additions,toolPage,optimize} from './tool-pages.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
+ if(/\.(?:html|m?js|css|json)$/i.test(name)&&/\/api\/(?:local|repair|ocr|fal)\b|\bfal\.run\b|FAL_KEY|FAL_EDIT_ENABLED|offline-fixture/i.test(data.toString()))
+  throw Error('Private integration in public asset '+name)
  fs.mkdirSync(path.dirname(out+name),{recursive:true})
  fs.writeFileSync(out+name,data)
  files[name]=createHash('sha256').update(data).digest('hex')
@@ -108,8 +111,13 @@ for(const [i,page] of pages.entries()){
  s=s.replace('</head>','<link rel="stylesheet" href="/assets/google.css"><script type="module" src="/assets/google.mjs"></script></head>').replace('</body>',accountDialog+'</body>')
  if(!s.includes('id="login-open"')||!s.includes('id="login-box"'))throw Error('Missing login')
  if(i===1)shell=s
- put(file,s)
+ if(i===2)for(const extra of additions){
+  const scene=await toolPage(s,extra,put)
+  put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
+ }
+ put(file,optimize(s,page.path))
 }
+pages.push(...additions)
 for(const page of policies)put(page.path.slice(1)+'.html',legalPage(page,shell,root))
 put('robots.txt','User-agent: *\nAllow: /\nSitemap: '+root+'/sitemap.xml\n')
 put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages,...policies].map(p=>'<url><loc>'+root+p.path+'</loc></url>').join('')+'</urlset>')

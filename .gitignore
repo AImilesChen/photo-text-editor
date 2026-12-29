@@ -1,6 +1,9 @@
 node_modules/
 client_secret*.json
 *credentials*.json
+# Local provider credentials, including dated downloads and duplicate copies
+*[Ff][Aa][Ll]*[Kk][Ee][Yy]*.txt
+*[Aa][Pp][Ii]*[Kk][Ee][Yy]*.txt
 *.pem
 *.key
 *.sqlite*

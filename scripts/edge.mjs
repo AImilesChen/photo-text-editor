@@ -11,6 +11,11 @@ export default {
   }
   if(url.pathname.startsWith('/api/account/'))return account(request,env)
   if(!['HEAD','GET'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}})
+  const clean=url.pathname.replace(/\/index\.html$/,'/').replace(/\.html$/,'').replace(/\/$/,'')||'/'
+  if(clean!==url.pathname&&paths.has(clean)&&(clean==='/'||paths.has(clean+'.html'))){
+   url.pathname=clean
+   return Response.redirect(url.toString(),301)
+  }
   if(!paths.has(url.pathname)&&!paths.has(url.pathname.replace(/\/$/,'')))return new Response('Page not found',{status:404,headers:{'X-Robots-Tag':'noindex'}})
   const result=await env.ASSETS.fetch(request)
   if(result.headers.get('Content-Type')?.includes('text/html')){

@@ -1,4 +1,4 @@
-import {repairKey,uncertain,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
+import {changed,repairKey,uncertain,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
 import {suggest,detected,direction} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
@@ -32,10 +32,42 @@ if(pair){
  slide(50);pair.oninput=()=>slide(+pair.value)
  on('.example [data-show]',n=>slide(+n.dataset.show?0:100))
 }
-on('[data-view]',n=>{
- id('compare-art').src='/assets/'+(+n.dataset.view?'output':'input')+'-'+id('try').dataset.scene+'.png'
- all('[data-view]').forEach(b=>b.classList.toggle('chosen',b===n))
-})
+// Keep the comparison UI out of the exported pixels.
+function reveal(parent,move){
+ const el=document.createElement('div')
+ el.className='photo-reveal'
+ el.innerHTML='<span>Before</span><span>After</span><i aria-hidden="true"></i><input type="range" min="0" max="100" aria-label="Reveal original image from the left">'
+ parent.append(el)
+ const slider=el.querySelector('input')
+ slider.oninput=()=>move(+slider.value)
+ return (n,hide=false)=>{
+  el.hidden=hide
+  slider.value=n
+  slider.setAttribute('aria-valuetext',n+'% original, '+(100-n)+'% edited')
+  el.style.setProperty('--split',n+'%')
+  el.querySelectorAll('span').forEach((s,i)=>s.hidden=i?n>83:n<17)
+ }
+}
+const example=id('compare-art')
+if(example&&example.tagName==='IMG'&&id('try')){
+ const frame=document.createElement('div')
+ frame.className='sample-frame'
+ example.replaceWith(frame);frame.append(example)
+ const before=new Image()
+ before.alt='';before.src='/assets/input-'+id('try').dataset.scene+'.png'
+ frame.append(before)
+ const display=n=>{
+  before.style.clipPath='inset(0 '+(100-n)+'% 0 0)'
+  set(n)
+  all('[data-view]').forEach(b=>{
+   const active=n===(+b.dataset.view?0:100)
+   b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',String(active))
+  })
+ }
+ const set=reveal(frame,display)
+ on('[data-view]',b=>display(+b.dataset.view?0:100))
+ display(50)
+}
 if(id('editor')) init()
 function init(){
 const editor=id('editor'),canvas=id('image'),overlay=id('overlay'),ctx=canvas.getContext('2d',{willReadFrequently:true}),pen=overlay.getContext('2d')
@@ -59,6 +91,7 @@ function revert(from,to){
 action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
 function phase(name){
  editor.className=name
+ if(name!=='finished'){setReveal(0,true);splitPixel=null}
  id('idle').hidden=name!=='empty'
  id('viewport').hidden=id('canvasbar').hidden=name==='empty'
  id('controls').hidden=name!=='editing'
@@ -194,7 +227,7 @@ function item(b){
 function focusBox(b){
  if(!b){message('Draw a slightly larger box.');return}
  if(items.length>=100){message('Delete a region before adding another.');return}
- record();items.push(item(b));active=items.length-1;setMode('select');sync();message('Enter the new wording.')
+ record();items.push(item(b));active=items.length-1;setMode('select');sync();message('Enter new wording or choose Remove text in this area.')
 }
 const point=e=>{const r=overlay.getBoundingClientRect();return {x:clamp(Math.round((e.clientX-r.left)*canvas.width/r.width),0,canvas.width),y:clamp(Math.round((e.clientY-r.top)*canvas.height/r.height),0,canvas.height)}}
 function brush(p){
@@ -239,13 +272,13 @@ overlay.onkeydown=e=>{
 }
 const fields=['text','value','font','size','color','weight','align','dx','dy','angle','grow','solid','x','y','w','h','effect','flow','tracking','opacity','shadow','outline','edge']
 const field=k=>id(k==='text'?'original':k==='value'?'replace':k)
-const title=(b,i)=>(b.value.trim()?'✓ ':'')+(i+1)+' · '+(b.text.trim()||(b.conf===undefined?'Manual selection':'Unread text')).slice(0,54)
+const title=(b,i)=>(b.erase?'Remove · ':b.value.trim()?'✓ ':'')+(i+1)+' · '+(b.text.trim()||(b.conf===undefined?'Manual selection':'Unread text')).slice(0,54)
 function preview(){
  if(!original||!background||editor.className!=='editing')return
- const changes=items.filter(b=>b.value.trim())
+ const changes=items.filter(changed)
  const ready=!id('mask').open&&repairKey(id('repair').value,changes)===background.key
  ctx.putImageData(ready?background.image:original,0,0)
- if(ready)for(const b of changes)typeset(ctx,b)
+ if(ready)for(const b of changes)if(!b.erase)typeset(ctx,b)
  id('name').textContent=ready?'Preview':'Image'
 }
 id('repair').onchange=preview
@@ -259,9 +292,9 @@ function feedback(){
  if(b.solid===2&&!detected(b)){b.solid=0;id('solid').value='0'}
  id('fit').textContent=b.value.trim()&&((b.text.trim()&&Array.from(b.value.trim()).length>Array.from(b.text.trim()).length)||layout(ctx,b).fit<b.h/lines*.73||b.size>105)?'Check the fit. Try a shorter line or adjust the box.':''
  id('areas').options[active].textContent=title(b,active)
- const count=items.filter(x=>x.value.trim()).length
+ const count=items.filter(changed).length
  id('generate').textContent=count?'Generate · '+count+(count===1?' change':' changes'):'Generate'
- notice(checkArea(b)||(count?'Only areas with new text will change.':'Enter new text for at least one area.'))
+ notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b)||(count?'Only marked areas will change.':'Enter new text or mark this area for removal.'))
 }
 function resetSuggestions(){
  id('accept').hidden=true;id('choices').hidden=true
@@ -294,6 +327,10 @@ function sync(){
  }))
  id('areas').value=String(active)
  fields.forEach(k=>field(k).value=b[k])
+ id('erase-text').setAttribute('aria-pressed',String(!!b.erase))
+ id('erase-text').textContent=b.erase?'✓ Marked for removal · Undo removal':'Remove text in this area'
+ for(const key of ['wording','fit','type'])id(key).hidden=!!b.erase
+ id('color').closest('.row').querySelectorAll('label').forEach(n=>n.hidden=!!b.erase)
  id('confidence').textContent=b.conf===undefined?'Manual selection. Original text is optional.':b.conf<50?'Text located. Choose a language below or enter the words manually.':(b.conf<80?'Check this reading carefully. ':'Check the original spelling. ')+b.conf+'% confidence.'
  feedback()
  }else {preview();notice('Use Manual select to draw a box around the words.')}
@@ -302,6 +339,19 @@ function sync(){
 id('areas').onchange=()=>{active=+id('areas').value;setMode('select');sync()}
 action('rematch',()=>{if(!current()||busy)return;record();suggest(current(),original,true);sync();if(!current().variants.length)message('Check the original text or choose a font manually.')})
 action('remove',()=>{record();items.splice(active,1);active=Math.min(active,items.length-1);setMode('select');sync()})
+action('erase-text',()=>{
+ const b=current();if(!b||busy)return
+ record();b.erase=!b.erase;sync()
+ message(b.erase?'Removal marked. Check the edges in Selection & mask, then generate.':'Removal cancelled. Your previous wording is restored.')
+})
+action('widen',()=>{
+ const b=current();if(!b||busy)return
+ record()
+ const pad=Math.max(3,Math.round(b.h*.4)),right=Math.min(canvas.width,b.x+b.w+pad)
+ b.x=Math.max(0,b.x-pad);b.w=right-b.x
+ b.solid=0;sync()
+ message('Selection widened in Contrast mode. Check the blue mask. Use Undo to restore the previous selection.')
+})
 for(const k of fields){
  const el=field(k)
  el.onfocus=()=>{el.dataset.edited=''}
@@ -335,6 +385,7 @@ function setPair(enabled){
  id('side').setAttribute('aria-pressed',String(enabled))
  id('side').textContent=enabled?'Back to single view':'View side by side'
  if(enabled){
+  setReveal(0,true);splitPixel=null
   ctx.putImageData(original,0,0)
   id('name').textContent='Compare'
   message('Original on the left. Edited image on the right.')
@@ -343,19 +394,24 @@ function setPair(enabled){
  fit()
 }
 action('side',()=>id('sheet').classList.contains('paired')?paintResult(100):setPair(true))
+let splitPixel=null
+const setReveal=reveal(id('sheet'),originalPercent=>paintResult(100-originalPercent))
 function paintResult(v,clean=false){
  setPair(false)
  if(!output)return
- ctx.putImageData(clean?background.image:original,0,0)
- const width=Math.round(canvas.width*v/100)
- if(width)ctx.putImageData(output,0,0,0,0,width,canvas.height)
- if(width>0&&width<canvas.width){
- ctx.fillStyle='#244ee9';ctx.fillRect(width-1,0,Math.ceil(canvas.width/overlay.clientWidth)*2,canvas.height)
+ const boundary=Math.round(canvas.width*(100-v)/100)
+ if(clean){
+  ctx.putImageData(background.image,0,0);splitPixel=null
+ }else{
+  if(splitPixel===null){ctx.putImageData(output,0,0);splitPixel=0}
+  if(boundary!==splitPixel)ctx.putImageData(boundary>splitPixel?original:output,0,0,Math.min(boundary,splitPixel),0,Math.abs(boundary-splitPixel),canvas.height)
+  splitPixel=boundary
  }
+ setReveal(100-v,clean)
  id('compare').value=v
  id('clean').classList.toggle('chosen',clean)
  id('name').textContent=clean?'Background':v===0?'Original':'Result'
- message(clean?'Check for leftover strokes. Downloads always include the new text.':'Compare the lettering before downloading.')
+ message(clean?'Check for leftover strokes. Downloads use the After view.':'Drag the divider on the image to compare. Downloads use the After view.')
  id('before').classList.toggle('chosen',!clean&&v===0);id('after').classList.toggle('chosen',v===100)
 }
 const useImage=async(file,sampleImage=false)=>{
@@ -531,7 +587,7 @@ function review(unclear,overlap){
  for(const i of indexes){
   const b=items[i],btn=document.createElement('button')
   btn.className='review-area'
-  btn.textContent='Edit area '+(i+1)+' · '+(b.text.trim()||'Unread text')+' → '+b.value.trim()
+  btn.textContent='Edit area '+(i+1)+' · '+(b.text.trim()||'Unread text')+' → '+(b.erase?'Remove text':b.value.trim())
   btn.onclick=()=>{dialog.close();active=i;setMode('select');sync();id('original').focus()}
   body.append(btn)
  }
@@ -543,8 +599,8 @@ function review(unclear,overlap){
 action('generate',()=>generate(false))
 async function generate(confirmed){
  if(busy)return
- const changes=items.filter(b=>b.value.trim())
- if(!changes.length){notice('Enter new text for at least one area.');id('replace').focus();return}
+ const changes=items.filter(changed)
+ if(!changes.length){notice('Enter new text or choose Remove text in this area.');id('erase-text').focus();return}
  const unclear=uncertain(items),overlap=overlapping(items)
  if(!confirmed&&(unclear.length||overlap.length))return review(unclear,overlap)
  const key=repairKey(id('repair').value,changes)
@@ -557,7 +613,7 @@ async function generate(confirmed){
  if(seq!==job)return
  background={key,image:repaired}
  ctx.putImageData(repaired,0,0)
- for(const b of changes)typeset(ctx,b)
+ for(const b of changes)if(!b.erase)typeset(ctx,b)
  output=ctx.getImageData(0,0,canvas.width,canvas.height)
  phase('finished');paint();paintResult(100)
  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px · Original dimensions'

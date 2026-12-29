@@ -13,7 +13,8 @@
 <details id="language"><summary>Read this area in another language</summary>
 <div class="row"><label>Language<select id="lang"><option value="eng">English</option><option value="fra">French</option><option value="chi_sim">Simplified Chinese</option><option value="spa">Spanish</option><option value="deu">German</option><option value="tur">Turkish</option><option value="jpn">Japanese</option><option value="chi_tra">Traditional Chinese</option><option value="kor">Korean</option><option value="ara">Arabic</option></select></label><button id="read-area">Read area</button></div>
 <p class="hint" id="reading" role="status">Runs in your browser. Review the suggestion before applying it.</p><select id="choices" hidden aria-label="Reading suggestions"></select><button id="accept" hidden>Use suggestion</button></details>
-<label>New text<textarea id="replace" rows="2" maxlength="500" placeholder="Type the new wording"></textarea></label>
+<button type="button" id="erase-text" aria-pressed="false">Remove text in this area</button>
+<label id="wording">New text<textarea id="replace" rows="2" maxlength="500" placeholder="Type the new wording" dir="auto"></textarea></label>
 <div id="fit" class="hint"></div>
 <div class="row"><label>Color<input id="color" type="color"></label><label>Size (%)<input type="number" min="20" max="250" id="size"></label><button id="remove">Delete area</button></div>
 <details id="type"><summary>Type &amp; position</summary>
@@ -29,6 +30,7 @@
 <div class="row"><label>Left / right<input id="dx" type="number" min="-500" max="500"></label><label>Up / down<input id="dy" type="number" min="-500" max="500"></label><label>Angle °<input id="angle" type="number" min="-180" max="180"></label></div></details>
 <details id="mask"><summary>Selection &amp; mask</summary>
 <p class="hint">Blue marks the area to clean. Drag a corner, adjust the box or paint on the image.</p>
+<button type="button" id="widen">Include missed edges</button>
 <div class="row"><label>X<input type="number" id="x" min="0"></label><label>Y<input type="number" id="y" min="0"></label></div>
 <div class="row"><label>Width<input type="number" id="w" min="5"></label><label>Height<input type="number" id="h" min="5"></label></div>
 <label>Mask<select id="solid"><option value="2">Detected strokes</option><option value="0">Contrast</option><option value="1">Entire box</option></select></label>

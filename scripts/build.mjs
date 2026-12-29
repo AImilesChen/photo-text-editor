@@ -69,10 +69,11 @@ for(const [i,page] of pages.entries()){
  .replace('<section class="pricing">','<section class="pricing"><p class="eyebrow">Proposed plans · Checkout is disabled</p>')
  }
  for(const target of pages)s=s.replaceAll('href="'+target.file,'href="'+target.path)
- const title=i===0?'Photo Text Editor | Edit Existing Text in Images':page.title
- const description=i===0?'Find text in a photo, select a word or draw a box, and edit the lettering. Compare the result and export PNG or JPG on this computer.':page.meta
+ const title=i===0?'Photo Text Editor | Edit, Replace & Remove Text in Images':page.title
+ const description=i===0?'Edit existing text in photos, posters and screenshots for free. Detect words or draw a box, match the lettering and export PNG or JPG in your browser.':page.meta
  s=s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'')
  .replace(/<title>.*?<\/title>/,'<title>'+title.replaceAll('&','&amp;')+'</title>')
+ .replace(/<meta property="og:title" content="[^"]*">/,'<meta property="og:title" content="'+title.replaceAll('&','&amp;')+'">')
  .replaceAll(page.meta,description).replaceAll('Edit Text in Images With AI','Edit Existing Text in Images')
  .replace(/(["'])assets\//g,'$1/assets/')
  .replace(/<button data-note="Sign in".*?<\/button><button[^>]+data-note="Create account".*?<\/button>/,'<button class="signin" id="sign-in" aria-haspopup="dialog">Sign in</button><button class="btn ink account" id="sign-up" aria-haspopup="dialog">Create account</button>')

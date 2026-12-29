@@ -112,7 +112,7 @@ export function analyze(image,rect){
  const A=new Float32Array(w*h),D=new Float32Array(w*h),gray=new Uint8Array(w*h)
  const centre=[],rim=[],red=[],offset=i=>((y+(i/w|0))*image.width+x+i%w)*4
  const data=image.data
- let dull=0,colour=0,hot=0
+ let dull=0,colour=0,hot=0,halo=0
  for(let i=0;i<w*h;i++){
   const X=x+i%w-cx,Y=y+(i/w|0)-cy,u=(X*c+Y*s)/W,v=(Y*c-X*s)/H
   const a=A[i]=tall?v:u,d=D[i]=tall?u:v
@@ -125,7 +125,10 @@ export function analyze(image,rect){
    if(delta<25)dull++
    if(delta>38)colour++
   }
-  if(Math.abs(a)<.47&&Math.abs(d)>.39&&Math.abs(d)<.49)rim.push(gray[i])
+  if(Math.abs(a)<.47&&Math.abs(d)>.39&&Math.abs(d)<.49){
+   rim.push(gray[i])
+   if(R>85&&R<222&&R-G>40&&R-B>32)halo++
+  }
  }
  if(centre.length<15||!rim.length)return fallback
  for(const list of [centre,rim,red])list.sort((a,b)=>a-b)
@@ -133,10 +136,13 @@ export function analyze(image,rect){
  if(hi-lo<14)return fallback
  let light=quantile(rim,.5)<mid||lo<18&&quantile(centre,.5)<lo+.25*(hi-lo)
  if(tall)light=quantile(centre,.5)<mid
- const glow=hot>centre.length*.055&&quantile(rim,.5)<130&&quantile(centre,.5)<145
+ // Bright paint on a dark board is common. Require a surrounding halo
+ // before applying an emissive finish, while retaining the red stroke mask.
+ const redInk=hot>centre.length*.055&&quantile(rim,.5)<130&&quantile(centre,.5)<145
+ const glow=redInk&&halo>rim.length*.12
  if(glow)light=true
  const metallic=light&&!glow&&quantile(red,.5)>65&&hi-lo>65
- const decal=dull>.16*centre.length&&colour>.21*centre.length&&hi>140&&!glow&&quantile(rim,.9)-quantile(rim,.1)>90
+ const decal=dull>.16*centre.length&&colour>.21*centre.length&&hi>140&&!redInk&&quantile(rim,.9)-quantile(rim,.1)>90
  if(decal)light=true
  const oversized=light&&quantile(rim,.5)>mid&&!decal&&!glow
  const raw=new Uint8Array(w*h),ink=new Uint8Array(w*h)
@@ -144,7 +150,7 @@ export function analyze(image,rect){
  for(let i=0;i<w*h;i++){
   if(Math.abs(A[i])>.56||Math.abs(D[i])>(wide?1.18:.59))continue
   const j=offset(i),g=gray[i],r=data[j],a=data[j+1],b=data[j+2]
-  raw[i]=+(glow?r>158&&r-a>46&&r-b>35:decal?Math.max(r,a,b)-Math.min(r,a,b)<28&&g>mid+7:metallic?g>lo+(hi-lo)*.34||g<lo-10:light?g>mid&&g<=hi+50:g<mid)
+  raw[i]=+(redInk?r>158&&r-a>46&&r-b>35:decal?Math.max(r,a,b)-Math.min(r,a,b)<28&&g>mid+7:metallic?g>lo+(hi-lo)*.34||g<lo-10:light?g>mid&&g<=hi+50:g<mid)
  }
  let groups=0
  components(oversized?dilate(dilate(raw,w,h,1,true),w,h,1):raw.slice(),w,h,ids=>{

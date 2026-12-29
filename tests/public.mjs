@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const url=process.argv[2]||'http://127.0.0.1:8793'
 const live=url.startsWith('https:')
 const canonical='https://phototexteditor.net'
-const routes=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
+const routes=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,11)
 const legal=['/privacy-policy','/terms-of-service']
 routes.push(...legal.map(path=>({path})))
 const folder='evidence/public/'+new URL(url).hostname+'/'
@@ -106,5 +106,5 @@ try{
  assert.equal((await sharp(await j.path()).metadata()).format,'jpeg')
  assert.deepEqual(issues,[])
  fs.writeFileSync(folder+'checks.json',JSON.stringify({url,live,checks,issues,ocr:true,png:true,jpeg:true,date:new Date()},null,2))
- console.log('Verified 11 routes, links, OCR, PNG & JPG, isolated private paths, no POSTs or external requests.')
+ console.log('Verified',routes.length,'routes, links, OCR, PNG & JPG, isolated private paths, no POSTs or external requests.')
 }finally{await browser.close()}
