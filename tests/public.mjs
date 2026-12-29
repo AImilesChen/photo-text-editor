@@ -87,7 +87,7 @@ try{
  assert.equal(await p.inputValue('#detector'),'eng')
  assert.equal(await p.locator('#detector option:not([value="photo"])').count(),11)
  assert.equal(await p.locator('#detector option[value="photo"]').count(),await p.locator('#repair option[value="lama"]').count())
- for(const path of legal)assert.equal(await p.getAttribute('.upload-terms a[href="'+path+'"]','target'),'_blank')
+ assert.equal(await p.locator('#editor .strip a,.upload-terms').count(),0)
  await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
  console.log('Scan',await p.innerText('#message'),await p.inputValue('#original'),issues.slice(0,5))
  assert.equal(await p.inputValue('#original'),'Save draft')

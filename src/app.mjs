@@ -3,6 +3,7 @@ import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} 
 import {suggest,detected,direction} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
 import {rankReadings,readingPasses} from './read-line.mjs'
+import {quickLines} from './quick-lines.mjs'
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const id=k=>document.getElementById(k)
 const action=(key,fn)=>{id(key).onclick=fn}
@@ -77,7 +78,8 @@ capabilities.then(info=>{id('deep').hidden=!info.lama})
 const message=text=>id('message').textContent=text
 const notice=text=>id('notice').textContent=text
 const current=()=>items[active]
-const snapshot=()=>structuredClone({items,active})
+let otherLines=[]
+const snapshot=()=>structuredClone({items,active,otherLines})
 function record(){
  history.push(snapshot());if(history.length>20)history.shift();future=[]
  id('undo').disabled=false;id('redo').disabled=true
@@ -85,7 +87,7 @@ function record(){
 function revert(from,to){
  if(!from.length)return
  to.push(snapshot())
- ;({items,active}=from.pop())
+ ;({items,active,otherLines}=from.pop())
  setMode('select');sync()
 }
 action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
@@ -125,7 +127,7 @@ function reset(){
  id('dialogbody').replaceChildren()
  id('original').value=id('replace').value=''
  id('variants').replaceChildren()
- items=[];active=-1;history=[];future=[];drag=null
+ items=[];otherLines=[];active=-1;history=[];future=[];drag=null
  canvas.width=overlay.width=1;canvas.height=overlay.height=1
  id('file').value='';id('mask').open=false;id('language').open=false
  phase('empty');sync();message('');notice('')
@@ -249,13 +251,18 @@ function brush(p){
  }
  drag.last=p;paint()
 }
+function editSelected(){
+ if(!current())return
+ const field=id(current().erase?'erase-text':'replace')
+ field.focus({preventScroll:true})
+ field.scrollIntoView({block:'nearest'})
+}
 overlay.onpointerdown=e=>{
- if(!original||busy||resize||editor.className!=='editing'||!e.isPrimary)return
+ if(!original||busy||resize||editor.className!=='editing'||!e.isPrimary||e.button!==0)return
  const p=point(e)
  if(mode==='select'){
- const idx=items.findLastIndex(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h)
- if(idx>=0){active=idx;sync();message('Enter the new wording.')}
- else message('Choose Manual select to draw a box.')
+ overlay.setPointerCapture(e.pointerId)
+ drag={start:p,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'}
  return
  }
  overlay.setPointerCapture(e.pointerId);drag={start:p}
@@ -263,11 +270,25 @@ overlay.onpointerdown=e=>{
 }
 overlay.onpointermove=e=>{
  if(!drag||!e.isPrimary)return
+ if(mode==='select'){
+  if(!drag.touch&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.end=point(e);paint()}
+  return
+ }
  if(mode==='box'){drag.end=point(e);paint()}else brush(point(e))
 }
 overlay.onpointerup=e=>{
  if(!drag||!e.isPrimary)return
- const start=drag.start;drag=null
+ const {start,end,touch}=drag;drag=null
+ if(mode==='select'){
+  const box=end&&rectangle(start,point(e),canvas.width,canvas.height)
+  if(box){focusBox(box);editSelected();return}
+  const idx=items.findLastIndex(b=>start.x>=b.x&&start.x<=b.x+b.w&&start.y>=b.y&&start.y<=b.y+b.h)
+  if(idx>=0){
+   active=idx;sync();message('Enter the new wording.')
+   editSelected()
+  }else{paint();message(touch?'Tap Manual select to draw a box.':'Drag over the words to select them.')}
+  return
+ }
  if(mode==='box')focusBox(rectangle(start,point(e),canvas.width,canvas.height))
 }
 overlay.onpointercancel=()=>{drag=null;paint()}
@@ -314,7 +335,8 @@ function sync(){
  resetSuggestions()
  id('selection').hidden=!b
  id('areas').replaceChildren(...(items.length?items.map((it,i)=>new Option(title(it,i),i)): [new Option('Draw a box to begin','')]))
- id('areas').disabled=!b
+ if(otherLines.length)id('areas').add(new Option('Show '+otherLines.length+' uncertain readings','more'))
+ id('areas').disabled=!b&&!otherLines.length
  id('undo').disabled=!history.length;id('redo').disabled=!future.length
  id('generate').disabled=!b
  if(b){
@@ -344,7 +366,16 @@ function sync(){
  }else {preview();notice('Use Manual select to draw a box around the words.')}
  paint()
 }
-id('areas').onchange=()=>{active=+id('areas').value;setMode('select');sync()}
+id('areas').onchange=()=>{
+ if(id('areas').value==='more'){
+  record()
+  items.push(...otherLines.slice(0,100-items.length).map(item))
+  otherLines=[]
+  if(active<0&&items.length)active=0
+  message('Showing uncertain readings. Undo to hide them again.')
+ }else active=+id('areas').value
+ setMode('select');sync()
+}
 action('rematch',()=>{if(!current()||busy)return;record();suggest(current(),original,true);sync();if(!current().variants.length)message('Check the original text or choose a font manually.')})
 action('remove',()=>{record();items.splice(active,1);active=Math.min(active,items.length-1);setMode('select');sync()})
 action('erase-text',()=>{
@@ -509,14 +540,21 @@ async function scan(){
  if(pass.some(b=>b.conf>=75))boxes=pass
  }
  boxes.sort((a,b)=>b.conf-a.conf)
+ if(seq!==job)return
+ const grouped=quickLines(boxes,original)
+ boxes=grouped.visible
+ otherLines=grouped.uncertain.filter(b=>!items.some(it=>it.x===b.x&&it.y===b.y)).slice(0,Math.max(0,96-items.length-boxes.length))
  }finally{worker.terminate()}
  }
  if(seq!==job)return
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))
- if(active===-1&&items.length)active=items.reduce((best,b,i)=>b.conf>items[best].conf?i:best,0)
- message(items.length?'Select a line or draw a box. Check the detected wording.':'No text found. Choose Manual select and draw a box.')
+ if(active===-1&&items.length){
+  const joined=items.findIndex(b=>b.joined&&b.effect==='arch')
+  active=joined>=0?joined:items.reduce((best,b,i)=>b.conf>items[best].conf?i:best,0)
+ }
+ message(items.length?(innerWidth<=940?'Tap a line to edit or use Manual select.':'Click a line to edit or drag a box over the words.'):'No text found. Choose Manual select and draw a box.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync()}}
 }
@@ -525,6 +563,7 @@ detector.onchange=()=>{
  if(!original||editor.className!=='editing'||(busy&&!scanning))return
  if(scanning)stop()
  backend=detector.value
+ otherLines=[]
  if([...id('lang').options].some(option=>option.value===backend))id('lang').value=backend
  // Replace untouched detections on a language switch, preserving user edits.
  if(!history.length&&!future.length&&items.every(b=>b.conf!==undefined&&!changed(b))){

@@ -20,6 +20,8 @@ function put(name,data){
 }
 const copy=name=>put(name,fs.readFileSync('dist/'+name))
 const enhanced=browserModels(put)
+copy('assets/quick-lines.mjs')
+if(!enhanced)copy('assets/photo-lines.mjs')
 for(const name of ['favicon.ico','og-image.png'])copy(name)
 for(const d of ['ocr','assets/fonts','assets']){
  for(const f of fs.readdirSync('dist/'+d).sort()){
@@ -71,7 +73,6 @@ put('assets/app.css',get('assets/app.css')+'\n#dialogbody .notice-links{font-siz
 const languages=get('index.html').match(/id="lang">([^]*?)<\/select>/)[1]
 const photoMode=enhanced?'<option value="photo">Photo OCR · multilingual (71 MB)</option>':''
 const scanModes=languages+photoMode+'<option value="manual">Manual</option>'
-const uploadTerms='<span class="upload-terms">18+ · Use images you have permission to edit. By using the editor, you agree to our <a href="/terms-of-service" target="_blank" rel="noopener">Terms</a>. <a href="/privacy-policy" target="_blank" rel="noopener">Privacy</a></span>'
 let shell
 for(const [i,page] of pages.entries()){
  const file=i?page.path.slice(1)+'.html':'index.html'
@@ -84,7 +85,7 @@ for(const [i,page] of pages.entries()){
  .replace(/<label>Background repair<select id="repair">.*?<\/select><\/label>/,enhanced?'<label>Background repair<select id="repair"><option value="fast">Quick · browser</option><option id="deep" value="lama">LaMa · detailed (209 MB)</option></select></label><p class="hint">For textured surfaces, try LaMa. First use downloads 209 MB, plus the browser engine if needed. Best on desktop.</p>':'<input id="repair" type="hidden" value="fast">')
  .replace('Local test · No credits or payment','Free browser edition')
  .replace(/(<select id="detector"[^>]*>)[^]*?<\/select>/,(_,open)=>open+scanModes+'</select>')
- .replace('<span>Local development · No credits used</span>',uploadTerms)
+ .replace('Local development · No credits used','No sign-up required')
  .replace('/assets/app.mjs"',`/assets/app.mjs?v=${files['assets/app.mjs'].slice(0,12)}"`)
  .replace('/assets/app.css"',`/assets/app.css?v=${files['assets/app.css'].slice(0,12)}"`)
  .replace('Local development · No cloud processing or payments','© Photo Text Editor · Browser edition')
