@@ -1,67 +1,129 @@
 import fs from 'node:fs'
-const gallery=[
- ['neon','Neon lettering','MOTEL','HOTEL','Change the name on a neon sign','The new H needs a glow, but the words above and below it should stay sharp. Here the replacement follows the tilt of the sign. Compare the smooth new strokes with the uneven bends in the original glass tubes.','/edit-text-in-image','Edit a word in a photo'],
- ['brick','Textured background','ETC.','ART','Replace painted letters on brick','The mortar lines give away a rough repair. This example uses a manually adjusted box, detailed background repair and a −18° text angle. Follow one brick joint across the A to see how the fill blends into the wall.','/remove-text-from-image','Remove old lettering'],
- ['paper','Handwriting','Lettering','Flourish','Edit handwriting on shaded paper','Include the loops above and below the word when you mark the ink. Check the soft shadow next to the ink bottle after repair. The new script follows the slope of the writing, with simpler strokes than the original calligraphy.','/how-to-edit-text-in-image','Learn to refine a selection'],
- ['stage','Event listings','POETRY SLAM','OPEN STAGE','Update one line on a marquee','The venue and the first show stay the same. Only the last line changes. When letters from two rows share a box, draw your own selection around the lower row and check the space above each capital.','/edit-text-in-poster','Change an event listing'],
- ['lantern','Vertical type','献燈魚力','献燈鮮魚','Fit Japanese text on a lantern','Look at the middle lantern. This edit uses a manual line break between characters to keep the writing in a single column. The weight and spacing change slightly. Check the red marks on each side before you export.','/replace-text-in-image','Replace a line of text'],
- ['arabic','Right-to-left text','Caffè Bistro','قهوة وحلوى','Set Arabic lettering on a café sign','We entered the Arabic words for “coffee and sweets” by hand. The gold border leaves little room on either side, so the new line sits in the center of the oval. Compare the spacing at both ends and check that the letters connect.','/translate-text-in-image','Place your own translation']
+const art=["surf","sale","pasta","soda","button","maison","vinyl","sierra","jazz","breakfast","chart","ticket","soap","place-card","sailboat","tea"]
+const icon=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="${d}"/></svg>`
+const arrow=icon('M4 12h16m-7 -7 7 7-7 7')
+const topics=[
+ ['Creative type','Surf Club','Surf Camp',48,'Keep the cream outline, red lettering and navy drop shadow on a vintage surf poster.','M4 5h16M4 5v4m16-4v4M12 5v14m-4 0h8'],
+ ['Posters','50% OFF','70% OFF',48,'Change the discount without moving the date, the sale sticker or the edge of the poster.','M4 4h16v16H4zM4 16l5-6 4 4 3-4 4 5M15 7h1'],
+ ['Handwriting','basil','thyme',46,'A recipe card with a different herb, the same slant and the original pen underline.','M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4M4 16l4 4'],
+ ['Packaging','LEMON','PEACH',28,'Follow the angle of a can and keep the highlights visible across the new flavor name.','M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5'],
+ ['Screenshots','Get started','Start editing',27,'Update a button label and keep the spacing, corner radius and cursor intact.','M8 18H4V4h16v12M9 10l5 12 2-5 5-2z'],
+ ['Languages','OPEN','OUVERT',30,'Set a French translation on the same sign, with room for two extra letters.','M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20M12 2q9 10 0 20']
 ]
-const demo=['bakery','Hand-painted sign','Scones','Muffins']
-const all=[demo,...gallery]
-const sizes={bakery:[624,399],neon:[1080,675],brick:[624,390],paper:[672,420],stage:[600,228],lantern:[560,350],arabic:[512,320]}
-function comparison([key,kind,from,to],hero=false){
- const [w,h]=sizes[key]
- const img=(suffix,text)=>`<img width="${w}" height="${h}" ${hero?'fetchpriority="high"':'loading="lazy"'} decoding="async" src="/assets/${key}-${suffix}.webp" alt="${kind} ${suffix} editing, reading ${text}">`
- return `<figure class="photo-demo" data-photo="${key}"><div class="real-photo">${img('after',to)}${img('before',from)}</div>
- <figcaption><button type="button" data-pos="100" aria-label="Show original, ${from}"><bdi>${from}</bdi></button><span aria-hidden="true">→</span><button type="button" data-pos="0" aria-label="Show edit, ${to}"><bdi>${to}</bdi></button><button class="split-view" type="button" data-pos="50" aria-label="Compare ${from} and ${to}">Compare</button></figcaption></figure>`
+const gallery=`<section id="examples" class="pv-demo pv-block"><div class="pv-intro"><h2>Same style. <em>New words.</em></h2>
+<p>Drag the slider to compare the lettering before and after a change.</p></div>
+<div class="pv-tabs" role="group" aria-label="Choose a design example">${topics.map(([n,before,after,pos,note,d],i)=>`<button data-case="${i}" data-before="${before}" data-after="${after}" data-pos="${pos}" data-note="${note}" data-name="${art[i]}" aria-pressed="${!i}">${icon(d)}${n}</button>`).join('')}</div>
+<div id="pv-fig">
+<div id="pv-stage"><div class="pv-cut"><img alt="Surf Camp in vintage lettering" id="pv-new" loading="lazy" decoding="async" width="1800" height="1013" src="/assets/home/surf-after.webp"></div><div class="pv-cut" id="pv-old-wrap"><img alt="Surf Club in vintage lettering" id="pv-old" loading="lazy" decoding="async" width="1800" height="1013" src="/assets/home/surf-before.webp"></div>
+<span class="pv-flag pv-left">Before</span><span class="pv-flag pv-right">After</span>
+<div class="pv-bar"><span>${icon('M9 7l-5 5 5 5m6-10 5 5-5 5')}</span></div>
+<input type="range" aria-label="Reveal original lettering" min="0" max="100" value="48" id="pv-drag">
+<button id="pv-zoom" aria-label="Enlarge lettering" aria-pressed="false">${icon('M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14m5 12 6 6M7 10h6m-3-3v6')}</button></div>
+<div class="pv-caption"><div class="pv-change"><button id="pv-a" title="Show original">Surf Club</button>${arrow}<button id="pv-b" title="Show replacement">Surf Camp</button></div><button class="pv-both">${icon('M12 2v20M9 5H3v14h6m6 0h6V5h-6')}Compare</button><button class="pv-load" data-sample data-artwork="surf">Try this example ${icon('M5 19 19 5M6 5h13v13')}</button></div>
+<p id="pv-note" aria-live="polite">${topics[0][4]}</p><p class="pv-disclosure">All comparisons on this page are design illustrations. Actual edits depend on the source image and settings.</p></div></section>`
+const faq=[
+ ['How do I change existing text in a photo?','Open your photo and select the words you want to replace. If a line is missing, use Manual select to draw a box around it. Enter the new wording, check the size and alignment, then choose Generate to preview the change.'],
+ ['Can I keep the background behind the words?','The editor estimates the background where the original letters covered it. Flat colors and gentle gradients are easiest to repair. Check patterns, lines and textured surfaces at full size. If the old text covered a detailed illustration, some detail may be hard to recover.'],
+ ['How do I match the original font?','Compare similar letters in both words. Look at the stroke thickness, the height of the lowercase letters and the shape of the ends. In Type & position, choose a close font and adjust its weight, spacing and angle. The exact typeface may be unavailable.'],
+ ['Which image formats can I edit?','You can open one JPG, PNG or WebP image at a time, up to 8 MB and 12 megapixels. Images can measure up to 8,192 pixels on either side. The editor exports a PNG or JPG at the original pixel dimensions.'],
+ ['What’s the best way to edit a screenshot?','Start with the highest resolution screenshot you have. Zoom in and select only the text, leaving a gap around icons, dividers and button borders. Use a PNG export to preserve sharp edges on small letters and interface elements.'],
+ ['How can I remove text without replacing it?','Select the unwanted line and choose Remove text in this area. Leaving New text empty keeps the selected words. Check the repaired area in Background view for any remaining strokes or shadows before downloading your image.'],
+ ['Can I edit handwriting or decorative lettering?','You can select these areas manually and try a similar script or display font. Curved lettering, hand-drawn strokes and decorative effects can be difficult to match. Check the result closely, especially where adjacent letters connect.'],
+ ['Can I replace several words in one image?','Yes. Select the first area and enter the new text. Choose Add another area for a separate label, line or date. Keep the selections from overlapping so you can adjust the size, color and alignment of each one independently.'],
+ ['Can I change the language on a sign or menu?','Enter your own translation in New text. Pick a typeface that supports the characters you need and check the reading direction, accents and line breaks. Text recognition can help you select the original words. You supply the translation.'],
+ ['Can I use Photo Text Editor for free?','You can edit a picture in your browser and download it as a PNG or JPG for free. To get familiar with the controls, start with the sample in the upload area. You can work as a guest.'],
+ ['Where does my photo go?','The browser editor processes your image on your device. The website can download resources such as fonts and language files. Save your result before clearing the image or closing the tab, as this discards the working copy.'],
+ ['How do I edit text on my phone?','Tap Upload image and choose a photo. Zoom in if the words are small, then tap a line or draw a selection. Check the preview before downloading. A desktop screen may make precise selections and fine adjustments easier.']
+]
+const end=`<section class="faq rowblock" id="faq"><div><h2>Frequently asked <em>questions</em></h2></div><div>${faq.map(([q,a])=>`<details><summary>${q}${icon('M5 12h14M12 5v14')}</summary><p>${a}</p></details>`).join('')}</div></section><section id="pv-end"><h2>Try it on <em>your photo.</em></h2><button class="btn primary upload">${icon('M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6')}Upload image</button></section>`
+
+const lines=[
+ ['Disco','Groove',24],['Sunset','Golden',78],['Sat 18 · East Hall','Fri 24 · Riverside',18],['Good morning','Buenos días',14],
+ ['Page views','New visitors',30],['30% OFF','40% OFF',52],['Mint','Sage',73],['Emma','Luna',25],['Bay Tour','No caption',51],['Tea','Thé',29]
+]
+const features=[
+ ['Font matching','Match the original <em>lettering.</em>',
+ 'On this record sleeve, the word “Disco” has a yellow face, a pink edge and a deep shadow. Drag across “Groove” and look at the curve of the lowercase o. The two words share that letter, so it’s a useful place to judge the match.',
+ 'To replace text in an image with a similar font, start with the letter shapes. Adjust the weight until the thickest strokes look alike, then set the size, spacing and angle. Check the outline and shadow last. Layered effects like these can take several adjustments, and the exact typeface may be unavailable.',
+ 'Replace text in an image','replace-text-in-image'],
+ ['Background repair','Change the words, <em>keep the scenery.</em>',
+ 'Look through the space between the letters on the trail poster. The edge of the sun meets a mountain ridge behind the title. A solid rectangle over the old word would cut through both shapes.',
+ 'Zoom in and mark the full width of the old strokes, including their outline. Use the eraser on the selection to protect the nearby subtitle. After generating, choose Background and follow the ridge across the edited area. If part of the old word remains, adjust the mask around that spot before changing the font. Detailed scenery can still show signs of repair.',
+ 'Remove text from an image','remove-text-from-image'],
+ ['Multiple text areas','Update a date <em>and a venue.</em>',
+ 'The jazz concert moved from East Hall to Riverside. The date is set in bold red capitals, while the venue and time share a smaller blue line. Selecting the whole block would make it difficult to keep those two styles.',
+ 'Start with the date. Enter the new day and month, then choose Add another area for the venue and time. Leave a narrow gap between the selections. You can now center the longer venue name without shifting the date or the headline. Compare both lines at the size people will see on their phones.',
+ 'Edit text on a poster','edit-text-in-poster'],
+ ['Multilingual editing','Give your translation <em>room to fit.</em>',
+ 'A breakfast sign reads “Good morning” in English and “Buenos días” in Spanish. Slide across the top of the letters to see the accent over the í. A text box that fits the English line exactly might leave too little space for it.',
+ 'Paste your own translation into New text and choose a font that includes every character. Check the top and bottom of the line before reducing the size. For Arabic, inspect joined letters and punctuation. For Japanese, look at where each line breaks. Leave a little space between the longest line and the frame.',
+ 'Place a translation in an image','translate-text-in-image']
+]
+const scenes=[
+ ['Edit text in a screenshot','A dashboard mockup is ready for a new report. Only the chart title needs to change. Crop the selection to the heading so the bars, legend and window controls stay outside it.',
+ 'Use a source screenshot at its original resolution. Align the replacement with the center of the chart, then compare the space above and below the new label. A PNG download keeps small interface text crisp in a help article.','edit-text-in-screenshot'],
+ ['Change a sale poster','When the sale goes from 30% to 40%, the first digit is the only change. If the numbers have a fixed width, try selecting just that digit and leave the percent sign in place.',
+ 'If the new number feels crowded, select the complete discount instead. Follow the angle of the ticket, then compare the gap between the zero and the percent sign with the original. Check the dates separately before sharing.','edit-text-in-poster'],
+ ['Revise a product label','Here a soap label changes from Mint to Sage. Both names have four letters, but a capital M takes up more space than an S. Use the two thin rules on the label to judge the angle.',
+ 'Keep the line centered between the rules. If the new name looks too narrow, increase the spacing slightly. A physical package can bend or reflect light, so always inspect those areas before using the result in a product listing.','edit-text-in-image'],
+ ['Personalize a place card','Replace one guest’s name on a finished place card while keeping the table number and floral border. A script capital often begins well to the left of the other letters. Include its entire flourish in the selection.',
+ 'For a name like Luna, check the long stroke of the L against the line below. Compare the thickness of the pen marks before adjusting the slant. Handwriting varies, so a script font gives an approximation.','replace-text-in-image'],
+ ['Erase a caption from artwork','Reuse your own travel illustration without the “Bay Tour” caption. Mark the words and choose Remove text in this area. Drag across the sun to inspect the circular edge that continues behind the lettering.',
+ 'Check the pale sky for faint outlines and the boat for missing detail. If a line of the sail disappears, tighten that part of the selection. The editor estimates the covered pixels, so a clean source file is valuable for intricate artwork.','remove-text-from-image'],
+ ['Localize a storefront sign','Turn “Tea” into “Thé” for a French storefront mockup. The replacement has the same number of letters, yet the accent changes how much vertical space the word needs.',
+ 'Enter the translated word with the accent included. Match the capital height first and keep the two flowers equally far from the lettering. If the accent is clipped, give the box a little more height and check the result at full size.','translate-text-in-image']
+]
+const advice=[
+ ['The editor missed a word','Low contrast, curved lettering and reflections can make a word hard to detect. Zoom in until you can distinguish the edge of the ink from the background. Choose Manual select and draw a box around one line. Include dots, accents and the ends of long strokes.',
+ 'If the box also catches a neighboring word, look at the selection mask. Brush in missed strokes and erase any part covering a nearby icon. When a heading has two colors or typefaces, make a separate area for each style. Check the original spelling before typing your replacement.'],
+ ['The replacement looks too wide','Start by checking alignment. A left-aligned menu item should keep its starting point, while a centered invitation title needs an even margin on both sides. If the new phrase crosses a border, see whether there is unused space at the other end of the selection.',
+ 'For a small difference, reduce the gap between letters and check that they still read separately. If the new sentence is much longer, use a natural line break or a shorter phrase. Reducing the font size works best when the line can remain close in height to the words around it.'],
+ ['There is a faint outline behind the text','Use Background view to separate a cleanup problem from a font problem. A gray edge that remains visible when the new text is hidden usually belongs to the old lettering. Zoom in on rounded letters and thin shadows first. They often extend beyond the obvious edge of a word.',
+ 'Return to the selection and include just the missed edge. For a repeating pattern, follow one stripe or seam from outside the box into the repaired area. On detailed surfaces, a smaller adjustment can protect more of the surrounding texture.'],
+ ['The downloaded image looks soft','Compare the original and the download at the same zoom level. A small image enlarged to fill a desktop display can make every edge look soft. Start from the largest original you have and avoid taking a screenshot of a compressed preview.',
+ 'Choose PNG for text on a flat background, small diagrams and app screens. JPG is useful when a photograph needs a smaller file. Check the exported image at its intended size, particularly on fine white lettering over a dark area. Keep a copy of the original so you can start a new version without recompressing an earlier edit.']
+]
+const steps=[
+ ['Upload your image','Choose a JPG, PNG or WebP from your device. On a computer you can also drag an image onto the canvas or paste a screenshot from the clipboard. If you’re exploring the editor, open the night market poster and find the day and time at the bottom.'],
+ ['Select and replace text','Choose a line of text or use Manual select to draw around the letters. Review the original wording, then enter the new words in the replacement field. Pick a similar font and adjust the size, color and position. Add another area if a second line needs a different style.'],
+ ['Compare and download','Choose Generate, then move the slider across the edited words. Look at the background, the baseline and the space between letters. If the text touches the edges, choose Edit again and adjust its fit. Download a PNG for sharp text or a JPG for a smaller photo file.']
+]
+function content(){
+const split=i=>{
+ const [a,b,v]=lines[i]
+ return `<figure class="pv-pair" data-pair="${i}">
+ <div class="pv-frame" style="--split:${v}%">
+ <img loading="lazy" decoding="async" width="1000" height="${i<4?720:560}" src="/assets/home/${art[i+6]}-after.webp" alt="After editing, ${b}"><img loading="lazy" decoding="async" width="1000" height="${i<4?720:560}" src="/assets/home/${art[i+6]}-before.webp" alt="Before editing, ${a}">
+ <div class="pv-divider"><span>${icon('M9 7l-5 5 5 5m6-10 5 5-5 5')}</span></div>
+ <input type="range" min="0" max="100" value="${v}" aria-label="Compare ${a} to ${b}">
+ </div><figcaption><button data-side="100" aria-label="Show before, ${a}"><small>Before</small>${a}</button><button data-side="${v}" aria-label="Restore split view" title="Compare">${icon('M12 2v20M9 5H3v14h6m6 0h6V5h-6')}</button><button data-side="0" aria-label="Show after, ${b}"><small>After</small>${b}</button></figcaption></figure>`
 }
-const story=`<section class="showcase blockpad" id="examples">
-<div class="eyebrow">Before &amp; after</div>
-<h2>Real photos, <em>edited text</em></h2>
-<p class="example-intro">Drag across each photo or choose a word below it. These are cropped exports from Photo Text Editor. Some examples use manual selections, font adjustments or line breaks.</p>
-<div class="results-grid">${gallery.map(g=>`<article>${comparison(g)}<h3>${g[4]}</h3><p>${g[5]}</p><a class="textlink" href="${g[6]}">${g[7]} <span aria-hidden="true">↗</span></a></article>`).join('')}</div></section>`
-const help=`<section class="blockpad field-guide"><div class="eyebrow">Editing guide</div>
-<h2>How to match the <em>original text</em></h2>
-<div class="guide-grid"><article><h3>Start with the shape of the letters</h3>
-<p>Compare an uppercase R, a lowercase a or a number in the old and new words. Straight strokes, round counters and the shape of the ends can help you choose between two similar fonts. In Type &amp; position, adjust the weight before you change the size.</p>
-<p>For a longer replacement, keep the original height and reduce letter spacing a little. If that makes letters touch, try a line break. On a button or a price tag, leave a visible gap at both ends.</p></article>
-<article><h3>Remove the old text cleanly</h3>
-<p>Open Selection &amp; mask. The blue overlay should cover the ink, including dots, accents and the edge of any shadow. Use the brush for missed strokes and the eraser to protect the edge of a button or a nearby illustration.</p>
-<p>After generating, choose Background to inspect the repair without the new lettering. Check straight lines, gradients and texture. If a letter is still visible, choose Edit again and expand the mask by a pixel or two.</p></article>
-<article><h3>Choose a repair for the surface</h3>
-<p>Start with Quick for solid backgrounds, app screenshots and simple graphics. For stone, wood or a photograph with uneven light, try the detailed LaMa option on a desktop. The first use downloads a large model. Your image stays in the browser.</p>
-<p>Repair estimates the missing pixels. If the text covers a face or an important part of the artwork, a clean copy of the original design will give you more control.</p></article></div>
-<a class="textlink" href="/how-to-edit-text-in-image">Read the full editing tutorial <span aria-hidden="true">→</span></a></section>`
-const questions=[
- ['How can I change text in a screenshot without covering an icon?','Choose Manual select and draw a box around the label. Zoom in and look at the blue mask before generating. If it touches the icon, use the eraser on that edge. Download a PNG to keep small interface text sharp.'],
- ['Can I remove text without adding anything new?','Yes. Select a line and choose Remove text in this area. Repeat for any other unwanted lines, then generate. Leaving the replacement field empty by itself keeps the original line.'],
- ['Can I replace English text with a different language?','Yes. Type or paste your own translation. Use a font that contains the characters you need, then check accents, line breaks and reading direction. Text recognition helps you select the original wording. It does not translate it.'],
- ['Which picture formats and file sizes work?','Open one JPG, PNG or WebP image up to 8 MB and 12 megapixels, with neither side over 8,192 pixels. The editor exports PNG or JPG at the original pixel dimensions.'],
- ['How do I edit a picture on my phone?','Tap Upload image and choose a photo. Tap a highlighted line to edit it. If the lettering is small, zoom in and draw a selection around it. Use the comparison handle to check the result, then download the image.']
-]
+const heading=(title,text)=>`<div class="pv-intro"><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>`
+const link=(u,title)=>`<a class="pv-go" href="/${u}">${title} ${arrow}</a>`
+const paras=(...text)=>text.map(s=>`<p>${s}</p>`).join('')
+return `<section class="pv-block" id="features">${features.map(([tag,h,p,q,l,u],i)=>`<article class="pv-row">${split(i)}<div class="pv-copy"><div class="eyebrow">${tag}</div><h2>${h}</h2>${paras(p,q)}${link(u,l)}</div></article>`).join('')}</section>
+<section id="how-it-works" class="pv-block">${heading('How to edit text <em>in a photo</em>','Start with a single line in a JPG, PNG or WebP. You can work from a finished image even if you no longer have the original design file.')}
+<div class="pv-grid">${steps.map(([t,p],i)=>`<article><figure><img loading="lazy" decoding="async" width="${i?736:896}" height="${i?414:504}" src="/assets/home/step-${i+1}.png" alt="${t} in Photo Text Editor"></figure><h3><span>${i+1}</span>${t}</h3><p>${p}</p></article>`).join('')}</div></section>
+<section class="pv-block" id="pv-uses">${heading('What would you like <em>to edit?</em>','Drag across any example, or tap the words below it to see the full before and after designs.')}
+<div class="pv-grid">${scenes.map(([h,p,q,u],i)=>`<article>${split(i+4)}<h3><a href="/${u}">${h} ${icon('M5 19 19 5M6 5h13v13')}</a></h3>${paras(p,q)}</article>`).join('')}</div></section>
+<section class="pv-block" id="pv-advice">${heading('How to fix <em>common text edits</em>','A finished photo stores letters as pixels. Look at the original, the repaired background and the replacement separately to find what needs adjusting.')}
+<div class="pv-advice-list">${advice.map(([h,p,q],i)=>`<article><h3>${icon(['M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 12h8','M2 6v12m20 0V6M5 12h14M8 9l-3 3 3 3m8-6 3 3-3 3','M3 17l12-13 6 6-10 11H7zM9 11l6 6m-5 4h11','M3 3h18v18H3zM6 17l6-7 6 7M8 7h1'][i])}${h}</h3>${paras(p,q)}</article>`).join('')}</div>
+${link('how-to-edit-text-in-image','Read the full photo text editing guide')}</section>`
+}
+
+
 export function home(html,put){
- for(const [key] of all)for(const side of ['before','after']){
-  const file=key+'-'+side+'.webp'
-  put('assets/'+file,fs.readFileSync('examples/'+file))
+ const start=html.indexOf('<section class="example rowblock" id="examples">')
+ const endOfMain=html.indexOf('</main>',start)
+ if(start<0||endOfMain<start||!html.slice(0,start).includes('id="idle"'))throw Error('Unexpected home editor template')
+ const publish=(file,src)=>put('assets/'+file,fs.readFileSync(src))
+ for(const name of art)for(const side of ['before','after']){
+  const file='home/'+name+'-'+side+'.webp'
+  publish(file,'examples/'+file)
  }
- put('assets/home.css',fs.readFileSync('src/home.css'))
- const idle=`<div id="idle"><div class="demo-top"><h2>See a real edit</h2><span>Drag to compare</span></div>${comparison(demo,true)}</div>`
- const samples=`<div class="quick-samples"><span>Try a sample</span>${[[0,'Poster'],[4,'Screenshot'],[2,'Menu']].map(([i,name])=>`<button type="button" ${i===0?'id="try"':'data-sample'} data-scene="${i}" aria-label="Edit a sample ${name.toLowerCase()}"><img src="/assets/input-${i}.png" alt=""><span>${name}</span></button>`).join('')}</div>`
- const icon=html.match(/<details><summary>[^<]*(<svg.*?<\/svg>)/)?.[1]||'<span>＋</span>'
- const extras=questions.map(([q,a])=>`<details><summary>${q}${icon}</summary><p>${a}</p></details>`).join('')
- const next=html.replace('</head>','<link rel="stylesheet" href="/assets/home.css"></head>')
- .replace('<body class="">','<body class="home-page">')
- .replace('Change the words in a photo without rebuilding the design.','Edit, replace or remove text in a photo. Match the lettering and download for free.')
- .replace(/<div id="idle">[\s\S]*?(?=<div id="controls")/,idle)
- .replace(/<button id="try"[\s\S]*?<\/button>/,samples)
- .replace('JPG, PNG or WebP','JPG, PNG or WebP · Up to 8 MB')
- .replace(/<section class="example rowblock" id="examples">[\s\S]*?<\/section>/,story)
- .replace('<section class="faq rowblock" id="faq">',help+'<section class="faq rowblock" id="faq">')
- .replace('<div><details><summary>Can I edit words','<div>'+extras+'<details><summary>Can I edit words')
- .replace('Choose a photo and confirm the upload.','Choose a photo, then pick the language of the text or select a region manually.')
- .replace('Check your selection before you select Generate.','Check the edges of each selection, then select Generate.')
- .replace('What needs <em>changing?</em>','Where do you want to <em>edit text?</em>')
- if(!next.includes('home-page')||!next.includes(questions[0][0])||!next.includes('quick-samples')||!next.includes('data-photo="bakery"'))throw Error('Home template changed')
- return next
+ for(const i of [1,2,3])publish('home/step-'+i+'.png','examples/home/step-'+i+'.png')
+ for(const file of ['home.css','home.mjs'])publish(file,'src/'+file)
+ // Keep the editor markup and account controls shared with the other tools.
+ const prefix=html.slice(0,start).replace('</head>','<link rel="stylesheet" href="/assets/home.css"><script type="module" src="/assets/home.mjs"></script></head>')
+ return prefix+'<div id="pv">'+gallery+content()+end+'</div>'+html.slice(endOfMain)
 }

@@ -48,20 +48,6 @@ function reveal(parent,move){
   el.querySelectorAll('span').forEach((s,i)=>s.hidden=i?n>83:n<17)
  }
 }
-for(const figure of all('[data-photo]')){
- const frame=figure.querySelector('.real-photo')
- const buttons=Array.from(figure.querySelectorAll('[data-pos]'))
- const set=reveal(frame,display)
- frame.querySelector('input').setAttribute('aria-label','Compare '+buttons[0].textContent+' and '+buttons[1].textContent)
- function display(n){
-  frame.style.setProperty('--cut',n+'%')
-  set(n)
-  buttons.forEach(b=>b.setAttribute('aria-pressed',String(n===+b.dataset.pos)))
- }
- buttons.forEach(b=>b.onclick=()=>display(+b.dataset.pos))
- // Start with a legible full word, even when the old and new lengths differ.
- display(({bakery:76,neon:12,brick:24,paper:22,stage:18,lantern:35,arabic:18})[figure.dataset.photo]??50)
-}
 const example=id('compare-art')
 if(example&&example.tagName==='IMG'&&id('try')){
  const frame=document.createElement('div')
@@ -473,8 +459,22 @@ document.addEventListener('dragover',e=>{e.preventDefault();$('.uploader').class
 document.addEventListener('dragleave',()=>$('.uploader').classList.remove('over'))
 document.addEventListener('drop',e=>{e.preventDefault();$('.uploader').classList.remove('over');if(!$('dialog[open]'))choose(e.dataTransfer.files)})
 on('#try,[data-sample]',async button=>{
- try{const r=await fetch('/assets/input-'+button.dataset.scene+'.png');if(!r.ok)throw Error();await useImage(await r.blob(),true)}
- catch{say('Sample unavailable','Choose a file from your device.')}
+ if(busy||button.disabled)return
+ const name=button.dataset.artwork
+ if(name&&!/^[a-z-]+$/.test(name))return
+ if(original&&!confirm('Replace the image in the editor with this sample?'))return
+ const src=name?'/assets/home/'+name+'-before.webp':'/assets/input-'+button.dataset.scene+'.png'
+ const version=epoch
+ button.disabled=true
+ try{
+  const r=await fetch(src)
+  if(!r.ok)throw Error()
+  const blob=await r.blob()
+  if(version!==epoch||busy)return
+  await useImage(blob,true)
+  if(name)editor.scrollIntoView({block:'start'})
+ }catch{say('Sample unavailable','Choose a file from your device.')}
+ finally{button.disabled=false}
 })
 async function scan(){
  if(busy)return
