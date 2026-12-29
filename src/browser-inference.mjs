@@ -5,7 +5,7 @@ function release(){
  worker?.terminate()
  worker=null
 }
-export function inference(image,changes,setBusy,message){
+export function inference(image,changes,setBusy,message,auto=false){
  const task=changes?'repair':'scan'
  if(kind!==task)release()
  clearTimeout(idle)
@@ -22,6 +22,6 @@ export function inference(image,changes,setBusy,message){
    idle=setTimeout(release,task==='repair'?20000:60000)
    resolve(changes?data.image:data.boxes)
   }
-  worker.postMessage({image,changes},[image.data.buffer])
+  worker.postMessage({image,changes,auto},[image.data.buffer])
  })
 }

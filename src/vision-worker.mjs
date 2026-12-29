@@ -75,12 +75,12 @@ async function restore(image,changes){
  }
  return image
 }
-self.onmessage=async({data:{image,changes}})=>{
+self.onmessage=async({data:{image,changes,auto}})=>{
  try{
   if(changes){
    await restore(image,changes)
    self.postMessage({image},[image.data.buffer])
-  }else self.postMessage({boxes:await detect(image)})
+  }else self.postMessage({boxes:await detect(image,auto)})
  }catch(error){
   console.warn('Browser inference:',String(error.message).slice(0,220))
   self.postMessage({failed:true})
@@ -113,6 +113,11 @@ async function line(image,rect,key){
  if(key==='ara')text=(text.match(/[a-zA-Z0-9٠-٩۰-۹]+(?:[.,:/-][a-zA-Z0-9٠-٩۰-۹]+)*|.[\u064b-\u065f\u0670]*/gu)||[]).reverse().join('')
  return {text,confidence:total/Math.max(1,tokens.length),source:key}
 }
+async function readAuto(image,rect,box){
+ const result=await line(image,rect,'multi')
+ const conf=Math.round(result.confidence*100)
+ return {...box,text:result.text,conf,readings:[{...result,confidence:conf}]}
+}
 async function read(image,rect,box){
  const [primary,multi]=await Promise.all([line(image,rect,'v4'),line(image,rect,'multi')])
  const readings=[primary,multi],confidence=Math.max(primary.confidence,multi.confidence)
@@ -138,7 +143,7 @@ async function read(image,rect,box){
  const alternatives=readings.filter((r,i)=>r.text&&r.confidence>=.5&&readings.findIndex(a=>a.text===r.text)===i)
  return {...box,text:best.confidence>=.5?best.text:'',conf:Math.round(best.confidence*100),readings:alternatives.map(r=>({...r,confidence:Math.round(r.confidence*100)}))}
 }
-async function detect(image){
+async function detect(image,auto){
  const {width:W,height:H}=image,scale=Math.min(1696/Math.max(W,H),Math.max(1,736/Math.min(W,H)))
  const size=v=>Math.max(32,Math.round(v*scale/32)*32)
  const w=size(W),h=size(H),N=w*h,data=new Float32Array(N*3)
@@ -156,7 +161,9 @@ async function detect(image){
   if(box.w<5||box.h<5||box.w*box.h<120)continue
   pixelBudget-=box.w*box.h;runBudget-=box.runs?.length||0
   info('Reading photo text · '+(boxes.length+1)+' / '+Math.min(48,candidates.length)+'…')
-  const item=await read(image,rect,box)
+  // Auto uses a single multilingual reader. Explicit Photo OCR compares
+  // additional readers and can download the full language bundle.
+  const item=auto?await readAuto(image,rect,box):await read(image,rect,box)
   if(item.text||item.runs&&box.w*box.h>=350)boxes.push(item)
  }
  const lines=joinWords(boxes)

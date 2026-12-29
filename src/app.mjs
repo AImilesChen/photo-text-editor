@@ -764,19 +764,24 @@ async function scan(){
  if(seq!==job)return
  if(photoScan&&backend==='eng'&&needsPhoto(original,boxes,navigator.connection?.saveData)){
   clearTimeout(timer)
-  let deadline
+  let deadline,limit
   try{
    const pixels=new ImageData(original.data.slice(),c.width,c.height)
    const photo=await photoScan(pixels,null,task=>{
     setBusy({...task,quick:true})
     $('#scan-state b').textContent='Enhancing scan on this device…'
-    deadline=setTimeout(task.abort,45000)
-   },message)
+    limit=setTimeout(task.abort,240000)
+   },status=>{
+    clearTimeout(deadline)
+    const task=busy
+    deadline=setTimeout(task.abort,120000)
+    message(status)
+   },true)
    if(seq!==job)return
    boxes=combineScans(boxes,photo)
   }catch{
    // Interrupted, offline or low-memory devices retain the first pass.
-  }finally{clearTimeout(deadline)}
+  }finally{clearTimeout(deadline);clearTimeout(limit)}
  }
  }
  if(seq!==job)return
