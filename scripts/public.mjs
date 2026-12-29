@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
 import {additions,toolPage,optimize} from './tool-pages.mjs'
+import {home} from './homepage.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -115,7 +116,7 @@ for(const [i,page] of pages.entries()){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
  }
- put(file,optimize(s,page.path))
+ put(file,optimize(i===0?home(s,put):s,page.path))
 }
 pages.push(...additions)
 for(const page of policies)put(page.path.slice(1)+'.html',legalPage(page,shell,root))

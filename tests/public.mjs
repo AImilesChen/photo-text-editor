@@ -42,6 +42,7 @@ try{
   for(const link of outbound)assert.ok(['https://myaccount.google.com/connections','https://policies.google.com/privacy','https://www.cloudflare.com/privacypolicy/','mailto:support@phototexteditor.net'].includes(link),link)
   links.push(...await p.evaluate(()=>Array.from(document.links).filter(a=>a.origin===location.origin).map(a=>[a.pathname,a.hash])))
   await p.evaluate(()=>document.fonts.ready)
+  if(path==='/')await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('img[loading=lazy]'),img=>{img.loading='eager';return img.decode()})))
   for(const width of [1366,390,320]){
    await p.setViewportSize({width,height:850})
    const bad=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth||Array.from(document.images).some(i=>!i.naturalWidth))

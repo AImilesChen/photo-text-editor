@@ -48,6 +48,20 @@ function reveal(parent,move){
   el.querySelectorAll('span').forEach((s,i)=>s.hidden=i?n>83:n<17)
  }
 }
+for(const figure of all('[data-photo]')){
+ const frame=figure.querySelector('.real-photo')
+ const buttons=Array.from(figure.querySelectorAll('[data-pos]'))
+ const set=reveal(frame,display)
+ frame.querySelector('input').setAttribute('aria-label','Compare '+buttons[0].textContent+' and '+buttons[1].textContent)
+ function display(n){
+  frame.style.setProperty('--cut',n+'%')
+  set(n)
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(n===+b.dataset.pos)))
+ }
+ buttons.forEach(b=>b.onclick=()=>display(+b.dataset.pos))
+ // Start with a legible full word, even when the old and new lengths differ.
+ display(({bakery:76,neon:12,brick:24,paper:22,stage:18,lantern:35,arabic:18})[figure.dataset.photo]??50)
+}
 const example=id('compare-art')
 if(example&&example.tagName==='IMG'&&id('try')){
  const frame=document.createElement('div')
@@ -458,8 +472,8 @@ document.addEventListener('paste',e=>{if(!$('dialog[open]')&&e.clipboardData.fil
 document.addEventListener('dragover',e=>{e.preventDefault();$('.uploader').classList.add('over')})
 document.addEventListener('dragleave',()=>$('.uploader').classList.remove('over'))
 document.addEventListener('drop',e=>{e.preventDefault();$('.uploader').classList.remove('over');if(!$('dialog[open]'))choose(e.dataTransfer.files)})
-action('try',async()=>{
- try{const r=await fetch('/assets/input-'+id('try').dataset.scene+'.png');if(!r.ok)throw Error();await useImage(await r.blob(),true)}
+on('#try,[data-sample]',async button=>{
+ try{const r=await fetch('/assets/input-'+button.dataset.scene+'.png');if(!r.ok)throw Error();await useImage(await r.blob(),true)}
  catch{say('Sample unavailable','Choose a file from your device.')}
 })
 async function scan(){
