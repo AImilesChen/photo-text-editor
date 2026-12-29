@@ -100,3 +100,152 @@
 #variants{flex-wrap:wrap}
 #variants button{min-width:0;overflow-wrap:anywhere}
 #choices{margin:6px 0;max-width:100%}
+/* The upload surface stays unchanged. Once a file is open the image has its own row. */
+#editor.empty :is(#recent,.editor-reset),#editor:not(.empty) :is(.caption,.strip,.rail strong,.tools i,#jump),
+#editor.editing #finish,#editor.finished :is(#clear,.edit-legend),#editor .hint:empty{display:none}
+#editor:not(.empty){--gap:24px;max-width:1136px;margin:24px auto 0}
+#editor:not(.empty) .workspace{display:block;height:auto}
+#editor:not(.empty) .bench{border:none}
+#editor:not(.empty) .rail{height:72px;padding:0 var(--gap);gap:10px;border:0;flex-wrap:nowrap}
+#editor:not(.empty) .rail :is(.change,[data-action=manual],.recent-button){
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;
+ font-size:14px;font-weight:650;height:38px;min-height:0;border-radius:10px;white-space:nowrap
+}
+#editor:not(.empty) .rail .change{background:var(--blue);color:white;margin:0}
+#editor:not(.empty) .rail .change:disabled{opacity:.55}
+#editor.finished:not(.empty) .rail [data-action=manual]{display:none}
+#editor .rail [data-action=manual]{border:1px solid #d6dfed}
+#editor.empty .rail [data-action=manual]{border:none}
+#editor:not(.empty) .rail #recent{padding:0 3px}
+#editor:not(.empty) .rail .tools{
+ width:auto;margin:0 0 0 auto;background:#f7f9ff;color:#293d5d;
+ padding:1px 4px;border:1px solid #dce3ef;border-radius:10px
+}
+#editor:not(.empty) .tools button{min-width:34px;min-height:32px}
+#editor:not(.empty) #zoom{min-width:49px}
+#editor:not(.empty) .canvas{position:relative;background:white}
+#editor:not(.empty) #viewport{
+ flex:none;width:calc(100% - 2 * var(--gap));margin:0 var(--gap);
+ height:clamp(345px,calc(100svh - 458px),610px);
+ border-radius:12px;background:radial-gradient(#cbdafb 1px,transparent 1.2px) center/18px 18px,#f0f4ff
+}
+#editor #canvasbar{font-size:13px;padding:4px var(--gap);border:0;border-bottom:1px solid #e1e7f1;min-height:50px;gap:10px 18px}
+#canvasbar #message{font-size:13px;color:#52607a;flex:1}
+.edit-legend,.scan-options,#retry,.editor-reset,.edit-legend span,.edit-legend span:before,#controls .panelhead button,#settings,#again{display:flex;gap:7px;align-items:center}
+.edit-legend{gap:16px;color:#56647a}
+.edit-legend span:before{content:'';width:10px;height:10px;border-radius:3px;background:#e9f7ff;border:1px solid #56a6ed}
+.edit-legend span:nth-child(2):before{background:#315cfd;border-color:#315cfd}
+.edit-legend span:last-child:before{background:#19a581;border-color:#19a581}
+#editor .scan-options{margin-left:auto;gap:12px}
+#editor #canvasbar #detector{width:112px;flex:0 1 auto;height:34px;padding:4px 7px;font-size:13px;border-color:#d6dfed}
+#editor #canvasbar button{min-height:34px;font-size:13px}
+#scan-state{position:absolute;inset:0 0 50px;display:grid;place-items:center;pointer-events:none}
+#scan-state span{background:#152448ed;color:white;padding:11px 18px;border-radius:11px;display:flex;align-items:center;gap:10px;font-size:14px}
+#scan-state i{height:18px;width:18px;border-radius:50%;border:2px solid #ffffff66;border-top-color:white;animation:turn-editor 1s linear infinite}
+@keyframes turn-editor{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#scan-state i{animation:none}}
+#editor:not(.empty) aside{padding:18px var(--gap);overflow:visible}
+#editor:not(.empty) aside h2{font-size:24px}
+#editor .panelhead{justify-content:flex-start;gap:8px;margin-bottom:15px}
+#hint-action,#editor #dimensions{margin:0 0 0 8px;font-size:14px}
+#editor .panelhead #undo,#editor #again,#editor #clear-changes{margin-left:auto}
+#editor .panelhead :is(#undo,#redo){border:1px solid #dce3ef;min-height:34px;width:34px;justify-content:center;border-radius:8px;color:#192a4a}
+#editor .panelhead :is(#undo,#redo):disabled{opacity:.45}
+#editor :is(#undo,#redo,#recent,.change,[data-action=manual]):enabled:hover{filter:brightness(.94);box-shadow:0 0 0 2px #dbe6ff}
+.edit-fields{display:grid;grid-template-columns:110px minmax(0,1fr) 208px;gap:14px 16px;align-items:center}
+#editor #controls .edit-fields label{margin:0;font-size:15px}
+.source-line,.new-line{position:relative;min-width:0}
+.source-line{grid-column:2/-1}
+#editor #controls :is(#original,#replace){
+ height:48px;min-height:48px;padding:11px 14px;margin:0;border-radius:10px;border:1px solid #c9d3e4;
+ font-size:16px;line-height:24px;color:#16233d;font-weight:500
+}
+#editor #controls #original{padding-right:148px;background:#f7f9fc}
+#editor #controls #replace{padding-right:86px;border-color:#8fa9fc;field-sizing:content;max-height:145px;height:auto}
+#confidence,#letter-count,.source-line svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:12px;color:#56647a;pointer-events:none}
+#confidence{right:42px}
+#editor #controls .edit-fields #generate{position:static;grid-column:3;box-shadow:none;height:48px;margin:0;font-size:16px}
+#editor #generate:disabled{background:#e4e9f3;color:#52617b}
+#editor #generate:enabled:after{content:'→';font-size:19px}
+#editor #fit{grid-column:2;margin: -7px 0 0;font-size:13px}
+#editor #controls .edit-actions{gap:22px;align-items:center;margin:10px 0 0 126px}
+#editor #controls #add{margin:0}
+#editor #controls #erase-text{margin:0;width:auto;padding:4px 8px;border:0}
+#editor #controls #settings{margin-left:auto;color:#1b2b46}
+#settings[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#editor #advanced{padding:12px 18px 18px;border-radius:12px;background:#f7f9fd;margin-top:12px}
+#editor #advanced .row{align-items:center}
+#editor #advanced .row label{min-width:110px}
+#editor #notice{margin:6px 0 0;font-size:13px}
+#change-list{margin-top:14px;border-top:1px solid #e1e7f1}
+#change-list .panelhead{margin:6px 0}
+#change-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px}
+#change-rows div{display:flex;min-width:0;align-items:center;gap:6px;background:#f4f7fe;border-radius:9px}
+#change-rows button{min-height:41px;padding:5px 12px;color:#1b43b9;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;flex:1}
+#change-rows button+button{font-size:20px;color:#465675;flex:none}
+.editor-reset{justify-content:space-between;padding:12px 1px;color:#536079;font-size:13px}
+.editor-reset button{color:var(--blue);font-weight:600}
+.result-views,.exports,#editor #result .exports label{display:flex;align-items:center;gap:14px}
+#editor #result .switch{max-width:510px;margin:0}
+#editor #result #side{width:auto;margin-left:auto;padding:0 12px;font-size:14px}
+#editor #result-changes{padding:16px 0;margin-bottom:16px;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+#editor #result .exports label{margin:0;white-space:nowrap}
+#editor #result .exports :is(select,input){width:100px;margin:0}
+#editor #result .exports #download{margin:0 0 0 auto;min-width:208px}
+#editor .photo-reveal:after{top:75%;color:var(--blue);background:white}
+@media(max-width:940px){
+ #editor:not(.empty){--gap:15px;margin-top:14px}
+ #hint-action{display:none}
+ #editor #canvasbar{gap:4px 10px;padding:7px var(--gap)}
+ #editor #message{order:3;flex-basis:100%}
+ .edit-fields{grid-template-columns:100px minmax(0,1fr) 180px;column-gap:12px}
+ #editor #controls .edit-actions{margin-left:112px}
+ .result-views,.exports{flex-wrap:wrap}
+}
+@media(max-width:760px){
+ #editor:not(.empty){--gap:12px}
+ #editor:not(.empty) .rail{height:56px;gap:5px;padding:0 9px}
+ #editor:not(.empty) .rail :is(.change,[data-action=manual],.recent-button){font-size:12.5px;padding:0 8px;gap:4px;height:34px}
+ #editor:not(.empty) .rail .tools{padding:0}
+ #editor:not(.empty) .tools button{min-width:24px;font-size:12px}
+ #editor:not(.empty) #zoom{min-width:35px}
+ #editor:not(.empty) .tools svg{width:15px}
+ #editor:not(.empty) .rail #recent{padding:0}
+ #recent span,.rail [data-action=manual] svg,.edit-legend,#retry svg{display:none}
+ #editor:not(.empty) #viewport{margin:0;width:100%;border-radius:0;height:clamp(245px,36svh,430px)}
+ #editor #canvasbar{font-size:12px}
+ #editor #message{order:0;flex-basis:100%;font-size:12px}
+ #editor .scan-options{margin:0;justify-content:space-between;width:100%}
+ #editor #canvasbar #detector{flex:1;max-width:68%}
+ #editor:not(.empty) aside{padding:14px var(--gap)}
+ #editor:not(.empty) aside h2{font-size:21px}
+ #editor .panelhead{margin-bottom:12px}
+ .edit-fields{grid-template-columns:1fr;gap:6px}
+ .source-line,#editor #fit,#editor #controls .edit-fields #generate{grid-column:1}
+ #editor #fit{grid-row:5;margin:0}
+ #editor #controls .edit-fields #wording,#editor #controls .edit-fields #generate{margin-top:6px}
+ #editor #controls .edit-actions{gap:6px;margin:8px 0 0}
+ #editor #controls #erase-text{margin-left:auto}
+ #editor #controls #settings{width:100%;margin:0;border-top:1px solid var(--line);padding-top:10px}
+ #settings svg:last-child{margin-left:auto}
+ #editor #controls #original{padding-right:124px}
+ #editor #controls #original:focus{padding-right:12px}
+ #original:focus~*{display:none}
+ #editor #dimensions{order:3;width:100%;margin:0}
+ #editor #result .switch button{font-size:12px;min-height:40px}
+ #editor #result #side{margin:auto}
+ #editor #result .exports label{justify-content:space-between;width:100%}
+ #editor #result .exports #download{width:100%}
+}
+@media(max-width:480px){
+ main.shell:has(#editor:not(.empty)){width:94%}
+ #editor:not(.empty) .rail .change svg{display:none}
+ #editor:not(.empty) .rail{padding:0 7px;gap:3px}
+}
+@media(max-width:370px){
+ #editor:not(.empty) .workspace .rail .change{font-size:0;gap:0}
+ #editor:not(.empty) .rail .change svg{display:block}
+ #editor .panelhead{gap:4px}
+ #editor #result .switch{flex-wrap:wrap}
+ #editor #result .switch button{flex-basis:42%}
+}

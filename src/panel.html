@@ -1,23 +1,36 @@
 <div id="viewport" hidden><div id="sheet"><canvas id="image" aria-label="Image editor"></canvas><canvas id="overlay" tabindex="0" aria-label="Draw a box or select detected text. All areas are also listed in the editing panel."></canvas></div></div>
-<div id="canvasbar" hidden><span id="message" role="status"></span> <select id="detector" aria-label="Text recognition language or mode">
+<div id="scan-state" hidden><span><i></i><b></b></span></div>
+<div id="canvasbar" hidden>
+<div class="edit-legend"><span>Detected</span><span>Selected</span><span>Edited</span></div>
+<span id="message" role="status"></span>
+<div class="scan-options"><select id="detector" aria-label="Text recognition language or mode">
 <option value="browser">English</option><option value="local">Local multilingual OCR</option><option value="manual">Manual</option>
-</select><button id="cancel" hidden>Cancel</button><button id="retry">Rescan</button><a href="#edit" id="jump">Edit text ↓</a></div>
+</select><button id="cancel" hidden>Cancel</button><button id="retry"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg> Rescan</button></div>
+<a href="#edit" id="jump">Edit text ↓</a></div>
 </div></div>
 <aside id="edit">
 <!--IDLE-->
 <div id="controls" hidden>
-<div class="panelhead"><h2>Edit text</h2><button id="clear">Clear image</button></div>
-<div class="row"><button id="add">＋ Add another area</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
-<label>Text areas<select id="areas"></select></label>
+<div class="panelhead"><h2>Edit text</h2><p id="hint-action">Select a text area above, then enter your new text.</p>
+<button id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11a5 5 0 0 1 0 10h-3M9 5l-5 5 5 5"/></svg></button><button id="redo" title="Redo" aria-label="Redo"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10H9a5 5 0 0 0 0 10h3m3-15 5 5-5 5"/></svg></button></div>
 <div id="selection" hidden>
-<label>Original text<input id="original" maxlength="300" autocomplete="off"></label>
-<p class="hint" id="confidence"></p>
+<div class="edit-fields">
+<label for="original">Original text</label>
+<div class="source-line"><input id="original" maxlength="300" autocomplete="off" dir="auto" placeholder="Optional for manual selections" aria-describedby="confidence"><span id="confidence"></span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 17 3l4 4L8 20l-5 1z"/></svg></div>
+<label id="wording" for="replace">New text</label>
+<div class="new-line"><textarea id="replace" rows="1" maxlength="500" placeholder="Type your replacement" dir="auto" aria-describedby="fit"></textarea><span id="letter-count"></span></div>
+<button id="generate" class="btn primary w-full">Generate image</button>
+<div id="fit" class="hint"></div>
+</div>
+<div class="row edit-actions"><button id="add">＋ Add another change</button><button type="button" id="erase-text" aria-pressed="false">Erase</button>
+<button id="settings" aria-expanded="false" aria-controls="advanced"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6m4 0h8M3 17h11m4 0h3M9 4v6m8 4v6"/></svg> Advanced settings <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
+</div>
+<div id="advanced" hidden>
+<label>Text areas<select id="areas"></select></label>
+<div id="area-settings">
 <details id="language"><summary>Read this area in another language</summary>
 <div class="row"><label>Language<select id="lang"><option value="eng">English</option><option value="fra">French</option><option value="chi_sim">Simplified Chinese</option><option value="spa">Spanish</option><option value="deu">German</option><option value="tur">Turkish</option><option value="jpn">Japanese</option><option value="chi_tra">Traditional Chinese</option><option value="kor">Korean</option><option value="ara">Arabic</option></select></label><button id="read-area">Read area</button></div>
 <p class="hint" id="reading" role="status">Runs in your browser. Review the suggestion before applying it.</p><select id="choices" hidden aria-label="Reading suggestions"></select><button id="accept" hidden>Use suggestion</button></details>
-<button type="button" id="erase-text" aria-pressed="false">Remove text in this area</button>
-<label id="wording">New text<textarea id="replace" rows="2" maxlength="500" placeholder="Type the new wording" dir="auto"></textarea></label>
-<div id="fit" class="hint"></div>
 <div class="row"><label>Color<input id="color" type="color"></label><label>Size (%)<input type="number" min="20" max="250" id="size"></label><button id="remove">Delete area</button></div>
 <details id="type"><summary>Type &amp; position</summary>
 <label>Font<select id="font"><option>DM Sans</option><option>Georgia</option><option>Barlow</option><option>Arial</option><option>Verdana</option><option>Courier New</option><option>Times New Roman</option><option>Ink Free</option><option>Segoe Script</option><option>Segoe Print</option><option>KaiTi</option><option>Yu Gothic</option><option>Malgun Gothic</option><option>Great Vibes</option><option>Pacifico</option><option>Bebas Neue</option><option>Oswald</option><option>Caveat</option><option>Lobster</option><option>Lora</option><option>Amiri</option><option>Special Elite</option></select></label>
@@ -38,22 +51,21 @@
 <label>Mask<select id="solid"><option value="2">Detected strokes</option><option value="0">Contrast</option><option value="1">Entire box</option></select></label>
 <div class="row"><label>Expand (px)<input id="grow" type="number" min="-3" max="8"></label><label>Brush radius<input type="number" id="radius" min="1" max="60" value="8"></label></div>
 <div class="row"><button data-mode="brush">Brush</button><button data-mode="erase">Eraser</button><button data-mode="select">Select</button></div></details>
-</div>
 <label>Background repair<select id="repair"><option value="fast">Quick · browser</option><option id="deep" value="lama" hidden>LaMa · this computer</option></select></label>
+</div>
+</div>
 <p id="notice" role="status" class="hint"></p>
-<button id="generate" class="btn primary w-full">Generate</button>
-<p class="hint">Local test · No credits or payment</p>
+<div id="change-list" hidden><div class="panelhead"><strong></strong><button id="clear-changes">Clear all</button></div><div id="change-rows"></div></div>
 </div>
 <div id="result" hidden>
-<h2>Check your edit</h2>
-<div class="switch"><button id="before">Before</button><button id="clean">Background</button><button id="after" class="chosen">After</button></div>
+<div class="panelhead"><h2>Your result</h2><p class="hint" id="dimensions"></p><button id="again"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 17 3l4 4L8 20l-5 1z"/></svg> Edit again</button></div>
+<div class="result-views"><div class="switch"><button id="before">Before</button><button id="compare-view">Compare</button><button id="after" class="chosen">After</button><button id="clean">Background</button></div>
 <button id="side" aria-pressed="false">View side by side</button>
-<label>Compare<input type="range" id="compare" min="0" max="100" value="100"></label>
-<label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
+<label hidden>Compare<input type="range" id="compare" min="0" max="100" value="100"></label></div>
+<div id="result-changes"></div>
+<div class="exports"><label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
 <label id="quality-row" hidden>JPG quality (%)<input type="number" id="quality" min="10" max="100" value="92"></label>
-<p class="hint" id="dimensions"></p>
-<button class="btn primary w-full" id="download">Download PNG</button>
-<button class="btn outlinebtn w-full" id="again">Edit again</button>
-<button class="textlink" id="finish">Clear image</button>
+<button class="btn primary" id="download">Download PNG</button></div>
 </div></aside></div>
+<div class="editor-reset"><button id="clear">← Clear image</button><button id="finish">← New image</button><span>Images stay in your browser.</span></div>
 <div class="strip"><span>Local development · No credits used</span><span>Images stay on this computer. <button class="underline" data-info="privacy">How it works</button></span></div></section>

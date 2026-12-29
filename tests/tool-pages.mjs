@@ -27,6 +27,7 @@ try{
   await p.waitForSelector('#editor.editing #detector:visible');await p.selectOption('#detector','manual')
 
   await p.locator('#overlay').press('Enter')
+  await p.click('#settings')
   await p.click('#mask summary')
   for(const [k,v] of ['x','y','w','h'].entries())await p.fill('#'+v,String(box[k]))
   await p.click('#widen')

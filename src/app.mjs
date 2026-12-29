@@ -78,6 +78,65 @@ capabilities.then(info=>{id('deep').hidden=!info.lama})
 const message=text=>id('message').textContent=text
 const notice=text=>id('notice').textContent=text
 const current=()=>items[active]
+const revisions=[]
+const manual=$('[data-action=manual]')
+const rail=$('.rail')
+$('.change').setAttribute('aria-label','Change image')
+id('zoom').title='Fit image'
+const recent=document.createElement('button')
+recent.id='recent';recent.className='recent-button'
+recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg> <span>History</span>'
+recent.setAttribute('aria-label','History for this image')
+rail.append(recent)
+function settings(open){
+ id('advanced').hidden=!open
+ id('settings').setAttribute('aria-expanded',String(open))
+ if(!open)id('mask').open=false
+}
+action('settings',()=>settings(id('advanced').hidden))
+function describe(b){
+ return (b.text.trim()||'Manual selection')+' → '+(b.erase?'Erase':b.value)
+}
+function renderChanges(){
+ const pending=items.filter(changed)
+ id('change-list').hidden=!pending.length
+ $('#change-list strong').textContent='Changes ('+pending.length+')'
+ id('change-rows').replaceChildren(...pending.map(b=>{
+  const row=document.createElement('div')
+  const edit=document.createElement('button'),remove=document.createElement('button')
+  edit.textContent=describe(b);edit.title=edit.textContent
+  edit.onclick=()=>{active=items.indexOf(b);setMode('select');sync();editSelected()}
+  remove.textContent='×';remove.setAttribute('aria-label','Remove change for '+(b.text||'selection'))
+  remove.onclick=()=>{record();b.value='';b.erase=false;sync()}
+  row.append(edit,remove);return row
+ }))
+ id('generate').disabled=!pending.length
+ id('generate').textContent=pending.length>1?'Generate · '+pending.length+' changes':'Generate image'
+}
+action('clear-changes',()=>{
+ record()
+ for(const b of items){b.value='';b.erase=false}
+ sync()
+})
+// Keep a small history of editable drafts for this image only. Never store pixels.
+recent.onclick=()=>{
+ say('Edit history','Generated edits for this image. Restore a draft to edit it again. Changing or clearing the image removes these drafts.')
+ const body=id('dialogbody')
+ if(!revisions.length){body.querySelector('p').textContent='No results yet. Generate an edit to save a draft here.';return}
+ for(const draft of revisions){
+  const el=document.createElement('button')
+  el.className='review-area'
+  el.textContent=draft.items.filter(changed).map(describe).join(' · ')
+  el.onclick=()=>{
+   dialog.close()
+   if(output)id('again').click()
+   record();({items,active,otherLines}=structuredClone(draft))
+   setMode('select');sync();editSelected()
+  }
+  body.append(el)
+ }
+}
+
 let otherLines=[]
 const snapshot=()=>structuredClone({items,active,otherLines})
 function record(){
@@ -93,6 +152,8 @@ function revert(from,to){
 action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
 function phase(name){
  editor.className=name
+ if(name==='empty')$('.tools').append(manual)
+ else $('.change').after(manual)
  if(name!=='finished'){setReveal(0,true);splitPixel=null}
  id('idle').hidden=name!=='empty'
  id('viewport').hidden=id('canvasbar').hidden=name==='empty'
@@ -107,6 +168,9 @@ function phase(name){
 function setBusy(task){
  if(!task)scanning=false
  busy=task;positionHandles()
+ recent.disabled=!!task
+ id('scan-state').hidden=!task
+ $('#scan-state b').textContent=scanning?'Scanning text…':'Processing…'
  id('detector').disabled=!!task&&!scanning
  id('cancel').hidden=!task
  id('retry').hidden=!!task||editor.className!=='editing'
@@ -121,7 +185,7 @@ function stop(){
  setBusy(null)
 }
 function reset(){
- stop();epoch++;original=output=background=resize=null
+ revisions.length=0;settings(false);stop();epoch++;original=output=background=resize=null
  setPair(false)
  id('type').open=false
  id('dialogbody').replaceChildren()
@@ -159,14 +223,18 @@ function add(){
  if(mode==='box'){setMode('select');message('Select a highlighted line.');return}
  setMode('box');message('Drag a box around the letters, or press Enter to add a centered box.')
  overlay.focus({preventScroll:true})
- if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})
+ id('viewport').scrollIntoView({block:'nearest'})
 }
-action('add',add)
+action('add',()=>{
+ const i=items.findIndex((it,index)=>index!==active&&!changed(it))
+ if(i<0){add();return}
+ active=i;setMode('select');sync();editSelected()
+})
 on('[data-action=manual]',()=>{
  if(scanning)stop()
  add()
 })
-on('[data-mode]',n=>{setMode(n.dataset.mode);message(mode==='select'?'Select text on the image.':'Drag over the highlighted area to adjust the mask.');if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})})
+on('[data-mode]',n=>{setMode(n.dataset.mode);message(mode==='select'?'Select text on the image.':'Drag over the highlighted area to adjust the mask.');id('viewport').scrollIntoView({block:'nearest'})})
 id('mask').ontoggle=()=>{if(!id('mask').open&&mode!=='box')setMode('select');preview();paint()}
 // Pointer targets keep their touch behavior separate from the scrollable canvas.
 const handles=['nw','ne','sw','se'].map(corner=>{
@@ -223,8 +291,11 @@ function paint(){
  }
  function box(b,selected){
  const {x,y,w,h}=b
+ const marked=b.erase||!!b.value?.trim()
+ pen.fillStyle=marked?'#10b98133':selected?'#335dff29':'#48b2ff17'
+ pen.fillRect(x,y,w,h)
  pen.lineWidth=(selected?4:2.8)*scale;pen.strokeStyle='#ffffffcf';pen.strokeRect(x,y,w,h)
- pen.lineWidth=(selected?2:1.25)*scale;pen.strokeStyle=selected?'#1646ed':'#2357c5';pen.strokeRect(x,y,w,h)
+ pen.lineWidth=(selected?2:1.25)*scale;pen.strokeStyle=selected?'#1646ed':marked?'#008a66':'#349be6';pen.strokeRect(x,y,w,h)
  if(selected){pen.fillStyle='#174afe';for(const a of [x,x+w])for(const c of [y,y+h])pen.fillRect(a-2.6*scale,c-2.6*scale,5.2*scale,5.2*scale)}
  }
  items.forEach((b,i)=>box(resize?.box&&i===active?resize.box:b,i===active))
@@ -256,6 +327,7 @@ function editSelected(){
  const field=id(current().erase?'erase-text':'replace')
  field.focus({preventScroll:true})
  field.scrollIntoView({block:'nearest'})
+ id('generate').scrollIntoView({block:'nearest'})
 }
 overlay.onpointerdown=e=>{
  if(!original||busy||resize||editor.className!=='editing'||!e.isPrimary||e.button!==0)return
@@ -289,7 +361,10 @@ overlay.onpointerup=e=>{
   }else{paint();message(touch?'Tap Manual select to draw a box.':'Drag over the words to select them.')}
   return
  }
- if(mode==='box')focusBox(rectangle(start,point(e),canvas.width,canvas.height))
+ if(mode==='box'){
+  const box=rectangle(start,point(e),canvas.width,canvas.height)
+  focusBox(box);if(box)editSelected()
+ }
 }
 overlay.onpointercancel=()=>{drag=null;paint()}
 overlay.onkeydown=e=>{
@@ -321,9 +396,9 @@ function feedback(){
  if(b.solid===2&&!detected(b)){b.solid=0;id('solid').value='0'}
  id('fit').textContent=b.value.trim()&&((b.text.trim()&&Array.from(b.value.trim()).length>Array.from(b.text.trim()).length)||layout(ctx,b).fit<b.h/lines*.73||b.size>105)?'Check the fit. Try a shorter line or adjust the box.':''
  id('areas').options[active].textContent=title(b,active)
- const count=items.filter(changed).length
- id('generate').textContent=count?'Generate · '+count+(count===1?' change':' changes'):'Generate'
- notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b)||(count?'Only marked areas will change.':'Enter new text or mark this area for removal.'))
+ renderChanges()
+ id('letter-count').textContent=b.value&&b.text?Array.from(b.value).length+' / '+Array.from(b.text).length:''
+ notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b))
 }
 function resetSuggestions(){
  id('accept').hidden=true;id('choices').hidden=true
@@ -333,7 +408,8 @@ function resetSuggestions(){
 function sync(){
  const b=current()
  resetSuggestions()
- id('selection').hidden=!b
+ id('selection').hidden=id('area-settings').hidden=!b
+ if(!b){settings(!!otherLines.length);renderChanges()}
  id('areas').replaceChildren(...(items.length?items.map((it,i)=>new Option(title(it,i),i)): [new Option('Draw a box to begin','')]))
  if(otherLines.length)id('areas').add(new Option('Show '+otherLines.length+' uncertain readings','more'))
  id('areas').disabled=!b&&!otherLines.length
@@ -358,10 +434,11 @@ function sync(){
  id('areas').value=String(active)
  fields.forEach(k=>field(k).value=b[k])
  id('erase-text').setAttribute('aria-pressed',String(!!b.erase))
- id('erase-text').textContent=b.erase?'✓ Marked for removal · Undo removal':'Remove text in this area'
+ id('erase-text').textContent=b.erase?'Undo erase':'Erase'
+ $('.new-line').hidden=!!b.erase
  for(const key of ['wording','fit','type'])id(key).hidden=!!b.erase
  id('color').closest('.row').querySelectorAll('label').forEach(n=>n.hidden=!!b.erase)
- id('confidence').textContent=b.conf===undefined?'Manual selection. Original text is optional.':b.conf<50?'Text located. Choose a language below or enter the words manually.':(b.conf<80?'Check this reading carefully. ':'Check the original spelling. ')+b.conf+'% confidence.'
+ id('confidence').textContent=b.conf===undefined?'Manual':b.conf<80?'Check spelling':'Detected'
  feedback()
  }else {preview();notice('Use Manual select to draw a box around the words.')}
  paint()
@@ -407,6 +484,7 @@ for(const k of fields){
   b.font='KaiTi';field('font').value=b.font
  }
  feedback()
+ if(k==='value')paint()
  if(['grow','solid','x','y','w','h'].includes(k)){paint();resetSuggestions()}
  if(k==='text')resetSuggestions()
  }
@@ -422,6 +500,7 @@ function setPair(enabled){
  if(id('sheet').classList.contains('paired')===enabled)return
  id('sheet').classList.toggle('paired',enabled)
  id('side').setAttribute('aria-pressed',String(enabled))
+ if(enabled)id('compare-view').classList.remove('chosen')
  id('side').textContent=enabled?'Back to single view':'View side by side'
  if(enabled){
   setReveal(0,true);splitPixel=null
@@ -448,6 +527,7 @@ function paintResult(v,clean=false){
  }
  setReveal(100-v,clean)
  id('compare').value=v
+ id('compare-view').classList.toggle('chosen',!clean&&v>0&&v<100)
  id('clean').classList.toggle('chosen',clean)
  id('name').textContent=clean?'Background':v===0?'Original':'Result'
  message(clean?'Check for leftover strokes. Downloads use the After view.':'Drag the divider on the image to compare. Downloads use the After view.')
@@ -474,7 +554,7 @@ const useImage=async file=>{
  backend=detector.value
  id('lang').selectedIndex=0
  zoom=1;phase('editing');setMode('select');fit()
- $('.workspace').scrollIntoView({block:'nearest'})
+ $('.workspace').scrollIntoView({block:'start'})
  scan()
  }catch{say('Unable to open this image','Export a new JPG, PNG or WebP and try again.')}
 }
@@ -503,7 +583,7 @@ on('#try,[data-sample]',async button=>{
   const blob=await r.blob()
   if(version!==epoch||busy)return
   await useImage(blob)
-  if(name)editor.scrollIntoView({block:'start'})
+  if(name)$('.workspace').scrollIntoView({block:'start'})
  }catch{say('Sample unavailable','Choose a file from your device.')}
  finally{button.disabled=false}
 })
@@ -684,7 +764,9 @@ async function generate(confirmed){
  ctx.putImageData(repaired,0,0)
  for(const b of changes)if(!b.erase)typeset(ctx,b)
  output=ctx.getImageData(0,0,canvas.width,canvas.height)
- phase('finished');paint();paintResult(100)
+ revisions.unshift(snapshot());if(revisions.length>4)revisions.pop()
+ id('result-changes').textContent=changes.map(describe).join(' · ')
+ phase('finished');paint();paintResult(50)
  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px · Original dimensions'
  const hint=reviewRepair(changes,original,repaired,id('repair').value)
  message(hint?'Result ready. '+hint:cached?'Background reused. Check the updated lettering.':'Result ready. Compare the lettering before downloading.')
@@ -692,6 +774,7 @@ async function generate(confirmed){
  }catch{if(seq===job){ctx.putImageData(original,0,0);message('Could not finish the edit. Check the mask or retry with Quick repair.')}}
  finally{clearTimeout(timer);if(seq===job)setBusy(null)}
 }
+action('compare-view',()=>paintResult(50))
 action('clean',()=>paintResult(0,true))
 action('again',()=>{setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();message('Edit a line or adjust its mask.')})
 action('before',()=>paintResult(0));action('after',()=>paintResult(100))

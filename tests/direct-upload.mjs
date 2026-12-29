@@ -42,6 +42,15 @@ try{
   else await p.selectOption('#detector','manual')
   await p.locator('#overlay').press('Enter')
   await p.fill('#replace','Example')
+  assert.equal(await p.locator('#change-rows > div').count(),1)
+  assert.ok(await p.locator('#advanced').isHidden())
+  assert.ok(await p.evaluate(()=>{
+   const bounds=sel=>document.querySelector(sel).getBoundingClientRect()
+   const bar=document.querySelector('.rail')
+   return bounds('#viewport').width>.9*bounds('.workspace').width&&
+    bounds('#viewport').bottom<=bounds('#original').top&&bounds('#original').bottom<=bounds('#replace').top&&
+    bar.scrollWidth<=bar.clientWidth
+  }))
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.equal(await p.locator('dialog[open]').count(),0)
   await p.click('#clear')
