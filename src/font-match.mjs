@@ -81,15 +81,17 @@ function rank(ctx,b,target,font,weight,tracking){
 }
 export function matchFont(b,image){
  const text=b.text.trim()
- if(!text||text.length>60)return []
  const pick=(fonts,weight='400')=>fonts.map(font=>({font,weight,tracking:0}))
+ if(b.tube)return pick(['Segoe Script','Great Vibes','Caveat'])
+ if(!text||text.length>60)return []
+ if(b.effect==='arch')return pick(['Georgia','Lora','Times New Roman'],'700')
  if(/\p{Script=Arabic}/u.test(text))return pick(['Amiri','Arial'])
- if(/\p{Script=Hangul}/u.test(text))return pick(['Malgun Gothic','Yu Gothic'])
+ if(/\p{Script=Hangul}/u.test(text))return pick(['Malgun Gothic','Yu Gothic'],b.density>.26?'700':'400')
  if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return pick(['Yu Gothic','KaiTi'],'600')
  if(/\p{Script=Han}/u.test(text))return pick(['KaiTi','Yu Gothic'],'600')
  if(b.script)return pick(['Great Vibes','Segoe Script','Caveat'])
  if(b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
- if(b.effect==='neon')return pick(['Arial','Oswald','Bebas Neue'])
+ if(b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
  if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\s]+$/u.test(text)||b.w<b.h)return []
  const canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
@@ -99,6 +101,7 @@ export function matchFont(b,image){
  const caps=/[A-Z]/.test(text)&&text===text.toUpperCase()
  const trials=[]
  for(const family of ['DM Sans','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
+  if(caps&&Math.abs(b.angle)<20&&b.runs&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
   if(!caps&&family==='Bebas Neue'||family==='Amiri')continue
   for(const weight of extra.includes(family)?['400']:['400','700']){
    trials.push(rank(ctx,b,target,family,weight,0))

@@ -1,4 +1,4 @@
-import {repairKey,uncertain,overlapping,resizeBox} from './edit-state.mjs'
+import {repairKey,uncertain,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
 import {suggest,detected,direction} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
@@ -188,6 +188,7 @@ function paint(){
  if(drag?.end){const r=rectangle(drag.start,drag.end,canvas.width,canvas.height);if(r)box(r,true)}
 }
 function item(b){
+ if(b.runs)b.sourceColor=b.color
  return {...b,text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.runs?0:1,brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
 }
 function focusBox(b){
@@ -260,7 +261,7 @@ function feedback(){
  id('areas').options[active].textContent=title(b,active)
  const count=items.filter(x=>x.value.trim()).length
  id('generate').textContent=count?'Generate · '+count+(count===1?' change':' changes'):'Generate'
- notice(count?'Only areas with new text will change.':'Enter new text for at least one area.')
+ notice(checkArea(b)||(count?'Only areas with new text will change.':'Enter new text for at least one area.'))
 }
 function resetSuggestions(){
  id('accept').hidden=true;id('choices').hidden=true
@@ -312,6 +313,10 @@ for(const k of fields){
  b[k]=clamp(Math.round(+el.value),+el.min,+el.max||8192)
  b.x=Math.min(b.x,canvas.width-5);b.y=Math.min(b.y,canvas.height-5);b.w=Math.min(b.w,canvas.width-b.x);b.h=Math.min(b.h,canvas.height-b.y)
  }else b[k]=k==='solid'?+el.value:el.value
+ if(k==='font')b.userFont=true
+ if(k==='value'&&!b.userFont&&!b.text&&!b.runs&&b.h>b.w*1.5&&/\p{Script=Han}/u.test(b.value)){
+  b.font='KaiTi';field('font').value=b.font
+ }
  feedback()
  if(['grow','solid','x','y','w','h'].includes(k)){paint();resetSuggestions()}
  if(k==='text')resetSuggestions()
@@ -556,7 +561,8 @@ async function generate(confirmed){
  output=ctx.getImageData(0,0,canvas.width,canvas.height)
  phase('finished');paint();paintResult(100)
  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px · Original dimensions'
- message(cached?'Background reused. Check the updated lettering.':'Result ready. Compare the lettering before downloading.')
+ const hint=reviewRepair(changes,original,repaired,id('repair').value)
+ message(hint?'Result ready. '+hint:cached?'Background reused. Check the updated lettering.':'Result ready. Compare the lettering before downloading.')
  $('.workspace').scrollIntoView({block:'start'})
  }catch{if(seq===job){ctx.putImageData(original,0,0);message('Could not finish the edit. Check the mask or retry with Quick repair.')}}
  finally{clearTimeout(timer);if(seq===job)setBusy(null)}

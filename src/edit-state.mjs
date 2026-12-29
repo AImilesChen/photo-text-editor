@@ -7,6 +7,37 @@ export function uncertain(items){
  return items.flatMap((b,index)=>b.value.trim()&&b.conf!==undefined&&
   (b.conf<80||!b.text.trim())?[index]:[])
 }
+// Recommendations never switch engines or trigger a download.
+export function checkArea(b){
+ if(b.tube||b.conf!==undefined&&(!b.text.trim()||b.conf<80))
+  return 'Check the full word and its edges. Drag the corners if any letters are missing.'
+ if(b.surface==='panel'||b.effect==='arch')
+  return 'Check the background around shadows and ornaments. Use the mask brush to protect nearby details.'
+ if(b.effect==='neon')
+  return 'Check the glow around the old letters. Expand the mask if a halo remains.'
+ if(b.runs&&b.texture>74)
+  return 'Check the surface pattern in Background view. Try detailed repair if the pattern breaks.'
+ return ''
+}
+
+export function reviewRepair(items,original,result,method){
+ for(const b of items){
+  if(!b.runs||b.solid!==2||!b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i]))continue
+  let before=0,after=0
+  const colour=parseInt((b.sourceColor||b.color).slice(1),16),rgb=[colour>>16,colour>>8&255,colour&255]
+  const step=Math.max(1,Math.floor(b.w*b.h/16000))
+  for(let j=0;j<b.runs.length;j+=2)for(let k=b.runs[j];k<b.runs[j+1];k+=step){
+   const i=((b.y+Math.floor(k/b.w))*original.width+b.x+k%b.w)*4
+   const a=original.data,d=result.data
+   if(Math.max(Math.abs(a[i]-rgb[0]),Math.abs(a[i+1]-rgb[1]),Math.abs(a[i+2]-rgb[2]))>32)continue
+   before++
+   if(Math.abs(a[i]-d[i])+Math.abs(a[i+1]-d[i+1])+Math.abs(a[i+2]-d[i+2])<56)after++
+  }
+  if(before>=18&&after>before*.18)return 'Possible leftover strokes. Check Background and expand the mask if needed.'
+ }
+ const hints=items.map(checkArea).filter(Boolean)
+ return hints.find(s=>method==='fast'||!s.includes('detailed repair'))||''
+}
 export function overlapping(items){
  const selected=items.flatMap((b,i)=>b.value.trim()?[i]:[])
  return selected.filter(i=>selected.some(j=>{

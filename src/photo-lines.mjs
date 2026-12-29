@@ -181,11 +181,34 @@ export function analyze(image,rect){
  if(sample.length<.22*indices.length)sample=indices
  if(glow||metallic)sample=indices.sort((a,b)=>gray[b]-gray[a]).slice(0,Math.ceil(indices.length*.19))
  const color='#'+[0,1,2].map(k=>quantile(sample.map(i=>data[offset(i)+k]).sort((a,b)=>a-b),tall&&!light?.15:.5).toString(16).padStart(2,'0')).join('')
- const radius=Math.min(11,Math.max(2,Math.round(minor*(glow||metallic?.06:.031))))
+ const panel=!glow&&W>4*H&&quantile(red,.86)>58&&H>50&&dull>centre.length*.10&&hi>135
+ const radius=Math.min(12,Math.max(2,Math.round(minor*(panel?.092:glow||metallic?.06:.031))))
  let mask=dilate(ink,w,h,radius)
+ if(panel){
+  // On backlit signs a long strip of saturated lights marks the panel
+  // edge. Stop there instead of extending the fill into the next sign.
+  const bins=new Uint32Array(2*Math.ceil(H)+1),origin=Math.ceil(H)
+  for(let i=0;i<mask.length;i++)if(Math.abs(A[i])<.5&&Math.abs(D[i])<.64){
+   const p=offset(i)
+   if(data[p]>218&&data[p]-data[p+1]>108&&data[p]-data[p+2]>95)bins[origin+Math.round(D[i]*H)]++
+  }
+  for(const side of [-1,1]){
+   let peak=0,strength=0
+   for(let j=Math.round(H*.29);j<H*.60;j++){
+    const k=origin+side*j,count=bins[k]+bins[k-1]+bins[k+1]
+    if(count>strength){strength=count;peak=j}
+   }
+   if(strength<W*.095)continue
+   for(let i=0;i<mask.length;i++)if(side*D[i]*H>=peak-3){
+    const p=offset(i)
+    const light=data[p]>202&&data[p]-data[p+1]>90&&data[p]-data[p+2]>75
+    if(light||side*D[i]*H>peak+H*.072)mask[i]=0
+   }
+  }
+ }
  let L=w,T=h,R=0,B=0
  for(let i=0;i<mask.length;i++)if(mask[i]){
-  if(!script&&Math.abs(D[i])>(tall?.51:decal?.66:.55)){mask[i]=0;continue}
+  if(!script&&Math.abs(D[i])>(tall?.51:panel?.54:decal?.66:.55)){mask[i]=0;continue}
   const X=i%w,Y=(i/w)|0
   L=Math.min(L,X);T=Math.min(T,Y);R=Math.max(R,X+1);B=Math.max(B,Y+1)
  }
@@ -197,5 +220,86 @@ export function analyze(image,rect){
  if(runs.length>18000)return fallback
  const inkWidth=Math.max(1,Math.round((tall?high-low:end-start)*W)),inkHeight=Math.max(1,Math.round((tall?end-start:high-low)*H))
  return {x:x+L,y:y+T,w:R-L,h:B-T,angle:fallback.angle,color,runs,inkWidth,inkHeight,
-  script,loose:oversized,density:indices.length/(inkWidth*inkHeight),effect:glow?'neon':metallic?'relief':'plain'}
+  script,loose:oversized,density:indices.length/(inkWidth*inkHeight),effect:glow?'neon':metallic?'relief':'plain',
+  surface:panel?'panel':undefined,texture:quantile(rim,.88)-quantile(rim,.12)}
+}
+
+// Estimate the lower arch of a display face separately from the horizontal
+// top edge. Ignore isolated flecks, coloured ornaments and outlines.
+export function displayArch(image,b){
+ if(!b.runs||!/^([A-Z]\s*){5,}$/.test(b.text)||b.h<70||b.w<2*b.h||Math.abs(b.angle)>4)return
+ const colour=parseInt(b.color.slice(1),16),rows=Array.from({length:7},()=>[])
+ const primary=colour>>16
+ if(primary<85)return
+ const mask=new Uint8Array(b.w*b.h)
+ for(let k=0;k<b.runs.length;k+=2)for(let p=b.runs[k];p<b.runs[k+1];p++){
+  const x=p%b.w,y=Math.floor(p/b.w),i=((b.y+y)*image.width+b.x+x)*4,d=image.data
+  if(Math.abs(d[i]-primary)>44||Math.abs(d[i+1]-(colour>>8&255))>42||Math.abs(d[i+2]-(colour&255))>42)continue
+  rows[Math.floor(7*x/b.w)].push(y);mask[p]=1
+ }
+ if(rows.some(r=>r.length<60))return
+ const bottom=rows.map(r=>quantile(r,.96)),top=rows.map(r=>quantile(r,.04))
+ const rise=(bottom[0]+bottom[6])/2-bottom[3]
+ if(rise<b.h*.16||Math.abs(bottom[0]-bottom[6])>rise*.65||
+  Math.max(...top)-Math.min(...top)>b.h*.14||Math.min(bottom[1],bottom[5])<bottom[3]+rise*.2)return
+ // Do not pick up metalwork below the baseline even when it has
+ // highlights similar to the letter colour.
+ for(let p=0;p<mask.length;p++)if(mask[p]){
+  const u=2*(p%b.w)/b.w-1
+  if((p/b.w|0)>bottom[3]+rise*u*u*1.5+b.h*.046)mask[p]=0
+ }
+ const clean=dilate(mask,b.w,b.h,Math.max(2,Math.round(b.h*.018)))
+ const runs=[]
+ let state=0
+ for(let p=0;p<clean.length;p++)if(clean[p]!==state){runs.push(p);state=1-state}
+ if(state)runs.push(clean.length)
+ if(runs.length>18000)return
+ b.runs=runs;b.effect='arch';b.arc=Math.min(.46,rise/b.h*1.35)
+ b.inkHeight=Math.round(Math.max(...bottom)-Math.min(...top))
+ b.angle=0
+}
+
+// Connected neon tubes can extend far beyond a word. Use the white core
+// surrounded by blue light to find the loops, excluding long lead wires.
+export function tubeLine(image,boxes){
+ const {width:w,height:h,data:d}=image
+ if(w*h>3000000||!boxes.some(b=>b.conf<80&&b.w>w*.25))return
+ const heights=new Uint16Array(w)
+ let blue=0,white=0
+ for(let i=0;i<w*h;i++){
+  const p=i*4
+  if(d[p+2]>172&&d[p+2]-d[p]>125&&d[p+2]-d[p+1]>44)blue++
+  if(d[p]>182&&d[p+1]>215&&d[p+2]>236){heights[i%w]++;white++}
+ }
+ if(blue<w*h*.045||white<.002*w*h||white>w*h*.068)return
+ const sorted=Array.from(heights).sort((a,b)=>a-b),base=quantile(sorted,.5)
+ if(!base||quantile(sorted,.99)<base*3)return
+ let l=w,r=0,t=h,b=0
+ // Lead wires and decorative pulses are separated by long flat runs.
+ let start=-1,last=-1
+ for(let x=0;x<w;x++)if(heights[x]>base*2.35){
+  if(start<0||x-last>Math.max(w*.05,base*6))start=x
+  last=x
+  if(last-start>r-l){l=start;r=last}
+ }
+ if(r-l<w*.14||r-l>w*.74)return
+ for(let y=0;y<h;y++)for(let x=l;x<=r;x++){
+  const p=(y*w+x)*4
+  if(d[p]>182&&d[p+1]>215&&d[p+2]>236){t=Math.min(t,y);b=y}
+ }
+ if(b-t<h*.1||b-t>h*.66||r-l<b-t)return
+ const pad=Math.min(26,Math.ceil(base*1.22))
+ l=Math.max(0,l-pad);r=Math.min(w-1,r+pad);t=Math.max(0,t-pad);b=Math.min(h-1,b+pad)
+ const W=r-l+1,H=b-t+1,core=new Uint8Array(W*H)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const p=((t+y)*w+x+l)*4
+  if(d[p+1]>122&&d[p+2]>196)core[y*W+x]=1
+ }
+ const mask=dilate(core,W,H,Math.max(4,pad>>1)),runs=[]
+ let state=0
+ for(let i=0;i<mask.length;i++)if(mask[i]!==state){runs.push(i);state=1-state}
+ if(state)runs.push(mask.length)
+ if(!runs.length||runs.length>18000)return
+ return {x:l,y:t,w:W,h:H,angle:0,runs,text:'',conf:0,readings:[],effect:'neon',script:true,
+  inkWidth:W,inkHeight:H,color:'#efffff',tube:'#166aff'}
 }

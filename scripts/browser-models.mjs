@@ -25,13 +25,14 @@ export function browserModels(put){
   const modelPath=fs.existsSync(local)?local:path.join(root,'.venv/Lib/site-packages/rapidocr_onnxruntime/models',file)
   const data=fs.readFileSync(modelPath)
   if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('Unexpected model '+file)
-  const parts=[],chunk=20*1024*1024
+  const parts=[],hashes=[],chunk=20*1024*1024
   for(let pos=0;pos<data.length;pos+=chunk){
    const name=key+'-'+sha.slice(0,12)+'-'+parts.length+'.bin'
    put('models/'+name,data.subarray(pos,pos+chunk))
+   hashes.push(createHash('sha256').update(data.subarray(pos,pos+chunk)).digest('hex'))
    parts.push(name)
   }
-  const entry=index[key]={parts,size:data.length,sha}
+  const entry=index[key]={parts,size:data.length,sha,hashes,stride:chunk}
   if(key!=='det'&&key!=='lama'){
    const result=spawnSync(python,['-c','import sys,json,onnxruntime as ort; m=ort.InferenceSession(sys.argv[1],providers=["CPUExecutionProvider"]); a=[""]+m.get_modelmeta().custom_metadata_map["character"].splitlines()+[" "]; assert len(a)==m.get_outputs()[0].shape[-1]; print(json.dumps(a))',modelPath],{windowsHide:true})
    if(result.status!==0)throw Error('Cannot extract embedded character dictionary for '+key)
@@ -40,11 +41,13 @@ export function browserModels(put){
   }
  }
  for(const name of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.wasm','ort-wasm-simd-threaded.mjs']){
-  put('models/'+name,fs.readFileSync('node_modules/onnxruntime-web/dist/'+name))
+  const data=fs.readFileSync('node_modules/onnxruntime-web/dist/'+name)
+  put('models/'+name,data)
+  if(name.endsWith('.wasm'))index.runtime={name,sha:createHash('sha256').update(data).digest('hex')}
  }
  for(const name of ['ort','rapidocr','apache'])put('models/'+name+'.txt',fs.readFileSync('licenses/'+name+'.txt'))
  put('models/NOTICE.txt',fs.readFileSync('licenses/NOTICE.txt'))
  put('models/index.json',JSON.stringify(index))
- for(const f of ['vision-worker.mjs','photo-lines.mjs','browser-inference.mjs'])put('assets/'+f,fs.readFileSync('src/'+f))
+ for(const f of ['vision-worker.mjs','photo-lines.mjs','browser-inference.mjs','model-files.mjs'])put('assets/'+f,fs.readFileSync('src/'+f))
  return true
 }

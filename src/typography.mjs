@@ -30,6 +30,8 @@ export function suggest(b,image,force=false){
  if(!b.variants.length)return
  const {font,weight,tracking}=b.variants[0]
  Object.assign(b,{font,weight,tracking})
+ if(b.joined&&b.effect==='neon')b.size=88
+ if(b.surface==='panel'){b.shadow=Math.min(8,Math.round(b.h*.04));b.outline=1;b.edge='#44232a'}
  if(b.loose)b.dy=-Math.round(b.h*.07)
  if(b.effect==='plain'&&b.density<.21&&/[a-z]/.test(b.text)&&!b.script&&['Caveat','Ink Free','Segoe Print'].includes(font))b.effect='chalk'
 }
@@ -74,10 +76,31 @@ export function typeset(ctx,b){
    ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=b.shadow*1.5
    ctx.shadowOffsetX=b.shadow*.6;ctx.shadowOffsetY=b.shadow
   }
+  if(b.effect==='arch'&&mode==='ltr'&&parts.length===1&&/^[A-Z0-9 .'-]{2,50}$/.test(s)){
+   const letters=chars(s),widths=letters.map(ch=>ctx.measureText(ch).width)
+   const total=widths.reduce((a,b)=>a+b,0)||1
+   const scale=Math.min(w/total,b.size/100)
+   const height=Math.min(b.h,b.inkHeight||b.h)*b.size/100
+   let at=b.align==='left'?-w/2:b.align==='right'?w/2-total*scale:-total*scale/2
+   for(let j=0;j<letters.length;j++){
+    const step=widths[j]*scale,centre=at+step/2
+    const u=Math.min(1,Math.abs(centre*2/w))
+    const peak=1-(b.arc??.32)*(1-u*u)
+    ctx.save();ctx.translate(centre,-height/2)
+    ctx.scale(scale,height*peak/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+    ctx.fillText(letters[j],0,m.actualBoundingBoxAscent)
+    ctx.restore();at+=step
+   }
+   ctx.restore();return
+  }
   if(b.effect==='neon'){
-   ctx.shadowColor='#ff122d';ctx.shadowBlur=Math.min(54,size*.16);ctx.strokeStyle='#ff163d'
-   ctx.lineWidth=size*.046;ctx.lineJoin='round';ctx.strokeText(s,x,y);ctx.strokeText(s,x,y)
-   ctx.shadowColor='#ff8191';ctx.shadowBlur=Math.min(20,size*.05)
+   ctx.shadowColor=b.tube||'#ff122d';ctx.shadowBlur=Math.min(54,size*.16);ctx.strokeStyle=b.tube||'#ff163d'
+   ctx.lineWidth=size*(east.test(s)?.018:.046);ctx.lineJoin='round';ctx.strokeText(s,x,y);ctx.strokeText(s,x,y)
+   ctx.shadowColor=b.tube?'#50caff':'#ff8191';ctx.shadowBlur=Math.min(20,size*.05)
+   if(east.test(s)){
+    ctx.strokeStyle=b.color;ctx.lineWidth=Math.max(1,size*.014)
+    ctx.strokeText(s,x,y);ctx.restore();return
+   }
   }else if(b.effect==='relief'){
    ctx.shadowColor='#240a04';ctx.shadowBlur=Math.min(12,size*.03)
    ctx.shadowOffsetX=-size*.022;ctx.shadowOffsetY=size*.036

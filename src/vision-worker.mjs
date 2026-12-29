@@ -1,10 +1,11 @@
 import * as ort from '/models/ort.wasm.min.mjs'
 import {maskFor} from './engine.mjs'
-import {analyze,regions} from './photo-lines.mjs'
+import {analyze,regions,displayArch,tubeLine} from './photo-lines.mjs'
+import {assemble,binary} from './model-files.mjs'
 ort.env.wasm.numThreads=1
 ort.env.wasm.wasmPaths=new URL('/models/',location.href).href
 const sessions=new Map(),letters={}
-let registry
+let registry,runtime
 const info=message=>self.postMessage({message})
 async function asset(name){
  const r=await fetch('/models/'+name)
@@ -14,17 +15,16 @@ async function asset(name){
 async function model(key){
  if(sessions.has(key))return sessions.get(key)
  registry??=await (await asset('index.json')).json()
- const {parts,size,sha,dictionary}=registry[key]
- const bytes=new Uint8Array(size)
- let at=0
- for(const part of parts){
-  info(key==='lama'?`Loading LaMa · ${Math.round(at/1e6)} / ${Math.ceil(size/1e6)} MB…`:'Preparing photo recognition…')
-  const data=new Uint8Array(await (await asset(part)).arrayBuffer())
-  bytes.set(data,at);at+=data.length
- }
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
- if(hash!==sha)throw Error('Model integrity check failed')
- if(dictionary)letters[key]=await (await asset(dictionary)).json()
+ const {dictionary}=registry[key]
+ const label=key==='lama'?'LaMa':'Photo OCR'
+ info('Preparing '+label+'…')
+ if(registry.runtime)runtime??=binary(registry.runtime.name,registry.runtime.sha).then(buf=>{ort.env.wasm.wasmBinary=buf})
+ const [bytes,alphabet]=await Promise.all([
+  assemble(registry[key],(at,size)=>info('Loading '+label+' · '+Math.round(at/1e6)+' / '+Math.ceil(size/1e6)+' MB…')),
+  dictionary?asset(dictionary).then(r=>r.json()):null,runtime
+ ])
+ if(alphabet)letters[key]=alphabet
+ if(key==='lama')info('Rebuilding the background on your device…')
  const session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],enableCpuMemArena:key!=='lama',enableMemPattern:false})
  sessions.set(key,session)
  return session
@@ -114,7 +114,7 @@ async function line(image,rect,key){
  return {text,confidence:total/Math.max(1,tokens.length),source:key}
 }
 async function read(image,rect,box){
- const primary=await line(image,rect,'v4'),multi=await line(image,rect,'multi')
+ const [primary,multi]=await Promise.all([line(image,rect,'v4'),line(image,rect,'multi')])
  const readings=[primary,multi],confidence=Math.max(primary.confidence,multi.confidence)
  if(confidence<.85||!primary.text||confidence<.93&&multi.text!==primary.text){
   for(const [key,pattern] of [['kor',/[가-힣]/],['ara',/[ء-ي]/]]){
@@ -159,7 +159,46 @@ async function detect(image){
   const item=await read(image,rect,box)
   if(item.text||item.runs&&box.w*box.h>=350)boxes.push(item)
  }
- return joinWords(boxes)
+ const lines=joinWords(boxes)
+ for(const b of lines){
+  displayArch(image,b)
+  includeTail(image,b)
+ }
+ const tube=tubeLine(image,lines)
+ if(tube)lines.unshift(tube)
+ return lines
+}
+
+// A detached descender or punctuation can fall just below the detected
+// baseline. Only add small connected colour matches near the last glyph.
+function includeTail(image,b){
+ if(!b.joined||b.effect!=='plain'||b.h<32||!b.runs||!/[a-z]$/.test(b.text))return
+ const h=Math.min(image.height-b.y,b.h+Math.ceil(b.h*.26))
+ const left=Math.max(0,b.w-Math.ceil(b.h*.44)),colour=parseInt(b.color.slice(1),16)
+ const mask=new Uint8Array(h*b.w)
+ for(let k=0;k<b.runs.length;k+=2)mask.fill(1,b.runs[k],b.runs[k+1])
+ const points=[]
+ let attached=false
+ for(let y=b.h-2;y<h;y++)for(let x=left;x<b.w;x++){
+  const i=((b.y+y)*image.width+b.x+x)*4,d=image.data
+  if(Math.max(Math.abs(d[i]-(colour>>16)),Math.abs(d[i+1]-(colour>>8&255)),Math.abs(d[i+2]-(colour&255)))>56)continue
+  if(y<b.h+3)attached=true
+  points.push(y*b.w+x)
+ }
+ if(!attached||points.length<6||points.length>b.h*b.h*.055)return
+ let last=b.h
+ for(const p of points){
+  const x=p%b.w,y=Math.floor(p/b.w)
+  for(let j=y-3;j<=Math.min(h-1,y+3);j++){
+   mask.fill(1,j*b.w+Math.max(0,x-3),j*b.w+Math.min(b.w,x+4))
+   last=Math.max(last,j+1)
+  }
+ }
+ const runs=[]
+ let state=0
+ for(let p=0;p<last*b.w;p++)if(mask[p]!==state){runs.push(p);state=1-state}
+ if(state)runs.push(last*b.w)
+ b.runs=runs;b.h=last
 }
 
 // Join closely spaced words on the same baseline. Keep the original per-word
@@ -172,7 +211,7 @@ function joinWords(boxes){
   const right=words.find(b=>{
    if(paired.has(b)||b===left||b.x<=left.x||Math.abs(b.angle-left.angle)>8)return false
    const gap=b.x-left.x-left.w,minor=Math.min(left.h,b.h)
-   return minor>.65*Math.max(left.h,b.h)&&gap>-.14*minor&&gap<.6*minor&&
+   return minor>.65*Math.max(left.h,b.h)&&gap>-(left.effect==='neon'?.27:.14)*minor&&gap<.6*minor&&
     Math.abs(b.y+b.h/2-left.y-left.h/2)<.32*minor&&left.effect===b.effect
   })
   if(!right)continue
@@ -189,7 +228,7 @@ function joinWords(boxes){
   paired.add(left);paired.add(right)
   const text=left.text+' '+right.text
   const readings=[...left.readings.map(a=>({...a,text:a.text+' '+right.text})),...right.readings.map(b=>({...b,text:left.text+' '+b.text}))]
-  lines.push({...left,x,y,w,h,runs,inkWidth:w,inkHeight:Math.max(left.inkHeight,right.inkHeight),text,readings,
+  lines.push({...left,x,y,w,h,runs,joined:true,inkWidth:w,inkHeight:Math.max(left.inkHeight,right.inkHeight),text,readings,
    angle:Math.round((left.angle+right.angle)/2),conf:Math.min(left.conf,right.conf)})
  }
  return [...lines,...boxes.filter(b=>!paired.has(b))]

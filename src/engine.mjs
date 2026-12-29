@@ -78,7 +78,7 @@ export function maskFor(image,b){
  for(let i=Math.max(0,cx-radius);i<=Math.min(w-1,cx+radius);i++)
  if((i-cx)**2+(j-cy)**2<=radius**2)m[j*w+i]=erase?0:1
  }
- return {x,y,w,h,m}
+ return {x,y,w,h,m,photo:b.solid===2&&detected(b),surface:b.surface}
 }
 // Interpolate the nearest unmasked boundary along each axis. No changes outside the mask.
 export function restore(image,patch){
@@ -99,20 +99,63 @@ export function restore(image,patch){
  if(!m[(h-j-1)*w+i])bottom=h-j-1
  edge[4*(j*w+i)+2]=top;edge[4*((h-j-1)*w+i)+3]=bottom
  }}
+ // Estimate grain orientation from adjacent known pixels. Preserve aligned
+ // ridges by interpolating along them, without smoothing across the grain.
+ let grain=0
+ if(patch.photo&&w*h<1800000){
+  let dx=0,dy=0,count=0
+  for(let j=1;j<h;j++)for(let i=1;i<w;i++){
+   const k=j*w+i
+   if(m[k]||m[k-1]||m[k-w])continue
+   const p=off(i,j)
+   dx+=Math.min(65,Math.abs(data[p+1]-data[p-3]))
+   dy+=Math.min(65,Math.abs(data[p+1]-data[p-W*4+1]))
+   count++
+  }
+  if(count>80&&Math.max(dx,dy)>count*2)grain=Math.max(-1,Math.min(1,Math.log((dy+1)/(dx+1))*1.9))
+ }
+ const panel=patch.photo&&patch.surface==='panel'
+ if(panel)grain=0
+ let tone
+ if(panel){
+  const samples=[[],[],[]]
+  for(let j=Math.floor(h*.24);j<h*.76;j++)for(let i=0;i<w;i++){
+   const p=off(i,j)
+   if(data[p]>data[p+1]+48&&data[p]>data[p+2]+38&&data[p]<224){
+    for(let t=0;t<3;t++)samples[t].push(data[p+t])
+   }
+  }
+  if(samples[0].length>180)tone=samples.map(a=>a.sort((v,u)=>v-u)[a.length>>1])
+ }
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
  if(!m[j*w+i])continue
  const k=4*(j*w+i),a=edge[k],b=edge[k+1],c=edge[k+2],d=edge[k+3]
  const weights=[a<0?0:1/(i-a),b>=w?0:1/(b-i),c<0?0:1/(j-c),d>=h?0:1/(d-j)]
+ const offsets=[off(a,j),off(b,j),off(i,c),off(i,d)]
+ if(patch.photo){
+  for(const axis of [0,2]){
+   const p=offsets[axis],q=offsets[axis+1]
+   const delta=weights[axis]&&weights[axis+1]?Math.abs(data[p+1]-data[q+1]):35
+   const factor=Math.exp((axis?-1:1)*grain*2.1)/(1+delta/38)
+   weights[axis]*=factor;weights[axis+1]*=factor
+  }
+ }
  const sum=weights.reduce((s,t)=>s+t,0)
  if(!sum)continue
- const offsets=[off(a,j),off(b,j),off(i,c),off(i,d)]
- for(let t=0;t<4;t++)data[off(i,j)+t]=Math.round(weights.reduce((s,v,l)=>v?s+data[offsets[l]+t]*v:s,0)/sum)
+ for(let t=0;t<4;t++){
+  let value=0
+  for(let l=0;l<4;l++)if(weights[l])value+=weights[l]*data[offsets[l]+t]
+  value/=sum
+  if(tone&&t<3)value=tone[t]*(.99-.18*j/h)+value*.10
+  data[off(i,j)+t]=Math.round(value)
+ }
  }
  // Smooth interpolation seams inside the mask only. Avoid bleeding across its boundary.
- const radius=Math.min(12,Math.floor(Math.min(w,h)/14))
+ const radius=Math.min(patch.photo?6:12,Math.floor(Math.min(w,h)/14))
  if(radius<2||w*h>1500000)return
  const temp=new Float32Array(Math.max(w,h)*4)
  for(const horizontal of [true,false]){
+  if(horizontal?grain<-.39:grain>.39)continue
   const n=horizontal?w:h
   for(let row=0;row<(horizontal?h:w);row++){
    const loc=i=>horizontal?row*w+i:i*w+row
