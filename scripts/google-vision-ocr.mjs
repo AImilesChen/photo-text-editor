@@ -1,5 +1,4 @@
-// Server-only adapter for a future, separately authorized cloud scan.
-// No network client, credentials or public route are installed here.
+// The Worker injects a transport only after reserving one scan.
 export function createVisionOCR({enabled=false,annotate}={}){
  return async function scan({content,width,height,consent=false}={}){
   if(enabled!==true||consent!==true||typeof annotate!=='function')throw Error('Cloud OCR disabled')

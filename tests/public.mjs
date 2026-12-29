@@ -39,7 +39,7 @@ try{
    assert.equal(await p.evaluate(()=>JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).url),canonical+path)
   }
   const outbound=await p.evaluate(()=>Array.from(document.links).filter(a=>a.origin!==location.origin).map(a=>a.href))
-  for(const link of outbound)assert.ok(['https://myaccount.google.com/connections','https://policies.google.com/privacy','https://www.cloudflare.com/privacypolicy/','mailto:support@phototexteditor.net'].includes(link),link)
+  for(const link of outbound)assert.ok(['https://cloud.google.com/vision/docs/data-usage','https://myaccount.google.com/connections','https://policies.google.com/privacy','https://www.cloudflare.com/privacypolicy/','mailto:support@phototexteditor.net'].includes(link),link)
   links.push(...await p.evaluate(()=>Array.from(document.links).filter(a=>a.origin===location.origin).map(a=>[a.pathname,a.hash])))
   await p.evaluate(()=>document.fonts.ready)
   if(path==='/')await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('img[loading=lazy]'),img=>{img.loading='eager';return img.decode()})))

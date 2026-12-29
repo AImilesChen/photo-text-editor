@@ -23,8 +23,10 @@ async function update(action='session',message=''){
   if(request!==generation)return
   if(res.status===401){note.textContent='For your security, sign out and sign in again before deleting your account.';return}
   if(!res.ok)throw Error()
-  const {user}=await res.json()
+  const {user,cloudScan}=await res.json()
   if(request!==generation)return
+  document.documentElement.dataset.cloudScan=String(!!user&&cloudScan===true)
+  window.dispatchEvent(new Event('pte-scan-availability'))
   render(user)
   lastRead=Date.now()
   if(write){channel?.postMessage('changed');box.close()}

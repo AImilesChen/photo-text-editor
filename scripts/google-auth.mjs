@@ -1,4 +1,5 @@
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
+import {visionAvailable} from './vision.mjs'
 const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const root='https://phototexteditor.net', base='/api/account/', callback=root+base+'google/callback'
 const sessionKey='__Host-pte_session', flowKey='__Host-pte_google'
@@ -102,6 +103,11 @@ async function complete(request,env,url,previous,redeem){
   return set(finish('success'),sessionKey,secret,ttl)
  }catch{return finish('failed','account')}
 }
+export async function sessionOwner(request,env){
+ const sid=cookie(request,sessionKey)
+ if(!/^[\w-]{43}$/.test(sid))return null
+ return (await env.DB.prepare('SELECT user_id FROM sessions WHERE digest=? AND expires_at>?').bind(await hash(sid),seconds()).first())?.user_id
+}
 export async function account(request,env,redeem=exchange){
  const url=new URL(request.url),action=url.pathname.slice(base.length),method=request.method
  if(url.origin!==root&&!['localhost','127.0.0.1'].includes(url.hostname))return json({error:'not_found'},404)
@@ -120,7 +126,7 @@ export async function account(request,env,redeem=exchange){
   if(action==='google/callback')return url.origin===root?await complete(request,env,url,digest,redeem):finish('failed')
   if(action==='session'){
    const user=digest?await env.DB.prepare('SELECT u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?').bind(digest,seconds()).first():null
-   return json({user})
+   return json(user&&await visionAvailable(env)?{user,cloudScan:true}:{user})
   }
   if(action==='logout'){
    if(digest)await env.DB.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run()

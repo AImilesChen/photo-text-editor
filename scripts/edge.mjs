@@ -1,4 +1,5 @@
-import {account} from './google-auth.mjs'
+import {vision} from './vision.mjs'
+import {account,sessionOwner} from './google-auth.mjs'
 import manifest from '../.release/hashes.json' with {type:'json'}
 const paths=new Set(Object.keys(manifest).filter(name=>!name.startsWith('_')).map(name=>'/'+name))
 for(const file of paths)if(file.endsWith('.html'))paths.add(file==='/index.html'?'/':file.slice(0,-5))
@@ -9,6 +10,7 @@ export default {
    url.hostname='phototexteditor.net';url.protocol='https:';url.port=''
    return Response.redirect(url.toString(),301)
   }
+  if(url.pathname==='/api/vision')return vision(request,env,sessionOwner)
   if(url.pathname.startsWith('/api/account/'))return account(request,env)
   if(!['HEAD','GET'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}})
   const clean=url.pathname.replace(/\/index\.html$/,'/').replace(/\.html$/,'').replace(/\/$/,'')||'/'
