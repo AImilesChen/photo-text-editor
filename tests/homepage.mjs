@@ -17,11 +17,8 @@ try{
  assert.doesNotMatch(source,/Offline design preview|noindex|quick-samples|data-art="/)
  assert.equal(await p.locator('#editor.empty #detector:visible').count(),0)
  assert.equal(await p.locator('#begin').count(),0)
- if(fs.existsSync('.cache/home-previous.html')){
-  const toolbar=html=>html.match(/<section id="editor"[\s\S]*?<div id="viewport"/)?.[0]
-  assert.ok(toolbar(source))
-  assert.equal(toolbar(source),toolbar(fs.readFileSync('.cache/home-previous.html','utf8')))
- }
+ assert.equal(await p.locator('#editor .rail h1').count(),1)
+ assert.equal(await p.locator('#editor .rail #try').count(),1)
  const count=await p.evaluate(async()=>{
   await document.fonts.ready
   await Promise.all([...document.querySelectorAll('#pv img')].map(i=>{i.loading='eager';return i.decode()}))
@@ -37,9 +34,16 @@ try{
   await p.setViewportSize({width,height:850})
   await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))
+  assert.ok(await p.evaluate(()=>{
+    const box=sel=>document.querySelector(sel).getBoundingClientRect()
+    return box('#editor .workspace').top<=box('header').bottom+30 &&
+      box('#editor .zone').width>=box('#editor .workspace').width*.82 &&
+      box('#editor .zone .btn').bottom<=innerHeight &&
+      !box('#edit').width && !box('.rail .tools').width && box('#try').width>0
+  }),'Single upload surface at '+width)
   if(width===1366||width===390)await p.screenshot({path:folder+'front-'+width+'.png'})
   if(width===1366){
-   for(const sel of ['.rail','#idle','#try','.zone.upload','#login-open'])assert.ok(await p.locator(sel).first().isVisible(),sel)
+   for(const sel of ['.rail','#try','.zone.upload','#login-open'])assert.ok(await p.locator(sel).first().isVisible(),sel)
    await p.locator('#examples').screenshot({path:folder+'examples.png'})
   }
   if(width===1366||width===390){

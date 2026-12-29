@@ -100,12 +100,65 @@
 #variants{flex-wrap:wrap}
 #variants button{min-width:0;overflow-wrap:anywhere}
 #choices{margin:6px 0;max-width:100%}
-/* The upload surface stays unchanged. Once a file is open the image has its own row. */
+/* Keep the same full-width work surface before and after opening a photo. */
+#editor{max-width:1136px;margin:24px auto 0}
+#editor .workspace{display:block;height:auto}
+#editor .bench{border:none}
+#editor.empty :is(aside,.rail strong,.rail .tools,.caption p),#editor:not(.empty) #try{display:none}
+#editor.empty .rail{
+ display:flex;min-height:72px;height:auto;padding:12px 24px;
+ border-bottom:0;justify-content:space-between;flex-wrap:nowrap;gap:14px
+}
+#editor.empty .caption{margin:0;min-width:0;text-align:left}
+#editor.empty .caption h1{font-size:clamp(24px,2.15vw,30px);letter-spacing:-.05em;line-height:1.17;text-wrap:balance}
+#editor.empty #try{flex:none;min-height:40px;color:#193052;border-color:#d6dfed;gap:9px}
+#editor.empty #try:hover{color:var(--blue);background:#f5f8ff;border-color:#9db1ed}
+#editor.empty #try img{width:30px;height:30px}
+#editor.empty .canvas{
+ display:block;min-height:0;margin:0 24px 24px;padding:18px;
+ background:radial-gradient(#cbdafb 1px,transparent 1.2px) center/18px 18px,#f0f4ff;border-radius:14px
+}
+#editor.empty .uploader{display:block;height:auto}
+#editor.empty .zone{
+ width:100%;min-height:clamp(350px,54svh,550px);padding:32px 16px;
+ border:1.5px dashed #9bb3f8;background:#f8faffcf;border-radius:11px;gap:6px
+}
+#editor.empty .zone .symbol{margin-bottom:9px}
+#editor.empty .zone .symbol svg{width:46px;height:46px}
+#editor.empty .zone strong{font-size:clamp(26px,2.4vw,34px);line-height:1.2;letter-spacing:-.045em}
+#editor.empty .zone .support{font-size:15px;color:#50617c}
+#editor.empty .zone .btn{margin:17px 0 7px;min-width:216px;height:54px;font-size:18px}
+#editor.empty .zone .support:last-child{font-size:13px}
+#editor.empty .zone:is(:hover,:focus-visible),#editor.empty .over .zone{border-color:var(--blue);background:#fbfcff}
+#editor.empty .over{outline:0}
+#editor.empty .strip{padding:14px 2px 0;justify-content:space-between}
+@media(max-width:760px){
+ #editor.empty{margin-top:14px}
+ #editor.empty .rail{min-height:60px;padding:10px 13px;gap:8px}
+ #editor.empty .caption h1{font-size:clamp(19px,4.8vw,24px)}
+ #editor.empty #try{font-size:13px;gap:5px;padding:4px 8px 4px 5px;border-radius:9px}
+ #editor.empty #try img{display:block;width:26px;height:28px}
+ #editor.empty #try span,#editor.empty #try svg{display:none}
+ #editor.empty #try:after{content:"Try sample"}
+ #editor.empty .canvas{margin:0 12px 12px;padding:10px}
+ #editor.empty .zone{min-height:clamp(300px,51svh,450px);padding:24px 6px}
+ #editor.empty .zone .symbol svg{width:38px;height:38px}
+ #editor.empty .zone .btn{min-width:180px;height:50px;font-size:16px}
+ #editor.empty .zone .support{font-size:14px}
+ #editor.empty .strip{display:flex;justify-content:center;text-align:center;gap:4px}
+}
+@media(max-width:480px){
+ main.shell:has(#editor.empty){width:94%}
+ #editor.empty .strip>span:first-child{display:none}
+ #editor.empty .strip>span{font-size:12px;gap:6px}
+}
+@media(max-width:350px){
+ #editor.empty #try img{display:none}
+ #editor.empty #try{padding:6px}
+}
 #editor.empty :is(#recent,.editor-reset),#editor:not(.empty) :is(.caption,.strip,.rail strong,.tools i,#jump),
 #editor.editing #finish,#editor.finished :is(#clear,.edit-legend),#editor .hint:empty{display:none}
-#editor:not(.empty){--gap:24px;max-width:1136px;margin:24px auto 0}
-#editor:not(.empty) .workspace{display:block;height:auto}
-#editor:not(.empty) .bench{border:none}
+#editor:not(.empty){--gap:24px}
 #editor:not(.empty) .rail{height:72px;padding:0 var(--gap);gap:10px;border:0;flex-wrap:nowrap}
 #editor:not(.empty) .rail :is(.change,[data-action=manual],.recent-button){
  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;
