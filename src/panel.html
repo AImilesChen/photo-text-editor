@@ -1,5 +1,7 @@
 <div id="viewport" hidden><div id="sheet"><canvas id="image" aria-label="Image editor"></canvas><canvas id="overlay" tabindex="0" aria-label="Draw a box or select detected text. All areas are also listed in the editing panel."></canvas></div></div>
-<div id="canvasbar" hidden><span id="message" role="status"></span> <button id="cancel" hidden>Cancel</button><button id="retry">Rescan</button><a href="#edit" id="jump">Edit text ↓</a></div>
+<div id="canvasbar" hidden><span id="message" role="status"></span> <select id="detector" aria-label="Text recognition language or mode">
+<option value="browser">English</option><option value="local">Local multilingual OCR</option><option value="manual">Manual</option>
+</select><button id="cancel" hidden>Cancel</button><button id="retry">Rescan</button><a href="#edit" id="jump">Edit text ↓</a></div>
 </div></div>
 <aside id="edit">
 <!--IDLE-->

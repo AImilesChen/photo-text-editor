@@ -15,9 +15,13 @@ try{
  assert.equal(response.status(),200)
  const source=await response.text()
  assert.doesNotMatch(source,/Offline design preview|noindex|quick-samples|data-art="/)
- const editor=s=>s.match(/<section id="editor"[\s\S]*?<\/section>/)?.[0]
- assert.ok(editor(source))
- if(fs.existsSync('.cache/home-previous.html'))assert.equal(editor(source),editor(fs.readFileSync('.cache/home-previous.html','utf8')))
+ assert.equal(await p.locator('#editor.empty #detector:visible').count(),0)
+ assert.equal(await p.locator('#begin').count(),0)
+ if(fs.existsSync('.cache/home-previous.html')){
+  const toolbar=html=>html.match(/<section id="editor"[\s\S]*?<div id="viewport"/)?.[0]
+  assert.ok(toolbar(source))
+  assert.equal(toolbar(source),toolbar(fs.readFileSync('.cache/home-previous.html','utf8')))
+ }
  const count=await p.evaluate(async()=>{
   await document.fonts.ready
   await Promise.all([...document.querySelectorAll('#pv img')].map(i=>{i.loading='eager';return i.decode()}))

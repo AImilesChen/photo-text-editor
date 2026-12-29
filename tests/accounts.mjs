@@ -49,7 +49,7 @@ try{
  }
  await go('login');await shot('signin');await close()
  await p.setInputFiles('#file','lab/data/product-0-img.png')
- await p.selectOption('#detector','manual');await p.click('#begin')
+ await p.waitForSelector('#editor.editing #detector:visible');await p.selectOption('#detector','manual');
  await p.focus('#overlay');await p.keyboard.press('Enter');await p.fill('#replace','Saved in canvas')
  await p.click('#sign-up');await wait('input[name=email]')
  await login(secret)

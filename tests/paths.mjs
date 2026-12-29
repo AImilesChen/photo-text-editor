@@ -20,10 +20,10 @@ for(const [kind,format] of [['drop','webp'],['paste','jpeg']]){
  Object.defineProperty(e,kind==='drop'?'dataTransfer':'clipboardData',{value:files})
  document.querySelector('.zone').dispatchEvent(e)
  },{kind,format,data:[...buf]})
- await p.click('#begin');await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
+ await p.waitForSelector('#editor.editing #viewport:visible');await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
  assert.equal(await p.inputValue('#original'),'Lemon');await p.click('#clear');logs.push(kind+' '+format)
 }
-await p.route('**/api/ocr',async route=>{await new Promise(r=>setTimeout(r,1400));await route.abort().catch(()=>{})},{times:1})
+await p.route('**/ocr/eng.traineddata.gz',async route=>{await new Promise(r=>setTimeout(r,1400));await route.continue().catch(()=>{})},{times:1})
 await p.click('#try')
 await p.click('#cancel')
 assert.match(await p.innerText('#message'),/Stopped/)

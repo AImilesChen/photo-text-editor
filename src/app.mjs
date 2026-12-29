@@ -71,7 +71,7 @@ if(example&&example.tagName==='IMG'&&id('try')){
 if(id('editor')) init()
 function init(){
 const editor=id('editor'),canvas=id('image'),overlay=id('overlay'),ctx=canvas.getContext('2d',{willReadFrequently:true}),pen=overlay.getContext('2d')
-let original,output,background,resize,items=[],active=-1,zoom=1,mode='select',history=[],future=[],busy=null,drag=null,epoch=0,backend='local',job=0
+let original,output,background,resize,items=[],active=-1,zoom=1,mode='select',history=[],future=[],busy=null,drag=null,epoch=0,backend=id('detector').value,job=0,scanning=false
 const capabilities=fetch('/api/local').then(r=>r.json()).catch(()=>({}))
 capabilities.then(info=>{id('deep').hidden=!info.lama})
 const message=text=>id('message').textContent=text
@@ -96,17 +96,21 @@ function phase(name){
  id('viewport').hidden=id('canvasbar').hidden=name==='empty'
  id('controls').hidden=name!=='editing'
  id('result').hidden=name!=='finished'
+ id('detector').hidden=name!=='editing'
  id('retry').hidden=name!=='editing'||!!busy
  id('jump').textContent=name==='finished'?'Compare & download ↓':'Edit text ↓'
  all('.tools button').forEach(n=>n.disabled=name==='empty')
  id('name').textContent=name==='finished'?'Result':'Image'
 }
 function setBusy(task){
+ if(!task)scanning=false
  busy=task;positionHandles()
+ id('detector').disabled=!!task&&!scanning
  id('cancel').hidden=!task
  id('retry').hidden=!!task||editor.className!=='editing'
  id('controls').inert=!!task
- all('.change,[data-action=manual]').forEach(n=>n.disabled=!!task)
+ all('.change').forEach(n=>n.disabled=!!task)
+ $('[data-action=manual]').disabled=!!task&&!scanning
  id('jump').hidden=!!task
 }
 function stop(){
@@ -155,7 +159,11 @@ function add(){
  overlay.focus({preventScroll:true})
  if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})
 }
-action('add',add);on('[data-action=manual]',add)
+action('add',add)
+on('[data-action=manual]',()=>{
+ if(scanning)stop()
+ add()
+})
 on('[data-mode]',n=>{setMode(n.dataset.mode);message(mode==='select'?'Select text on the image.':'Drag over the highlighted area to adjust the mask.');if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})})
 id('mask').ontoggle=()=>{if(!id('mask').open&&mode!=='box')setMode('select');preview();paint()}
 // Pointer targets keep their touch behavior separate from the scrollable canvas.
@@ -414,7 +422,7 @@ function paintResult(v,clean=false){
  message(clean?'Check for leftover strokes. Downloads use the After view.':'Drag the divider on the image to compare. Downloads use the After view.')
  id('before').classList.toggle('chosen',!clean&&v===0);id('after').classList.toggle('chosen',v===100)
 }
-const useImage=async(file,sampleImage=false)=>{
+const useImage=async file=>{
  if(!file||busy)return
  if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>8388608){say('Choose another image','Choose a JPG, PNG or WebP file up to 8 MB.');return}
  prepareFonts()
@@ -427,24 +435,16 @@ const useImage=async(file,sampleImage=false)=>{
  if(!validSize(bitmap.width,bitmap.height)||Math.min(bitmap.width,bitmap.height)<12){
  bitmap.close();say('Choose another size','Use an image up to 12 megapixels, with each side between 12 and 8,192 pixels.');return
  }
- const load=()=>{
- if(seq!==epoch){bitmap.close();return}
- reset();canvas.width=overlay.width=bitmap.width;canvas.height=overlay.height=bitmap.height
+ reset()
+ canvas.width=overlay.width=bitmap.width;canvas.height=overlay.height=bitmap.height
  ctx.drawImage(bitmap,0,0);bitmap.close();original=ctx.getImageData(0,0,canvas.width,canvas.height)
+ const detector=id('detector')
+ detector.selectedIndex=0
+ backend=detector.value
+ id('lang').selectedIndex=0
  zoom=1;phase('editing');setMode('select');fit()
  $('.workspace').scrollIntoView({block:'nearest'})
  scan()
- }
- if(sampleImage){backend='local';load();return}
- say('Ready to edit?','Use only images you have permission to edit. Remove sensitive information first. Nothing leaves this computer.')
- const body=id('dialogbody'),pic=document.createElement('canvas')
- pic.width=200;pic.height=130
- const k=Math.min(200/bitmap.width,130/bitmap.height)
- pic.getContext('2d').drawImage(bitmap,(200-k*bitmap.width)/2,(130-k*bitmap.height)/2,bitmap.width*k,bitmap.height*k)
- body.prepend(pic)
- body.insertAdjacentHTML('beforeend','<select aria-label="Text detection" id="detector"><option value="local">This computer · Multilingual OCR</option><option value="browser">Browser only · English</option><option value="manual">Manual selection · No OCR</option></select><p class="hint">Local OCR sends a copy to the local app on this computer. Browser mode uses local files only.</p><button class="btn primary" id="begin">Start editing</button>')
- dialog.onclose=()=>{bitmap.close();dialog.onclose=null}
- action('begin',()=>{backend=id('detector').value;dialog.onclose=null;dialog.close();body.replaceChildren();load()})
  }catch{say('Unable to open this image','Export a new JPG, PNG or WebP and try again.')}
 }
 function choose(files){
@@ -471,14 +471,15 @@ on('#try,[data-sample]',async button=>{
   if(!r.ok)throw Error()
   const blob=await r.blob()
   if(version!==epoch||busy)return
-  await useImage(blob,true)
+  await useImage(blob)
   if(name)editor.scrollIntoView({block:'start'})
  }catch{say('Sample unavailable','Choose a file from your device.')}
  finally{button.disabled=false}
 })
 async function scan(){
  if(busy)return
- if(backend==='manual'){sync();add();return}
+ if(backend==='manual'){sync();if(mode!=='box')add();return}
+ scanning=true
  const seq=++job,controller=new AbortController()
  setBusy(controller);message('Finding text on this computer…')
  const timer=setTimeout(()=>{if(job===seq){stop();sync();message('Scan timed out. Rescan or draw a box.')}},60000)
@@ -519,7 +520,22 @@ async function scan(){
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync()}}
 }
-action('retry',()=>{if(backend==='manual')backend='local';scan()})
+const detector=id('detector')
+detector.onchange=()=>{
+ if(!original||editor.className!=='editing'||(busy&&!scanning))return
+ if(scanning)stop()
+ backend=detector.value
+ if([...id('lang').options].some(option=>option.value===backend))id('lang').value=backend
+ // Replace untouched detections on a language switch, preserving user edits.
+ if(!history.length&&!future.length&&items.every(b=>b.conf!==undefined&&!changed(b))){
+  items=[];active=-1
+ }
+ setMode('select');sync();scan()
+}
+action('retry',()=>{
+ if(backend==='manual'){detector.selectedIndex=0;detector.onchange();return}
+ scan()
+})
 id('lang').onchange=resetSuggestions
 id('choices').onchange=()=>{id('accept').dataset.words=id('choices').value}
 action('accept',()=>{

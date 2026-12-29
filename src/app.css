@@ -42,7 +42,10 @@
 #editor button[aria-pressed=true]{background:#e5ebff;color:#244ee9;border-radius:9px}
 #notice{margin:12px 0}#fit{color:#943814}
 #result .btn{margin-top:14px}#result .switch{margin-bottom:8px}
-#dialogbody canvas{margin:auto}
+#canvasbar #detector{margin:0;width:auto;max-width:100%;min-width:0;flex:0 1 165px;padding:6px 8px;color:#273957;border-color:#bcc7db;height:40px}
+#editor .strip .upload-terms{display:block;line-height:1.6}
+.upload-terms a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+@media(max-width:940px){#canvasbar #message{flex-basis:100%}#canvasbar #detector{flex:1 1 90px;max-width:190px}#canvasbar{column-gap:8px;row-gap:2px}}
 #result #side{display:block;width:100%;min-height:40px;color:var(--blue);font-size:15px;font-weight:600}
 #sheet.paired canvas{width:calc(50% - 5px)}
 #sheet.paired #overlay{left:auto;right:0}

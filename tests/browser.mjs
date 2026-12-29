@@ -52,8 +52,8 @@ await p.goto(url)
 await p.setViewportSize({width:1366,height:900})
 const select=async (which='local',file='lab/data/product-0-img.png')=>{
  await p.setInputFiles('#file',file)
- await p.selectOption('#detector',which)
- await p.click('#begin')
+ await p.waitForSelector('#editor.editing #detector:visible');await p.selectOption('#detector',which)
+
  if(which!=='manual')await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
 }
 await p.setInputFiles('#file',{name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('bad')})

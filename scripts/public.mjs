@@ -37,27 +37,19 @@ const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
 let app=get('assets/app.mjs')
- .replace('<button class="btn primary" id="begin">','<p class="notice-links">For adults only. By choosing Start editing, you agree to the <a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a>. Read our <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p><button class="btn primary" id="begin">')
  .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
  if(title==='Image privacy'||title==='Use your own images')id('dialogbody').insertAdjacentHTML('beforeend','<p class="notice-links">${legalLinks}</p>')`)
  .replace(/ privacy:\[.*\n/," privacy:['Image privacy','Text recognition, background repair and export run in this browser. The editor does not send your image or text to our servers. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft.'],\n")
  .replace(/ refund:\[.*\n/,'\n')
  .replace(/const capabilities=fetch[\s\S]*?(?=const message=)/,'')
- .replaceAll("backend='local'","backend='eng'")
  .replace(/if\(backend==='local'\)\{[\s\S]*?\}else\{\n if\(!window.Tesseract/,'{\n if(!window.Tesseract')
  .replace("createWorker('eng',1","createWorker(backend,1")
- .replace(/<option value="local">.*?(?=<option value="manual">)/,get('index.html').match(/id="lang">([^]*?)<\/select>/)[1])
- .replace('Local OCR sends a copy to the local app on this computer. Browser mode uses local files only.','Choose the language in your image. The first scan downloads a language file. Your image stays in this browser.')
- .replace("backend=id('detector').value;","backend=id('detector').value;if(backend!=='manual')id('lang').value=backend;")
  .replace('Nothing leaves this computer.','Your image stays in this browser.')
  .replace('Finding text on this computer…','Finding text in your browser…')
  .replace(/ const controller=new AbortController\(\);setBusy\(controller\)\n const mask=new ImageData[\s\S]*?(?=\n\}\nfunction review)/," throw Error('Unknown repair mode')")
 if(/\/api\/|LaMa|local server|development build|backend='local'/.test(app))throw Error('Local dependency in public script')
 if(enhanced){
  app="import {inference} from './browser-inference.mjs'\n"+app
-  .replace('<option value="manual">','<option value="photo">Photo OCR · multilingual (up to 71 MB)</option><option value="manual">')
-  .replace('Choose the language in your image. The first scan downloads a language file.','Choose a language for a quick scan. For signs or mixed languages, choose Photo OCR (up to 71 MB on first use).')
-  .replace("if(backend!=='manual')id('lang').value=backend;","if(backend!=='manual'&&backend!=='photo')id('lang').value=backend;")
   .replace("let boxes\n {\n if(!window.Tesseract",`let boxes
  if(backend==='photo'){
   try{
@@ -76,6 +68,10 @@ if(enhanced){
 app=app.replace('.slice(0,100-items.length)','.slice(0,Math.max(0,96-items.length))')
 put('assets/app.mjs',app)
 put('assets/app.css',get('assets/app.css')+'\n#dialogbody .notice-links{font-size:14px;color:#435169}#dialogbody .notice-links a{color:#1743c9;text-decoration:underline;text-underline-offset:2px}dialog{max-height:92dvh;overflow:auto}\n')
+const languages=get('index.html').match(/id="lang">([^]*?)<\/select>/)[1]
+const photoMode=enhanced?'<option value="photo">Photo OCR · multilingual (71 MB)</option>':''
+const scanModes=languages+photoMode+'<option value="manual">Manual</option>'
+const uploadTerms='<span class="upload-terms">18+ · Use images you have permission to edit. By using the editor, you agree to our <a href="/terms-of-service" target="_blank" rel="noopener">Terms</a>. <a href="/privacy-policy" target="_blank" rel="noopener">Privacy</a></span>'
 let shell
 for(const [i,page] of pages.entries()){
  const file=i?page.path.slice(1)+'.html':'index.html'
@@ -87,7 +83,10 @@ for(const [i,page] of pages.entries()){
  .replaceAll('/pricing#credits','/pricing')
  .replace(/<label>Background repair<select id="repair">.*?<\/select><\/label>/,enhanced?'<label>Background repair<select id="repair"><option value="fast">Quick · browser</option><option id="deep" value="lama">LaMa · detailed (209 MB)</option></select></label><p class="hint">For textured surfaces, try LaMa. First use downloads 209 MB, plus the browser engine if needed. Best on desktop.</p>':'<input id="repair" type="hidden" value="fast">')
  .replace('Local test · No credits or payment','Free browser edition')
- .replace('Local development · No credits used','No sign-up required')
+ .replace(/(<select id="detector"[^>]*>)[^]*?<\/select>/,(_,open)=>open+scanModes+'</select>')
+ .replace('<span>Local development · No credits used</span>',uploadTerms)
+ .replace('/assets/app.mjs"',`/assets/app.mjs?v=${files['assets/app.mjs'].slice(0,12)}"`)
+ .replace('/assets/app.css"',`/assets/app.css?v=${files['assets/app.css'].slice(0,12)}"`)
  .replace('Local development · No cloud processing or payments','© Photo Text Editor · Browser edition')
  .replace('Images stay on this computer.','Your image stays in your browser.')
  .replace('<b>Local mode</b><button data-info="privacy">Image privacy</button><button data-info="usage">Permitted use</button>','<b>Privacy &amp; use</b>'+footerLinks+'<button data-info="usage">Permitted use</button>')
