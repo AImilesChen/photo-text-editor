@@ -1,0 +1,20 @@
+Photo Text Editor browser inference
+
+ONNX Runtime Web 1.23.2, Microsoft Corporation. MIT license in ort.txt.
+https://github.com/microsoft/onnxruntime/tree/v1.23.2
+
+PaddleOCR models converted to ONNX by RapidAI. Apache 2.0.
+https://github.com/RapidAI/RapidOCR
+https://github.com/PaddlePaddle/PaddleOCR
+See rapidocr.txt and apache.txt.
+PP-OCRv4 Chinese detector and recognizer, PP-OCRv6 small recognizer,
+PP-OCRv5 mobile Korean and Arabic recognizers.
+Character tables are extracted from model metadata and include CTC blank and space.
+
+LaMa ONNX conversion by Carve, based on LaMa by Roman Suvorov et al.
+https://huggingface.co/Carve/LaMa-ONNX/tree/c3c0c9e468934d62e79c329e35d82dd09ff8c444
+https://github.com/advimman/lama
+Apache 2.0. See apache.txt.
+
+Original ONNX byte streams are served in parts and reassembled without model changes.
+Exact SHA-256 values are listed in index.json.

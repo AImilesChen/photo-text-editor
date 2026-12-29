@@ -6,6 +6,8 @@ client_secret*.json
 *.sqlite*
 *.db
 *.har
+*.onnx
+*.onnx.data
 evidence/
 outputs/
 Photo_Text_Editor_*.md

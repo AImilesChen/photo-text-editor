@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
+import {browserModels} from './browser-models.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -14,6 +15,7 @@ function put(name,data){
  files[name]=createHash('sha256').update(data).digest('hex')
 }
 const copy=name=>put(name,fs.readFileSync('dist/'+name))
+const enhanced=browserModels(put)
 for(const name of ['favicon.ico','og-image.png'])copy(name)
 for(const d of ['ocr','assets/fonts','assets']){
  for(const f of fs.readdirSync('dist/'+d).sort()){
@@ -47,6 +49,27 @@ let app=get('assets/app.mjs')
  .replace('Finding text on this computer…','Finding text in your browser…')
  .replace(/ const controller=new AbortController\(\);setBusy\(controller\)\n const mask=new ImageData[\s\S]*?(?=\n\}\nfunction review)/," throw Error('Unknown repair mode')")
 if(/\/api\/|LaMa|local server|development build|backend='local'/.test(app))throw Error('Local dependency in public script')
+if(enhanced){
+ app="import {inference} from './browser-inference.mjs'\n"+app
+  .replace('<option value="manual">','<option value="photo">Photo OCR · multilingual (up to 71 MB)</option><option value="manual">')
+  .replace('Choose the language in your image. The first scan downloads a language file.','Choose a language for a quick scan. For signs or mixed languages, choose Photo OCR (up to 71 MB on first use).')
+  .replace("if(backend!=='manual')id('lang').value=backend;","if(backend!=='manual'&&backend!=='photo')id('lang').value=backend;")
+  .replace("let boxes\n {\n if(!window.Tesseract",`let boxes
+ if(backend==='photo'){
+  try{
+   boxes=await inference(new ImageData(original.data.slice(),c.width,c.height),null,setBusy,message)
+  }catch{
+   if(job===seq)message('Photo OCR unavailable. Try a language scan or draw a box.')
+   return
+  }
+ }else{
+ if(!window.Tesseract`)
+  .replace("throw Error('Unknown repair mode')","return inference(image,changes,setBusy,message)")
+  .replace('},60000)','},backend===\'photo\'?180000:60000)')
+  .replace("},90000)","},id('repair').value==='lama'?240000:90000)")
+ if(!app.includes('boxes=await inference')||!app.includes('return inference(image'))throw Error('Missing browser engine')
+}
+app=app.replace('.slice(0,100-items.length)','.slice(0,Math.max(0,96-items.length))')
 put('assets/app.mjs',app)
 put('assets/app.css',get('assets/app.css')+'\n#dialogbody .notice-links{font-size:14px;color:#435169}#dialogbody .notice-links a{color:#1743c9;text-decoration:underline;text-underline-offset:2px}dialog{max-height:92dvh;overflow:auto}\n')
 let shell
@@ -58,8 +81,7 @@ for(const [i,page] of pages.entries()){
  .replace(/<button class="signin" id="sign-in"[\s\S]*?(?=<button class="hamb")/,'<button class="signin" data-info="privacy">Image privacy</button><button class="btn ink" id="login-open" aria-haspopup="dialog">Sign in</button>')
  .replace('noindex,nofollow','index,follow')
  .replaceAll('/pricing#credits','/pricing')
- .replace(/<option id="deep".*?<\/option>/,'')
- .replace(/<label>Background repair<select id="repair">.*?<\/select><\/label>/,'<input id="repair" type="hidden" value="fast">')
+ .replace(/<label>Background repair<select id="repair">.*?<\/select><\/label>/,enhanced?'<label>Background repair<select id="repair"><option value="fast">Quick · browser</option><option id="deep" value="lama">LaMa · detailed (209 MB)</option></select></label><p class="hint">For textured surfaces, try LaMa. First use downloads 209 MB, plus the browser engine if needed. Best on desktop.</p>':'<input id="repair" type="hidden" value="fast">')
  .replace('Local test · No credits or payment','Free browser edition')
  .replace('Local development · No credits used','No sign-up required')
  .replace('Local development · No cloud processing or payments','© Photo Text Editor · Browser edition')
@@ -81,7 +103,7 @@ for(const [i,page] of pages.entries()){
  if(i===1)s=s.replace(/<main[\s\S]*?<\/main>/,`<main class="shell"><section class="pricing"><p class="eyebrow">Browser edition</p><h1>Photo Text Editor <em>Pricing</em></h1><p>Edit and download images for free in your browser. No sign-up or payment required.</p><a class="btn primary" href="/#editor">Open editor</a></section><section class="blockpad"><h2>What’s included?</h2><details open><summary>Text recognition and manual editing</summary><p>Choose a language, select one or more lines and adjust the font, size and color. For tricky lettering, draw a box by hand.</p></details><details><summary>Image formats and limits</summary><p>Open JPG, PNG or WebP files up to 8 MB and 12 megapixels. Download a PNG or JPG at the original dimensions.</p></details><details><summary>Where are my images stored?</summary><p>Image processing runs in your browser. Download your result before closing the tab. We do not offer cloud storage or paid plans in this edition.</p></details></section></main>`)
  .replace(/Photo Text Editor Pricing \| Credit Packs (?:&amp;|&) Subscriptions/g,'Photo Text Editor Pricing | Free Browser Edition')
  .replaceAll('Compare one-time credit packs, monthly plans, and annual subscriptions. See what one edit costs, when credits arrive, and how renewal works.','Edit text in images for free with browser-based recognition, font controls and PNG or JPG downloads.')
- if(/\/api\/|account\.mjs|Local development|noindex|data-plan|LaMa|id="identity"|Local test|credit packs|the cost|one credit/i.test(s))throw Error('Unresolved local copy '+file)
+ if(/\/api\/|account\.mjs|Local development|noindex|data-plan|LaMa · this computer|id="identity"|Local test|credit packs|the cost|one credit/i.test(s))throw Error('Unresolved local copy '+file)
  if(!s.includes(footerLinks))throw Error('Missing policies in '+file)
  s=s.replace('</head>','<link rel="stylesheet" href="/assets/google.css"><script type="module" src="/assets/google.mjs"></script></head>').replace('</body>',accountDialog+'</body>')
  if(!s.includes('id="login-open"')||!s.includes('id="login-box"'))throw Error('Missing login')
@@ -98,6 +120,10 @@ put('_headers',`/*
   Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self' blob: data:; font-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:
 /ocr/*
   Cache-Control: public, max-age=86400
+/models/*
+  Cache-Control: public, max-age=86400
+/models/index.json
+  Cache-Control: no-cache
 `)
 for(const f of fs.readdirSync(out,{recursive:true}))if(fs.statSync(out+f).isFile()&&!Object.hasOwn(files,f.replaceAll('\\','/')))throw Error('Unexpected public file '+f)
 const json=JSON.stringify(files,null,2)
