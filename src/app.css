@@ -104,13 +104,17 @@
 #editor{max-width:1136px;margin:24px auto 0}
 #editor .workspace{display:block;height:auto}
 #editor .bench{border:none}
-#editor.empty :is(aside,.rail strong,.rail .tools,.caption p),#editor:not(.empty) #try{display:none}
+#editor.empty :is(aside,.rail strong,.rail .tools,.rail .caption p),#editor:not(.empty) #try{display:none}
 #editor.empty .rail{
  display:flex;min-height:72px;height:auto;padding:12px 24px;
  border-bottom:0;justify-content:space-between;flex-wrap:nowrap;gap:14px
 }
-#editor.empty .caption{margin:0;min-width:0;text-align:left}
-#editor.empty .caption h1{font-size:clamp(24px,2.15vw,30px);letter-spacing:-.05em;line-height:1.17;text-wrap:balance}
+#editor.empty > .caption{margin:0 auto 16px}
+#editor.empty > .caption p{margin-top:5px;text-wrap:balance}
+#editor.empty > .caption + .workspace .rail strong{display:flex;order:-1;gap:8px}
+#editor.empty > .caption + .workspace .zone{min-height:clamp(300px,49svh,520px)}
+#editor.empty .rail .caption{margin:0;min-width:0;text-align:left}
+#editor.empty .rail .caption h1{font-size:clamp(24px,2.15vw,30px);letter-spacing:-.05em;line-height:1.17;text-wrap:balance}
 #editor.empty #try{flex:none;min-height:40px;color:#193052;border-color:#d6dfed;gap:9px}
 #editor.empty #try:hover{color:var(--blue);background:#f5f8ff;border-color:#9db1ed}
 #editor.empty #try img{width:30px;height:30px}
@@ -135,7 +139,7 @@
 @media(max-width:760px){
  #editor.empty{margin-top:14px}
  #editor.empty .rail{min-height:60px;padding:10px 13px;gap:8px}
- #editor.empty .caption h1{font-size:clamp(19px,4.8vw,24px)}
+ #editor.empty .rail .caption h1{font-size:clamp(19px,4.8vw,24px)}
  #editor.empty #try{font-size:13px;gap:5px;padding:4px 8px 4px 5px;border-radius:9px}
  #editor.empty #try img{display:block;width:26px;height:28px}
  #editor.empty #try span,#editor.empty #try svg{display:none}

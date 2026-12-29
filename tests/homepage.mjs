@@ -17,7 +17,9 @@ try{
  assert.doesNotMatch(source,/Offline design preview|noindex|quick-samples|data-art="/)
  assert.equal(await p.locator('#editor.empty #detector:visible').count(),0)
  assert.equal(await p.locator('#begin').count(),0)
- assert.equal(await p.locator('#editor .rail h1').count(),1)
+ assert.equal(await p.locator('h1').count(),1)
+ assert.equal(await p.innerText('#editor > .caption h1'),'Photo Text Editor')
+ assert.equal(await p.innerText('#editor > .caption p'),'Change the words in a photo without rebuilding the design.')
  assert.equal(await p.locator('#editor .rail #try').count(),1)
  const count=await p.evaluate(async()=>{
   await document.fonts.ready
@@ -36,7 +38,11 @@ try{
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))
   assert.ok(await p.evaluate(()=>{
     const box=sel=>document.querySelector(sel).getBoundingClientRect()
-    return box('#editor .workspace').top<=box('header').bottom+30 &&
+    const title=box('#editor > .caption h1'),subtitle=box('#editor > .caption p')
+    const gap=box('#editor .workspace').top-subtitle.bottom
+    return title.height>30 && subtitle.height>0 && title.top<=box('header').bottom+30 &&
+      title.bottom<=subtitle.top && gap>=0 && gap<=22 &&
+      getComputedStyle(document.querySelector('h1')).textAlign==='center' &&
       box('#editor .zone').width>=box('#editor .workspace').width*.82 &&
       box('#editor .zone .btn').bottom<=innerHeight &&
       !box('#edit').width && !box('.rail .tools').width && box('#try').width>0
@@ -74,8 +80,11 @@ try{
  await p.click('.pv-load')
  assert.equal((await sample).status(),200)
  await p.waitForSelector('#viewport:visible')
+ assert.ok(await p.locator('#editor > .caption').isHidden())
  await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
  assert.equal(await p.locator('#image').evaluate(e=>e.width),1800)
+ await p.click('#clear')
+ await p.waitForSelector('#editor.empty > .caption p:visible')
  assert.deepEqual(errors,[])
  console.log('16 distinct comparisons, drag at 2 sizes, zoom, 5 layouts and sample load OK')
 }finally{await browser.close()}

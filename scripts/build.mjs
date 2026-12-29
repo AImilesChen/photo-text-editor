@@ -46,11 +46,12 @@ for(const [i,page] of pages.entries()){
  s=s.slice(0,a)+panel.replace('<!--IDLE-->',idle)+s.slice(b)
  s=s.replace(/1 credit per standard edit[^<]+/,'Select a region, type your changes and compare before downloading.')
  .replace('id="try"',`id="try" data-scene="${i}"`)
- // Only the title, sample and drop target are actionable before opening an image.
+ // Keep the home headline above the workspace. Tool pages use compact rail titles.
  const caption=s.match(/<div class="caption">[\s\S]*?<\/div>/)?.[0]
  const sample=s.match(/<button id="try"[\s\S]*?<\/button>/)?.[0]
  if(!caption||!sample||!s.includes('<div class="rail">'))throw Error('Missing upload controls on '+page.path)
- s=s.replace(caption,'').replace(sample,'').replace('<div class="rail">',()=>'<div class="rail">'+caption+sample)
+ if(i!==0)s=s.replace(caption,'')
+ s=s.replace(sample,'').replace('<div class="rail">',()=>'<div class="rail">'+(i===0?'':caption)+sample)
  s=s.replace('JPG, PNG or WebP</span>','JPG, PNG or WebP · Up to 8 MB</span>')
  if(i===0||i===8){
  if(i===0){
