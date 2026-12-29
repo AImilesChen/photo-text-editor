@@ -1,0 +1,102 @@
+// Keep local OCR backends and test accounts out of the public Worker assets.
+import fs from 'node:fs'
+import path from 'node:path'
+import {createHash} from 'node:crypto'
+import {policies,legalPage,footerLinks} from './legal-pages.mjs'
+const out='.release/web/',root='https://phototexteditor.net'
+const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
+const get=name=>fs.readFileSync('dist/'+name,'utf8')
+const files={}
+function put(name,data){
+ if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
+ fs.mkdirSync(path.dirname(out+name),{recursive:true})
+ fs.writeFileSync(out+name,data)
+ files[name]=createHash('sha256').update(data).digest('hex')
+}
+const copy=name=>put(name,fs.readFileSync('dist/'+name))
+for(const name of ['favicon.ico','og-image.png'])copy(name)
+for(const d of ['ocr','assets/fonts','assets']){
+ for(const f of fs.readdirSync('dist/'+d).sort()){
+  if(d==='assets'&&!/^(?:(?:app|design|lettering|tailwind|tasks|workbench)\.css|(?:edit-state|engine|font-match|read-line|repair-worker|typography)\.mjs|(?:lucide|tailwind)-LICENSE\.txt|(?:input|output)-\d+\.png|(?:icon|book|cat|coffee|interface|logo|market|peach)\.svg|(?:favicon-\d+|apple-touch-icon|grain|og-image|sample-after)\.png)$/.test(f))continue
+  if(d==='assets/fonts'&&!/^[a-z0-9-]+(?:\.woff2|-LICENSE\.txt)$/.test(f))continue
+  if(d==='ocr'&&!/^(?:[a-z_]+\.traineddata\.gz|LICENSE(?:\.md)?|(?:tesseract|worker)\.min\.js(?:\.LICENSE\.txt)?|tesseract-core[-a-z]+\.wasm\.js)$/.test(f))continue
+  copy(d+'/'+f)
+ }
+}
+for(const asset of ['google.mjs','google.css','auth-result.mjs'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+const accountDialog=fs.readFileSync('src/google.html','utf8')
+put('assets/legal.css',fs.readFileSync('src/legal.css'))
+const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
+let app=get('assets/app.mjs')
+ .replace('<button class="btn primary" id="begin">','<p class="notice-links">For adults only. By choosing Start editing, you agree to the <a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a>. Read our <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p><button class="btn primary" id="begin">')
+ .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
+ if(title==='Image privacy'||title==='Use your own images')id('dialogbody').insertAdjacentHTML('beforeend','<p class="notice-links">${legalLinks}</p>')`)
+ .replace(/ privacy:\[.*\n/," privacy:['Image privacy','Text recognition, background repair and export run in this browser. The editor does not send your image or text to our servers. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft.'],\n")
+ .replace(/ refund:\[.*\n/,'\n')
+ .replace(/const capabilities=fetch[\s\S]*?(?=const message=)/,'')
+ .replaceAll("backend='local'","backend='eng'")
+ .replace(/if\(backend==='local'\)\{[\s\S]*?\}else\{\n if\(!window.Tesseract/,'{\n if(!window.Tesseract')
+ .replace("createWorker('eng',1","createWorker(backend,1")
+ .replace(/<option value="local">.*?(?=<option value="manual">)/,get('index.html').match(/id="lang">([^]*?)<\/select>/)[1])
+ .replace('Local OCR sends a copy to the local app on this computer. Browser mode uses local files only.','Choose the language in your image. The first scan downloads a language file. Your image stays in this browser.')
+ .replace("backend=id('detector').value;","backend=id('detector').value;if(backend!=='manual')id('lang').value=backend;")
+ .replace('Nothing leaves this computer.','Your image stays in this browser.')
+ .replace('Finding text on this computer…','Finding text in your browser…')
+ .replace(/ const controller=new AbortController\(\);setBusy\(controller\)\n const mask=new ImageData[\s\S]*?(?=\n\}\nfunction review)/," throw Error('Unknown repair mode')")
+if(/\/api\/|LaMa|local server|development build|backend='local'/.test(app))throw Error('Local dependency in public script')
+put('assets/app.mjs',app)
+put('assets/app.css',get('assets/app.css')+'\n#dialogbody .notice-links{font-size:14px;color:#435169}#dialogbody .notice-links a{color:#1743c9;text-decoration:underline;text-underline-offset:2px}dialog{max-height:92dvh;overflow:auto}\n')
+let shell
+for(const [i,page] of pages.entries()){
+ const file=i?page.path.slice(1)+'.html':'index.html'
+ let s=get(file)
+ .replace(/<dialog id="identity"[\s\S]*?<\/dialog>/,'')
+ .replace(/<link rel="stylesheet" href="\/assets\/account.css"><script[^>]*><\/script>/,'')
+ .replace(/<button class="signin" id="sign-in"[\s\S]*?(?=<button class="hamb")/,'<button class="signin" data-info="privacy">Image privacy</button><button class="btn ink" id="login-open" aria-haspopup="dialog">Sign in</button>')
+ .replace('noindex,nofollow','index,follow')
+ .replaceAll('/pricing#credits','/pricing')
+ .replace(/<option id="deep".*?<\/option>/,'')
+ .replace(/<label>Background repair<select id="repair">.*?<\/select><\/label>/,'<input id="repair" type="hidden" value="fast">')
+ .replace('Local test · No credits or payment','Free browser edition')
+ .replace('Local development · No credits used','No sign-up required')
+ .replace('Local development · No cloud processing or payments','© Photo Text Editor · Browser edition')
+ .replace('Images stay on this computer.','Your image stays in your browser.')
+ .replace('<b>Local mode</b><button data-info="privacy">Image privacy</button><button data-info="usage">Permitted use</button>','<b>Privacy &amp; use</b>'+footerLinks+'<button data-info="usage">Permitted use</button>')
+ .replace('In this build, recognition and editing run on your computer.','Recognition and editing run in your browser.')
+ .replace('Local testing is free. No account, credits or payment are required.','Edit and download your image without an account or payment.')
+ .replace('Local testing uses no credits.','This is free in the browser edition.')
+ .replace(/Compare plans|See credit costs/g,'How free editing works')
+ .replace(/, review the cost, and/g,' and').replace(/(?:Check|Review) the cost and generate/g,'Select Generate')
+ .replaceAll('Review the cost, then select Generate.','Select Generate.')
+ .replaceAll('Review the cost before you select Generate.','Check your selection before you select Generate.')
+ .replaceAll('Review both changes and the cost.','Review both changes.')
+ .replaceAll('Check the cost before generating again.','Check the mask before generating again.')
+ .replace('Check the new cost before you generate again. Downloading the same result again doesn’t cost another credit.','Check the new result and download it again for free.')
+ .replace('Check the download preview, including any watermark.','Check the preview before downloading.')
+ .replaceAll('A standard edit covers both changes','You can make both changes together')
+ .replaceAll('one standard edit','one edit')
+ if(i===1)s=s.replace(/<main[\s\S]*?<\/main>/,`<main class="shell"><section class="pricing"><p class="eyebrow">Browser edition</p><h1>Photo Text Editor <em>Pricing</em></h1><p>Edit and download images for free in your browser. No sign-up or payment required.</p><a class="btn primary" href="/#editor">Open editor</a></section><section class="blockpad"><h2>What’s included?</h2><details open><summary>Text recognition and manual editing</summary><p>Choose a language, select one or more lines and adjust the font, size and color. For tricky lettering, draw a box by hand.</p></details><details><summary>Image formats and limits</summary><p>Open JPG, PNG or WebP files up to 8 MB and 12 megapixels. Download a PNG or JPG at the original dimensions.</p></details><details><summary>Where are my images stored?</summary><p>Image processing runs in your browser. Download your result before closing the tab. We do not offer cloud storage or paid plans in this edition.</p></details></section></main>`)
+ .replace(/Photo Text Editor Pricing \| Credit Packs (?:&amp;|&) Subscriptions/g,'Photo Text Editor Pricing | Free Browser Edition')
+ .replaceAll('Compare one-time credit packs, monthly plans, and annual subscriptions. See what one edit costs, when credits arrive, and how renewal works.','Edit text in images for free with browser-based recognition, font controls and PNG or JPG downloads.')
+ if(/\/api\/|account\.mjs|Local development|noindex|data-plan|LaMa|id="identity"|Local test|credit packs|the cost|one credit/i.test(s))throw Error('Unresolved local copy '+file)
+ if(!s.includes(footerLinks))throw Error('Missing policies in '+file)
+ s=s.replace('</head>','<link rel="stylesheet" href="/assets/google.css"><script type="module" src="/assets/google.mjs"></script></head>').replace('</body>',accountDialog+'</body>')
+ if(!s.includes('id="login-open"')||!s.includes('id="login-box"'))throw Error('Missing login')
+ if(i===1)shell=s
+ put(file,s)
+}
+for(const page of policies)put(page.path.slice(1)+'.html',legalPage(page,shell,root))
+put('robots.txt','User-agent: *\nAllow: /\nSitemap: '+root+'/sitemap.xml\n')
+put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages,...policies].map(p=>'<url><loc>'+root+p.path+'</loc></url>').join('')+'</urlset>')
+put('_headers',`/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self' blob: data:; font-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:
+/ocr/*
+  Cache-Control: public, max-age=86400
+`)
+for(const f of fs.readdirSync(out,{recursive:true}))if(fs.statSync(out+f).isFile()&&!Object.hasOwn(files,f.replaceAll('\\','/')))throw Error('Unexpected public file '+f)
+const json=JSON.stringify(files,null,2)
+fs.writeFileSync('.release/hashes.json',json)
+console.log('Public files',Object.keys(files).length,'SHA256',createHash('sha256').update(json).digest('hex'))

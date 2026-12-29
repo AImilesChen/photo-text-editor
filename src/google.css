@@ -1,0 +1,22 @@
+#login-open{min-height:42px;padding-inline:18px}
+#login-box{padding:26px 30px 22px;width:min(440px,92vw);border-radius:20px;max-height:90dvh;overflow:auto;overflow-wrap:anywhere;text-align:left;color:#13203b;box-shadow:0 24px 72px #091c4833;background:white}
+#login-box::backdrop{background:#08193770;backdrop-filter:blur(3px)}
+#login-box .login-brand{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:-.5px;font-weight:750}
+#login-box .login-brand img{margin:0}
+#login-close{margin-left:auto;border-radius:50%;background:#f3f5f8;width:36px;height:36px;line-height:1;font-size:24px}
+#login-box h2{font-size:30px;margin:24px 0 10px;letter-spacing:-1px}
+#login-box p{font-size:15px;line-height:1.55;color:#4a586e;margin:0 0 20px}
+#login-box a:not(#google-link){color:#1641c3;text-decoration:underline;text-underline-offset:2px}
+#google-link{border:1px solid #747775;color:#1f1f1f;border-radius:22px;display:flex;justify-content:center;align-items:center;min-height:44px;font:500 14px/20px Roboto,Arial,sans-serif;gap:12px;letter-spacing:.25px}
+#google-link:hover,#login-close:hover{background:#f1f5fc}
+#login-box .login-small{font-size:13px;margin:17px 0 0}
+#login-message:empty{display:none}
+#login-box #login-message{font-size:14px;background:#edf2ff;color:#1d3997;border-radius:10px;padding:10px 12px}
+#login-box [hidden]{display:none}
+#login-email{color:#122041}
+#login-remove{margin-top:22px;border-top:1px solid #dde2e8}
+#login-remove summary{font-size:14px;padding:15px 0;cursor:pointer}
+#login-delete{color:#aa1529;font-weight:700;font-size:14px}
+@media(max-width:940px){header [data-info=privacy]{display:none}#login-open{min-height:38px;font-size:14px;padding-inline:12px}}
+@media(max-width:420px){#login-box{padding:18px}header .gap-6{gap:5px}header .brand{font-size:15px;gap:5px}header .brand img{width:26px}#login-open{font-size:13px;padding-inline:10px}header .hamb{min-width:36px}}
+@media(max-width:350px){header .brand{font-size:14px}header .gap-6{gap:2px}#login-open{padding-inline:7px}}

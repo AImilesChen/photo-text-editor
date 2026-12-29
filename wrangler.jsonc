@@ -1,0 +1,13 @@
+{
+  "name":"phototexteditor",
+  "compatibility_date":"2026-05-01",
+  "workers_dev":true,
+  "preview_urls":false,
+  "dev":{"host":"localhost"},
+  "main":"scripts/edge.mjs",
+  "assets":{"directory":"./.release/web","binding":"ASSETS","run_worker_first":true,"html_handling":"drop-trailing-slash","not_found_handling":"none"},
+  "routes":[
+    {"pattern":"phototexteditor.net","custom_domain":true,"zone_name":"phototexteditor.net"},
+    {"pattern":"www.phototexteditor.net","custom_domain":true,"zone_name":"phototexteditor.net"}
+  ]
+}

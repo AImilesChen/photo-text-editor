@@ -1,0 +1,61 @@
+#identity{width:min(446px,94vw);max-height:92dvh;background:#fff;padding:27px 30px 23px;box-shadow:0 20px 80px #071b462b;overscroll-behavior:contain;text-align:left;overflow-wrap:anywhere}
+body:has(#identity[open]){overflow:hidden}
+#identity.wide{width:min(536px,94vw)}
+#identity::backdrop{background:#0a163e70;backdrop-filter:blur(3px)}
+#identity .account-top{display:flex;align-items:center;gap:8px;font-weight:750;letter-spacing:-.55px}
+#identity .account-top img{margin:0}
+#identity .local-tag{color:#2941a6;font-size:12px;border-radius:6px;background:#edf2ff;padding:3px 7px;letter-spacing:0}
+#account-close{margin-left:auto;font:26px/1 Arial;color:#344054;width:38px;height:38px;border-radius:50%;background:#f5f6f9}
+#account-close:hover{background:#e7ecfb}
+#identity h2{font-size:32px;margin:22px 0 7px;letter-spacing:-1.2px}
+#identity h2:focus{outline:none}
+#identity p{font-size:14px;line-height:1.5;color:var(--gray);margin:8px 0 15px}
+#identity label{display:block;font-size:14px;font-weight:650;margin:13px 0 0}
+#identity input{display:block;width:100%;height:45px;padding:0 12px;font-size:16px;font-weight:450;border:1px solid #b0b7c5;border-radius:9px;color:var(--ink);background:white}
+#identity :is(button,input):focus-visible,#sign-in:focus-visible,#sign-up:focus-visible{outline:3px solid #244ee9;outline-offset:2px}
+#identity .btn{margin-top:16px;min-height:46px;padding:0 10px;font-size:15px}
+#identity .soon{background:white;border:1px solid #dadee7;color:#60697a;margin-top:2px;font-size:15px}
+#identity .soon span{font-size:12px;font-weight:500}
+#identity .separator{display:flex;gap:12px;align-items:center;color:#646c7b;font-size:13px;margin:15px 0 5px}
+#identity .separator:before,#identity .separator:after{content:'';height:1px;flex:1;background:var(--line)}
+#identity .minor{font-size:14px;font-weight:650;color:#1f44d4;min-height:38px}
+#identity .minor:hover{text-decoration:underline}
+#identity .lost{display:block;margin:3px 0 -9px auto}
+#identity .bottom{font-size:14px;text-align:center;color:var(--gray);margin-top:12px}
+#identity .reveal{display:flex;align-items:center;gap:5px;position:relative}
+#identity .reveal input{padding-right:61px}
+#identity .reveal button{position:absolute;right:4px;top:7px;color:#2844bb;font-size:13px;font-weight:650;height:38px;width:52px}
+#identity .tabs{display:flex;gap:4px;padding:4px;margin:18px 0;border-radius:12px;background:#f1f4fa}
+#identity .tabs button{border-radius:9px;flex:1;min-height:40px;font-size:14px;font-weight:650}
+#identity .tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #16294a22;color:#2148da}
+#identity .profile-line{display:flex;gap:12px;align-items:center;margin:14px 0}
+#identity .avatar{width:45px;height:45px;flex:none;border-radius:50%;background:#e9eeff;color:var(--blue);font-weight:700;font-size:20px;display:grid;place-items:center}
+#identity .profile-line small{display:block;font-size:13px;color:var(--gray);margin-top:2px}
+#identity .actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-top:15px;padding-top:9px;border-top:1px solid var(--line)}
+#identity .danger{color:#ab3022}
+#identity .destructive{color:white;background:#aa2e23}
+#identity .empty-state{border:1px solid var(--line);background:#fbfcff;padding:24px 15px;border-radius:14px;text-align:center}
+#identity .empty-state p{margin:5px 0 0}
+#identity .metric{font-size:32px;font-weight:750;letter-spacing:-1px}
+#identity .entry{display:flex;justify-content:space-between;padding:11px 0;gap:12px;border-bottom:1px solid var(--line);font-size:14px}
+#identity code{display:block;padding:14px;background:#f1f4ff;border-radius:10px;color:#1438bc;text-align:center;font-size:16px;user-select:all}
+#identity #account-status{color:#19643d;margin:12px 0 0}
+#identity #account-status:empty{display:none}
+#identity #account-status.error{color:#ab3022}
+#identity .micro{font-size:13px;margin-top:7px}
+#identity .stack{display:flex;gap:8px}
+#sign-in[hidden],#sign-up[hidden]{display:none!important}
+@media(max-width:940px){header #sign-in{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:44px}}
+@media(max-width:540px){
+ header .shell>div:has(#sign-in){gap:5px}
+ header .shell .brand{font-size:16px;gap:5px}
+ header .shell .brand img{width:27px}
+ header #sign-in{font-size:14px}
+ #identity{padding:18px}
+ #identity h2{font-size:27px;margin-top:15px}
+ #identity .tabs{gap:1px}
+ #identity .tabs button{font-size:13px}
+ #identity .btn{white-space:normal}
+ #identity .account-top{font-size:15px}
+}
+@media(max-width:355px){header .shell .brand{font-size:14px}header .shell .brand img{width:22px}header .shell .hamb{min-width:34px}#identity .account-top{font-size:14px}#identity .tabs button{font-size:12px}}

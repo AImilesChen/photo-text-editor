@@ -1,0 +1,79 @@
+[
+  {
+    "path": "/",
+    "title": "Photo Text Editor | Edit Text in Images With AI",
+    "meta": "Change words in a photo, poster, or screenshot. Select the text, type a replacement, and compare the result with the original before downloading a PNG or JPG.",
+    "h1": "Photo Text Editor",
+    "file": "landing.html"
+  },
+  {
+    "path": "/pricing",
+    "title": "Photo Text Editor Pricing | Credit Packs & Subscriptions",
+    "meta": "Compare one-time credit packs, monthly plans, and annual subscriptions. See what one edit costs, when credits arrive, and how renewal works.",
+    "h1": "Photo Text Editor Pricing",
+    "file": "pricing-page.html"
+  },
+  {
+    "path": "/edit-text-in-image",
+    "title": "Edit Text in an Image | Select and Correct Words",
+    "meta": "Choose a word in a JPG or PNG, correct any letters the editor misread, and type your replacement. Draw a box to select text the editor missed.",
+    "h1": "Edit Text in an Image",
+    "file": "edit-text-in-image-page.html"
+  },
+  {
+    "path": "/replace-text-in-image",
+    "title": "Replace Text in an Image | Change Multiple Labels at Once",
+    "meta": "Update several words on one product photo or graphic. Give each area its own replacement, check the fit, and generate the changes together.",
+    "h1": "Replace Text in an Image",
+    "file": "replace-text-in-image-page.html"
+  },
+  {
+    "path": "/edit-text-in-screenshot",
+    "title": "Edit Text in a Screenshot | Update UI Labels for Guides",
+    "meta": "Update a button name or menu label in a screenshot for a help article. Select the words, avoid nearby icons, and check the result at reading size.",
+    "h1": "Edit Text in a Screenshot",
+    "file": "edit-text-in-screenshot-page.html"
+  },
+  {
+    "path": "/edit-text-in-poster",
+    "title": "Edit Text in a Poster | Change Event Dates, Times & Venues",
+    "meta": "Revise the date, time, or venue on a finished event poster. Adjust the spacing and compare the new lettering with the original before exporting.",
+    "h1": "Edit Text in a Poster",
+    "file": "edit-text-in-poster-page.html"
+  },
+  {
+    "path": "/fix-text-in-ai-image",
+    "title": "Fix Text in an AI Image | Correct Garbled Words and Signs",
+    "meta": "Fix a misspelled sign or an invented word in AI artwork. Draw a box around garbled letters, enter the correct spelling, and inspect the repaired area.",
+    "h1": "Fix Text in an AI-Generated Image",
+    "file": "fix-text-in-ai-image-page.html"
+  },
+  {
+    "path": "/edit-text-in-meme",
+    "title": "Edit Text in a Meme | Change an Existing Caption",
+    "meta": "Rewrite the top or bottom line of a meme you have permission to edit. Select the caption and its outline, adjust line breaks, and preview the result.",
+    "h1": "Edit Text in a Meme",
+    "file": "edit-text-in-meme-page.html"
+  },
+  {
+    "path": "/how-to-edit-text-in-image",
+    "title": "How to Edit Text in an Image Without the Original File",
+    "meta": "Follow a poster edit from upload to download. Learn when to correct detected words, how to fit a longer line, and where to check for leftover letters.",
+    "h1": "How to Edit Text in an Image",
+    "file": "how-to-edit-text-in-image-page.html"
+  },
+  {
+    "path": "/remove-text-from-image",
+    "title": "Remove Text From an Image | Clean Up an Old Caption",
+    "meta": "Remove an outdated caption from your own photo. Refine the selection around the letters and compare the rebuilt background before downloading.",
+    "h1": "Remove Text From an Image",
+    "file": "remove-text-from-image-page.html"
+  },
+  {
+    "path": "/translate-text-in-image",
+    "title": "Translate Text in an Image With Your Own Wording",
+    "meta": "Have a translation ready? Replace the original words with your translated text, adjust line breaks, and check accents and spacing before exporting.",
+    "h1": "Translate Text in an Image Using Your Own Translation",
+    "file": "translate-text-in-image-page.html"
+  }
+]

@@ -1,0 +1,27 @@
+import {account} from './google-auth.mjs'
+import manifest from '../.release/hashes.json' with {type:'json'}
+const paths=new Set(Object.keys(manifest).filter(name=>!name.startsWith('_')).map(name=>'/'+name))
+for(const file of paths)if(file.endsWith('.html'))paths.add(file==='/index.html'?'/':file.slice(0,-5))
+export default {
+ async fetch(request,env){
+  const url=new URL(request.url)
+  if(url.hostname==='www.phototexteditor.net'||(url.hostname==='phototexteditor.net'&&url.protocol==='http:')){
+   url.hostname='phototexteditor.net';url.protocol='https:';url.port=''
+   return Response.redirect(url.toString(),301)
+  }
+  if(url.pathname.startsWith('/api/account/'))return account(request,env)
+  if(!['HEAD','GET'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}})
+  if(!paths.has(url.pathname)&&!paths.has(url.pathname.replace(/\/$/,'')))return new Response('Page not found',{status:404,headers:{'X-Robots-Tag':'noindex'}})
+  const result=await env.ASSETS.fetch(request)
+  if(result.headers.get('Content-Type')?.includes('text/html')){
+   const page=new Response(result.body,result)
+   page.headers.set('Cache-Control','public, no-transform, max-age=0, must-revalidate')
+   if(url.hostname!=='phototexteditor.net')page.headers.set('X-Robots-Tag','noindex')
+   return page
+  }
+  if(url.hostname==='phototexteditor.net')return result
+  const response=new Response(result.body,result)
+  response.headers.set('X-Robots-Tag','noindex')
+  return response
+ }
+}

@@ -1,0 +1,10 @@
+rapidocr-onnxruntime==1.4.4
+numpy==2.6.0
+opencv-python==5.1.0.95
+onnxruntime==1.32.0
+pillow==13.0.0
+shapely==2.2.0
+pyclipper==1.4.0
+PyYAML==6.0.5
+six==1.17.0
+tqdm==4.70.2

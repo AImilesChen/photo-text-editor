@@ -1,0 +1,580 @@
+import {repairKey,uncertain,overlapping,resizeBox} from './edit-state.mjs'
+import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
+import {suggest,detected,direction} from './typography.mjs'
+import {prepareFonts} from './font-match.mjs'
+import {rankReadings,readingPasses} from './read-line.mjs'
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+const id=k=>document.getElementById(k)
+const action=(key,fn)=>{id(key).onclick=fn}
+const on=(s,fn)=>all(s).forEach(el=>el.onclick=()=>fn(el))
+const dialog=$('dialog')
+function say(title,message){
+ id('dialogtitle').textContent=title
+ id('dialogbody').replaceChildren()
+ const p=document.createElement('p');p.textContent=message;id('dialogbody').append(p)
+ if(!dialog.open)dialog.showModal()
+}
+$('.close').onclick=()=>dialog.close()
+$('.hamb').onclick=e=>e.currentTarget.setAttribute('aria-expanded',id('nav').classList.toggle('open'))
+on('nav a',()=>{id('nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded',false)})
+on('[data-info]',n=>say(...({
+ privacy:['Local processing','The browser displays your image. Text detection runs in your browser or on the local server on this computer. Optional LaMa repair runs on the same computer. The app keeps images in memory only. Clear the image or close the tab to discard the draft. No third-party requests or analytics.'],
+ usage:['Use your own images','Edit only images you have permission to use. Remove sensitive details. Do not alter identity documents, financial records, medical certificates or proof of payment.'],
+ refund:['No live orders','Checkout is disabled in this development build. No subscription or payment is created.']
+})[n.dataset.info]))
+on('[data-tab]',n=>{
+ all('[data-tab]').forEach(b=>{b.classList.toggle('chosen',n===b);b.setAttribute('aria-pressed',n===b)})
+ all('[data-tier]').forEach(b=>b.hidden=b.dataset.tier!==n.dataset.tab)
+})
+const pair=$('.pair input')
+if(pair){
+ const slide=v=>{pair.value=v;$('.pair').style.setProperty('--pos',v+'%');all('.example [data-show]').forEach(n=>n.classList.toggle('chosen',Number(n.dataset.show)===(v===0?1:v===100?0:-1)))}
+ slide(50);pair.oninput=()=>slide(+pair.value)
+ on('.example [data-show]',n=>slide(+n.dataset.show?0:100))
+}
+on('[data-view]',n=>{
+ id('compare-art').src='/assets/'+(+n.dataset.view?'output':'input')+'-'+id('try').dataset.scene+'.png'
+ all('[data-view]').forEach(b=>b.classList.toggle('chosen',b===n))
+})
+if(id('editor')) init()
+function init(){
+const editor=id('editor'),canvas=id('image'),overlay=id('overlay'),ctx=canvas.getContext('2d',{willReadFrequently:true}),pen=overlay.getContext('2d')
+let original,output,background,resize,items=[],active=-1,zoom=1,mode='select',history=[],future=[],busy=null,drag=null,epoch=0,backend='local',job=0
+const capabilities=fetch('/api/local').then(r=>r.json()).catch(()=>({}))
+capabilities.then(info=>{id('deep').hidden=!info.lama})
+const message=text=>id('message').textContent=text
+const notice=text=>id('notice').textContent=text
+const current=()=>items[active]
+const snapshot=()=>structuredClone({items,active})
+function record(){
+ history.push(snapshot());if(history.length>20)history.shift();future=[]
+ id('undo').disabled=false;id('redo').disabled=true
+}
+function revert(from,to){
+ if(!from.length)return
+ to.push(snapshot())
+ ;({items,active}=from.pop())
+ setMode('select');sync()
+}
+action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
+function phase(name){
+ editor.className=name
+ id('idle').hidden=name!=='empty'
+ id('viewport').hidden=id('canvasbar').hidden=name==='empty'
+ id('controls').hidden=name!=='editing'
+ id('result').hidden=name!=='finished'
+ id('retry').hidden=name!=='editing'||!!busy
+ id('jump').textContent=name==='finished'?'Compare & download ↓':'Edit text ↓'
+ all('.tools button').forEach(n=>n.disabled=name==='empty')
+ id('name').textContent=name==='finished'?'Result':'Image'
+}
+function setBusy(task){
+ busy=task;positionHandles()
+ id('cancel').hidden=!task
+ id('retry').hidden=!!task||editor.className!=='editing'
+ id('controls').inert=!!task
+ all('.change,[data-action=manual]').forEach(n=>n.disabled=!!task)
+ id('jump').hidden=!!task
+}
+function stop(){
+ job++
+ if(busy){busy.abort?.();busy.terminate?.()}
+ setBusy(null)
+}
+function reset(){
+ stop();epoch++;original=output=background=resize=null
+ setPair(false)
+ id('type').open=false
+ id('dialogbody').replaceChildren()
+ id('original').value=id('replace').value=''
+ id('variants').replaceChildren()
+ items=[];active=-1;history=[];future=[];drag=null
+ canvas.width=overlay.width=1;canvas.height=overlay.height=1
+ id('file').value='';id('mask').open=false;id('language').open=false
+ phase('empty');sync();message('');notice('')
+}
+action('clear',reset);action('finish',reset)
+function fit(){
+ if(!original)return
+ const box=id('viewport')
+ const paired=id('sheet').classList.contains('paired')
+ const ratio=Math.min((box.clientWidth-(paired?46:36))/(canvas.width*(paired?2:1)),(box.clientHeight-38)/canvas.height)
+ id('sheet').style.width=Math.max(1,Math.round(canvas.width*ratio*zoom*(paired?2:1)+(paired?10:0)))+'px'
+ id('sheet').style.height=Math.max(1,Math.round(canvas.height*ratio*zoom))+'px'
+ id('zoom').textContent=Math.round(zoom*100)+'%'
+ paint()
+}
+new ResizeObserver(fit).observe(id('viewport'))
+for(const [name,delta] of [['plus',.25],['minus',-.25],['fit',0]])on('[data-action='+name+']',()=>{zoom=delta?clamp(zoom+delta,.5,5):1;fit()})
+function setMode(value){
+ mode=value
+ resize=null
+ positionHandles()
+ overlay.style.cursor=mode==='select'?'pointer':'crosshair'
+ overlay.style.touchAction=mode==='select'?'auto':'none'
+ all('[data-mode]').forEach(n=>n.setAttribute('aria-pressed',n.dataset.mode===mode))
+ $('[data-action=manual]').setAttribute('aria-pressed',mode==='box')
+}
+function add(){
+ if(!original||busy)return
+ if(mode==='box'){setMode('select');message('Select a highlighted line.');return}
+ setMode('box');message('Drag a box around the letters, or press Enter to add a centered box.')
+ overlay.focus({preventScroll:true})
+ if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})
+}
+action('add',add);on('[data-action=manual]',add)
+on('[data-mode]',n=>{setMode(n.dataset.mode);message(mode==='select'?'Select text on the image.':'Drag over the highlighted area to adjust the mask.');if(innerWidth<=940)id('viewport').scrollIntoView({block:'center'})})
+id('mask').ontoggle=()=>{if(!id('mask').open&&mode!=='box')setMode('select');preview();paint()}
+// Pointer targets keep their touch behavior separate from the scrollable canvas.
+const handles=['nw','ne','sw','se'].map(corner=>{
+ const el=document.createElement('span')
+ el.className='corner';el.dataset.corner=corner;el.hidden=true
+ el.style.cursor=corner+'-resize'
+ el.setAttribute('aria-hidden','true')
+ id('sheet').append(el)
+ el.onpointerdown=e=>{
+  if(!e.isPrimary||busy||drag||resize||e.button!==0)return
+  e.preventDefault()
+  el.setPointerCapture(e.pointerId)
+  resize={b:current(),start:point(e),pointer:e.pointerId,corner}
+ }
+ const moved=e=>{
+  const p=point(e),{b,start}=resize
+  return resizeBox(b,corner,p.x-start.x,p.y-start.y,canvas.width,canvas.height)
+ }
+ el.onpointermove=e=>{
+  if(resize?.pointer!==e.pointerId)return
+  resize.box=moved(e);paint()
+ }
+ el.onpointerup=e=>{
+  if(resize?.pointer!==e.pointerId)return
+  const b=resize.b,box=moved(e);resize=null
+  if(!busy&&current()===b&&Object.keys(box).some(k=>box[k]!==b[k])){
+   record();Object.assign(b,box);sync();message('Box adjusted. Check the mask before generating.')
+  }else paint()
+ }
+ el.onlostpointercapture=e=>{if(resize?.pointer===e.pointerId){resize=null;paint()}}
+ return el
+})
+function positionHandles(){
+ const b=resize?.box||current()
+ for(const el of handles){
+  el.hidden=!b||mode!=='select'||editor.className!=='editing'||!!busy
+  if(el.hidden)continue
+  el.style.left=100*(b.x+(el.dataset.corner.includes('e')?b.w:0))/canvas.width+'%'
+  el.style.top=100*(b.y+(el.dataset.corner.includes('s')?b.h:0))/canvas.height+'%'
+ }
+}
+function paint(){
+ positionHandles()
+ if(output&&id('sheet').classList.contains('paired')){
+  pen.putImageData(output,0,0);return
+ }
+ pen.clearRect(0,0,overlay.width,overlay.height)
+ if(!original||editor.className!=='editing')return
+ const scale=canvas.width/(overlay.clientWidth||canvas.width)
+ if(current()&&id('mask').open){
+ const {x,y,w,h,m}=maskFor(original,current()),patch=pen.createImageData(w,h)
+ for(let k=0;k<m.length;k++)if(m[k]){patch.data[k*4+1]=100;patch.data[k*4+2]=255;patch.data[k*4+3]=155}
+ pen.putImageData(patch,x,y)
+ }
+ function box(b,selected){
+ const {x,y,w,h}=b
+ pen.lineWidth=(selected?4:2.8)*scale;pen.strokeStyle='#ffffffcf';pen.strokeRect(x,y,w,h)
+ pen.lineWidth=(selected?2:1.25)*scale;pen.strokeStyle=selected?'#1646ed':'#2357c5';pen.strokeRect(x,y,w,h)
+ if(selected){pen.fillStyle='#174afe';for(const a of [x,x+w])for(const c of [y,y+h])pen.fillRect(a-2.6*scale,c-2.6*scale,5.2*scale,5.2*scale)}
+ }
+ items.forEach((b,i)=>box(resize?.box&&i===active?resize.box:b,i===active))
+ if(drag?.end){const r=rectangle(drag.start,drag.end,canvas.width,canvas.height);if(r)box(r,true)}
+}
+function item(b){
+ return {...b,text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.runs?0:1,brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
+}
+function focusBox(b){
+ if(!b){message('Draw a slightly larger box.');return}
+ if(items.length>=100){message('Delete a region before adding another.');return}
+ record();items.push(item(b));active=items.length-1;setMode('select');sync();message('Enter the new wording.')
+}
+const point=e=>{const r=overlay.getBoundingClientRect();return {x:clamp(Math.round((e.clientX-r.left)*canvas.width/r.width),0,canvas.width),y:clamp(Math.round((e.clientY-r.top)*canvas.height/r.height),0,canvas.height)}}
+function brush(p){
+ const b=current()
+ if(!b||b.brush.length>=3000)return
+ const radius=clamp(Math.round(+id('radius').value),1,60)
+ const prev=drag.last||p,steps=Math.max(1,Math.ceil(Math.hypot(p.x-prev.x,p.y-prev.y)/radius*2))
+ for(let k=1;k<=steps&&b.brush.length<3000;k++){
+ const px=Math.round(prev.x+(p.x-prev.x)*k/steps),py=Math.round(prev.y+(p.y-prev.y)*k/steps)
+ if(px>=b.x-10&&px<=b.x+b.w+10&&py>=b.y-10&&py<=b.y+b.h+10)b.brush.push({px,py,radius,erase:mode==='erase'})
+ }
+ drag.last=p;paint()
+}
+overlay.onpointerdown=e=>{
+ if(!original||busy||resize||editor.className!=='editing'||!e.isPrimary)return
+ const p=point(e)
+ if(mode==='select'){
+ const idx=items.findLastIndex(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h)
+ if(idx>=0){active=idx;sync();message('Enter the new wording.')}
+ else message('Choose Manual select to draw a box.')
+ return
+ }
+ overlay.setPointerCapture(e.pointerId);drag={start:p}
+ if(mode!=='box'){record();brush(p)}
+}
+overlay.onpointermove=e=>{
+ if(!drag||!e.isPrimary)return
+ if(mode==='box'){drag.end=point(e);paint()}else brush(point(e))
+}
+overlay.onpointerup=e=>{
+ if(!drag||!e.isPrimary)return
+ const start=drag.start;drag=null
+ if(mode==='box')focusBox(rectangle(start,point(e),canvas.width,canvas.height))
+}
+overlay.onpointercancel=()=>{drag=null;paint()}
+overlay.onkeydown=e=>{
+ if(e.key==='Escape'){drag=null;setMode('select');paint()}
+ if(e.key==='Enter'&&mode==='box'){
+ const W=canvas.width,H=canvas.height
+ focusBox(rectangle({x:W*.25,y:H*.4},{x:W*.75,y:H*.6},W,H))
+ }
+}
+const fields=['text','value','font','size','color','weight','align','dx','dy','angle','grow','solid','x','y','w','h','effect','flow','tracking','opacity','shadow','outline','edge']
+const field=k=>id(k==='text'?'original':k==='value'?'replace':k)
+const title=(b,i)=>(b.value.trim()?'✓ ':'')+(i+1)+' · '+(b.text.trim()||(b.conf===undefined?'Manual selection':'Unread text')).slice(0,54)
+function preview(){
+ if(!original||!background||editor.className!=='editing')return
+ const changes=items.filter(b=>b.value.trim())
+ const ready=!id('mask').open&&repairKey(id('repair').value,changes)===background.key
+ ctx.putImageData(ready?background.image:original,0,0)
+ if(ready)for(const b of changes)typeset(ctx,b)
+ id('name').textContent=ready?'Preview':'Image'
+}
+id('repair').onchange=preview
+function feedback(){
+ preview()
+ const b=current()
+ if(!b)return
+ const lines=layout(ctx,b).parts.length
+ id('flow-note').textContent=({rtl:'Right to left',ltr:'Left to right',vertical:'Vertical lettering',reverse:'Right-first Han lettering'})[direction(b)]+'. Check the preview. Fonts depend on this device.'
+ id('solid').options[0].disabled=!detected(b)
+ if(b.solid===2&&!detected(b)){b.solid=0;id('solid').value='0'}
+ id('fit').textContent=b.value.trim()&&((b.text.trim()&&Array.from(b.value.trim()).length>Array.from(b.text.trim()).length)||layout(ctx,b).fit<b.h/lines*.73||b.size>105)?'Check the fit. Try a shorter line or adjust the box.':''
+ id('areas').options[active].textContent=title(b,active)
+ const count=items.filter(x=>x.value.trim()).length
+ id('generate').textContent=count?'Generate · '+count+(count===1?' change':' changes'):'Generate'
+ notice(count?'Only areas with new text will change.':'Enter new text for at least one area.')
+}
+function resetSuggestions(){
+ id('accept').hidden=true;id('choices').hidden=true
+ id('choices').replaceChildren();delete id('accept').dataset.words
+ id('reading').textContent='Runs on this device. Check the spelling before applying.'
+}
+function sync(){
+ const b=current()
+ resetSuggestions()
+ id('selection').hidden=!b
+ id('areas').replaceChildren(...(items.length?items.map((it,i)=>new Option(title(it,i),i)): [new Option('Draw a box to begin','')]))
+ id('areas').disabled=!b
+ id('undo').disabled=!history.length;id('redo').disabled=!future.length
+ id('generate').disabled=!b
+ if(b){
+ if(!b.styled){suggest(b,original);b.styled=true}
+ if(b.readings?.length>1&&b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
+  const options=b.readings.filter(r=>r.text!==b.text)
+  id('choices').replaceChildren(...options.map(r=>new Option(r.text,r.text)))
+  id('choices').hidden=id('accept').hidden=false
+  id('accept').dataset.words=id('choices').value
+  id('reading').textContent='Other local readings. Review before applying.'
+ }
+ id('variants').replaceChildren(...(b.variants||[]).map(v=>{
+  const btn=document.createElement('button')
+  btn.textContent=v.font;btn.style.fontFamily='"'+v.font+'",sans-serif'
+  btn.title='Apply '+v.font+' and suggested spacing'
+  btn.onclick=()=>{if(!busy){record();Object.assign(b,{font:v.font,weight:v.weight,tracking:v.tracking});sync()}}
+  return btn
+ }))
+ id('areas').value=String(active)
+ fields.forEach(k=>field(k).value=b[k])
+ id('confidence').textContent=b.conf===undefined?'Manual selection. Original text is optional.':b.conf<50?'Text located. Choose a language below or enter the words manually.':(b.conf<80?'Check this reading carefully. ':'Check the original spelling. ')+b.conf+'% confidence.'
+ feedback()
+ }else {preview();notice('Use Manual select to draw a box around the words.')}
+ paint()
+}
+id('areas').onchange=()=>{active=+id('areas').value;setMode('select');sync()}
+action('rematch',()=>{if(!current()||busy)return;record();suggest(current(),original,true);sync();if(!current().variants.length)message('Check the original text or choose a font manually.')})
+action('remove',()=>{record();items.splice(active,1);active=Math.min(active,items.length-1);setMode('select');sync()})
+for(const k of fields){
+ const el=field(k)
+ el.onfocus=()=>{el.dataset.edited=''}
+ el.oninput=()=>{
+ const b=current();if(!b)return
+ if(!el.dataset.edited){record();el.dataset.edited='1'}
+ if(el.type==='number'){
+ if(el.value==='')return
+ b[k]=clamp(Math.round(+el.value),+el.min,+el.max||8192)
+ b.x=Math.min(b.x,canvas.width-5);b.y=Math.min(b.y,canvas.height-5);b.w=Math.min(b.w,canvas.width-b.x);b.h=Math.min(b.h,canvas.height-b.y)
+ }else b[k]=k==='solid'?+el.value:el.value
+ feedback()
+ if(['grow','solid','x','y','w','h'].includes(k)){paint();resetSuggestions()}
+ if(k==='text')resetSuggestions()
+ }
+ el.onchange=()=>{el.dataset.edited='';if(el.type==='number'&&current())fields.filter(f=>field(f).type==='number').forEach(f=>field(f).value=current()[f])}
+}
+const blob=(c,type='image/png',q)=>new Promise((resolve,reject)=>c.toBlob(v=>v?resolve(v):reject(Error('encode')),type,q))
+function layer(image=original){
+ const c=document.createElement('canvas')
+ c.width=image.width;c.height=image.height;c.getContext('2d').putImageData(image,0,0)
+ return c
+}
+function setPair(enabled){
+ if(id('sheet').classList.contains('paired')===enabled)return
+ id('sheet').classList.toggle('paired',enabled)
+ id('side').setAttribute('aria-pressed',String(enabled))
+ id('side').textContent=enabled?'Back to single view':'View side by side'
+ if(enabled){
+  ctx.putImageData(original,0,0)
+  id('name').textContent='Compare'
+  message('Original on the left. Edited image on the right.')
+  for(const key of ['before','clean','after'])id(key).classList.remove('chosen')
+ }
+ fit()
+}
+action('side',()=>id('sheet').classList.contains('paired')?paintResult(100):setPair(true))
+function paintResult(v,clean=false){
+ setPair(false)
+ if(!output)return
+ ctx.putImageData(clean?background.image:original,0,0)
+ const width=Math.round(canvas.width*v/100)
+ if(width)ctx.putImageData(output,0,0,0,0,width,canvas.height)
+ if(width>0&&width<canvas.width){
+ ctx.fillStyle='#244ee9';ctx.fillRect(width-1,0,Math.ceil(canvas.width/overlay.clientWidth)*2,canvas.height)
+ }
+ id('compare').value=v
+ id('clean').classList.toggle('chosen',clean)
+ id('name').textContent=clean?'Background':v===0?'Original':'Result'
+ message(clean?'Check for leftover strokes. Downloads always include the new text.':'Compare the lettering before downloading.')
+ id('before').classList.toggle('chosen',!clean&&v===0);id('after').classList.toggle('chosen',v===100)
+}
+const useImage=async(file,sampleImage=false)=>{
+ if(!file||busy)return
+ if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>8388608){say('Choose another image','Choose a JPG, PNG or WebP file up to 8 MB.');return}
+ prepareFonts()
+ const seq=++epoch
+ try{
+ const hdr=new Uint8Array(await file.slice(0,12).arrayBuffer())
+ if(!((hdr[0]===255&&hdr[1]===216&&hdr[2]===255)||(hdr[0]===137&&hdr[1]===80&&hdr[2]===78&&hdr[3]===71)||(String.fromCharCode(...hdr.slice(0,4))==='RIFF'&&String.fromCharCode(...hdr.slice(8))==='WEBP')))throw Error()
+ const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'})
+ if(seq!==epoch){bitmap.close();return}
+ if(!validSize(bitmap.width,bitmap.height)||Math.min(bitmap.width,bitmap.height)<12){
+ bitmap.close();say('Choose another size','Use an image up to 12 megapixels, with each side between 12 and 8,192 pixels.');return
+ }
+ const load=()=>{
+ if(seq!==epoch){bitmap.close();return}
+ reset();canvas.width=overlay.width=bitmap.width;canvas.height=overlay.height=bitmap.height
+ ctx.drawImage(bitmap,0,0);bitmap.close();original=ctx.getImageData(0,0,canvas.width,canvas.height)
+ zoom=1;phase('editing');setMode('select');fit()
+ $('.workspace').scrollIntoView({block:'nearest'})
+ scan()
+ }
+ if(sampleImage){backend='local';load();return}
+ say('Ready to edit?','Use only images you have permission to edit. Remove sensitive information first. Nothing leaves this computer.')
+ const body=id('dialogbody'),pic=document.createElement('canvas')
+ pic.width=200;pic.height=130
+ const k=Math.min(200/bitmap.width,130/bitmap.height)
+ pic.getContext('2d').drawImage(bitmap,(200-k*bitmap.width)/2,(130-k*bitmap.height)/2,bitmap.width*k,bitmap.height*k)
+ body.prepend(pic)
+ body.insertAdjacentHTML('beforeend','<select aria-label="Text detection" id="detector"><option value="local">This computer · Multilingual OCR</option><option value="browser">Browser only · English</option><option value="manual">Manual selection · No OCR</option></select><p class="hint">Local OCR sends a copy to the local app on this computer. Browser mode uses local files only.</p><button class="btn primary" id="begin">Start editing</button>')
+ dialog.onclose=()=>{bitmap.close();dialog.onclose=null}
+ action('begin',()=>{backend=id('detector').value;dialog.onclose=null;dialog.close();body.replaceChildren();load()})
+ }catch{say('Unable to open this image','Export a new JPG, PNG or WebP and try again.')}
+}
+function choose(files){
+ if(!files.length)return
+ if(files.length!==1)return say('Choose one image','You can edit several areas in the same image.')
+ useImage(files[0])
+}
+id('file').onchange=e=>{choose(e.target.files);e.target.value=''}
+on('.upload',()=>{if(!busy)id('file').click()})
+document.addEventListener('paste',e=>{if(!$('dialog[open]')&&e.clipboardData.files.length){e.preventDefault();choose(e.clipboardData.files)}})
+document.addEventListener('dragover',e=>{e.preventDefault();$('.uploader').classList.add('over')})
+document.addEventListener('dragleave',()=>$('.uploader').classList.remove('over'))
+document.addEventListener('drop',e=>{e.preventDefault();$('.uploader').classList.remove('over');if(!$('dialog[open]'))choose(e.dataTransfer.files)})
+action('try',async()=>{
+ try{const r=await fetch('/assets/input-'+id('try').dataset.scene+'.png');if(!r.ok)throw Error();await useImage(await r.blob(),true)}
+ catch{say('Sample unavailable','Choose a file from your device.')}
+})
+async function scan(){
+ if(busy)return
+ if(backend==='manual'){sync();add();return}
+ const seq=++job,controller=new AbortController()
+ setBusy(controller);message('Finding text on this computer…')
+ const timer=setTimeout(()=>{if(job===seq){stop();sync();message('Scan timed out. Rescan or draw a box.')}},60000)
+ try{
+ const c=layer()
+ await prepareFonts()
+ if(seq!==job)return
+ let boxes
+ if(backend==='local'){
+ const bytes=await blob(c)
+ const res=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes,signal:controller.signal})
+ if(!res.ok)throw Error('local')
+ boxes=(await res.json()).lines
+ }else{
+ if(!window.Tesseract)await new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='/ocr/tesseract.min.js';tag.onload=resolve;tag.onerror=reject;document.head.append(tag)})
+ if(seq!==job)return
+ const worker=await Tesseract.createWorker('eng',1,{workerPath:location.origin+'/ocr/worker.min.js',workerBlobURL:false,langPath:location.origin+'/ocr',corePath:location.origin+'/ocr',cacheMethod:'none'})
+ if(seq!==job){worker.terminate();return}
+ setBusy(worker)
+ try{
+ await worker.setParameters({tessedit_pageseg_mode:'11',user_defined_dpi:'300'})
+ boxes=lines((await worker.recognize(c,{},{blocks:true})).data)
+ if(seq===job&&!boxes.some(b=>b.conf>=75)&&c.width*c.height<=3000000){
+ message('Checking for light text on dark backgrounds…')
+ const contrast=layer(new ImageData(lightInk(original),c.width,c.height))
+ const pass=lines((await worker.recognize(contrast,{},{blocks:true})).data)
+ if(pass.some(b=>b.conf>=75))boxes=pass
+ }
+ boxes.sort((a,b)=>b.conf-a.conf)
+ }finally{worker.terminate()}
+ }
+ if(seq!==job)return
+ const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
+ if(items.length&&added.length)record()
+ items.push(...added.map(item))
+ if(active===-1&&items.length)active=items.reduce((best,b,i)=>b.conf>items[best].conf?i:best,0)
+ message(items.length?'Select a line or draw a box. Check the detected wording.':'No text found. Choose Manual select and draw a box.')
+ }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
+ finally{clearTimeout(timer);if(seq===job){setBusy(null);sync()}}
+}
+action('retry',()=>{if(backend==='manual')backend='local';scan()})
+id('lang').onchange=resetSuggestions
+id('choices').onchange=()=>{id('accept').dataset.words=id('choices').value}
+action('accept',()=>{
+ const b=current()
+ if(!b||busy||id('accept').hidden)return
+ record();b.text=id('accept').dataset.words
+ suggest(b,original,true)
+ sync();id('confidence').textContent='Language suggestion applied. Check the spelling.'
+})
+action('read-area',async()=>{
+ const b=current()
+ if(!b||busy)return
+ const seq=++job,lang=id('lang').value
+ let worker
+ setBusy({abort(){worker?.terminate()}})
+ resetSuggestions()
+ message('Reading this area on your device…')
+ const timer=setTimeout(()=>{if(job===seq&&busy){stop();message('Reading timed out. Try a smaller area.')}},45000)
+ try{
+  const passes=readingPasses(canvas,b,lang)
+  if(!window.Tesseract)await new Promise((ok,fail)=>{const tag=document.createElement('script');tag.src='/ocr/tesseract.min.js';tag.onload=ok;tag.onerror=fail;document.head.append(tag)})
+  if(job!==seq)return
+  worker=await Tesseract.createWorker(lang,1,{workerPath:location.origin+'/ocr/worker.min.js',workerBlobURL:false,langPath:location.origin+'/ocr',corePath:location.origin+'/ocr',cacheMethod:'none'})
+  if(job!==seq)return
+  const reads=b.readings&&b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.readings.filter(r=>r.source!=='v4'):[]
+  for(const [sample,mode] of passes){
+   if(job!==seq)return
+   await worker.setParameters({tessedit_pageseg_mode:mode,user_defined_dpi:'300'})
+   const {data}=await worker.recognize(sample)
+   reads.push({text:data.text,confidence:data.confidence})
+   if(data.confidence>=96&&data.text.trim()&&rankReadings([reads.at(-1)],lang).length)break
+  }
+  if(job!==seq)return
+  const choices=rankReadings(reads,lang),words=choices[0]?.text||''
+  id('choices').replaceChildren(...choices.map(r=>new Option(r.text,r.text)))
+  id('choices').hidden=choices.length<2
+  id('reading').textContent=choices.length>1?'Compare the readings below.':words?'Suggestion · '+words:'No reading. Try adjusting the box.'
+  id('accept').dataset.words=words;id('accept').hidden=!words
+  message('Check the reading before using it.')
+ }catch{if(job===seq)message('Reading unavailable. Enter the wording manually.')}
+ finally{clearTimeout(timer);worker?.terminate();if(job===seq)setBusy(null)}
+})
+action('cancel',()=>{stop();sync();message('Stopped waiting. Your image is unchanged. Background work may finish locally.')})
+async function repair(changes){
+ const image=new ImageData(original.data.slice(),canvas.width,canvas.height)
+ if(id('repair').value==='fast'){
+ const worker=new Worker('/assets/repair-worker.mjs',{type:'module'})
+ return new Promise((resolve,reject)=>{
+ setBusy({abort(){worker.terminate();reject(Error('cancel'))}})
+ worker.onmessage=e=>{worker.terminate();if(e.data.failed)reject(Error('repair'));else resolve(e.data.image)}
+ worker.onerror=()=>{worker.terminate();reject(Error('worker'))}
+ worker.postMessage({image,items:changes},[image.data.buffer])
+ })
+ }
+ const controller=new AbortController();setBusy(controller)
+ const mask=new ImageData(image.width,image.height)
+ for(const b of changes){
+ const {x,y,w,h,m}=maskFor(original,b)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(m[j*w+i]){
+ const idx=((y+j)*image.width+x+i)*4;mask.data.fill(255,idx,idx+4)
+ }}
+ const im=await blob(layer()),bits=await blob(layer(mask))
+ const res=await fetch('/api/repair',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/octet-stream','X-Image-Bytes':String(im.size)},body:new Blob([im,bits])})
+ if(!res.ok)throw Error('repair')
+ const bitmap=await createImageBitmap(await res.blob())
+ const temp=layer(image).getContext('2d')
+ temp.drawImage(bitmap,0,0);bitmap.close()
+ const out=temp.getImageData(0,0,image.width,image.height)
+ for(let i=0;i<mask.data.length;i+=4)if(mask.data[i])image.data.set(out.data.subarray(i,i+3),i)
+ return image
+}
+function review(unclear,overlap){
+ const indexes=[...new Set([...unclear,...overlap])]
+ say('Check the selected text',[
+  unclear.length?'Some readings are uncertain. Review the original wording.':'',
+  overlap.length?'Selected areas overlap. Adjust the boxes to avoid covering nearby text.':''
+ ].filter(Boolean).join(' '))
+ const body=id('dialogbody')
+ for(const i of indexes){
+  const b=items[i],btn=document.createElement('button')
+  btn.className='review-area'
+  btn.textContent='Edit area '+(i+1)+' · '+(b.text.trim()||'Unread text')+' → '+b.value.trim()
+  btn.onclick=()=>{dialog.close();active=i;setMode('select');sync();id('original').focus()}
+  body.append(btn)
+ }
+ const ok=document.createElement('button')
+ ok.id='review-confirm';ok.className='btn primary w-full';ok.textContent='Confirm and generate'
+ ok.onclick=()=>{dialog.close();generate(true)}
+ body.append(ok)
+}
+action('generate',()=>generate(false))
+async function generate(confirmed){
+ if(busy)return
+ const changes=items.filter(b=>b.value.trim())
+ if(!changes.length){notice('Enter new text for at least one area.');id('replace').focus();return}
+ const unclear=uncertain(items),overlap=overlapping(items)
+ if(!confirmed&&(unclear.length||overlap.length))return review(unclear,overlap)
+ const key=repairKey(id('repair').value,changes)
+ const cached=key===background?.key
+ const seq=++job
+ const timer=setTimeout(()=>{if(seq===job&&busy){stop();message('Repair timed out. Try Quick repair.')}},90000)
+ try{
+ message('Repairing the background…')
+ const repaired=cached?background.image:await repair(changes)
+ if(seq!==job)return
+ background={key,image:repaired}
+ ctx.putImageData(repaired,0,0)
+ for(const b of changes)typeset(ctx,b)
+ output=ctx.getImageData(0,0,canvas.width,canvas.height)
+ phase('finished');paint();paintResult(100)
+ id('dimensions').textContent=canvas.width+' × '+canvas.height+' px · Original dimensions'
+ message(cached?'Background reused. Check the updated lettering.':'Result ready. Compare the lettering before downloading.')
+ $('.workspace').scrollIntoView({block:'start'})
+ }catch{if(seq===job){ctx.putImageData(original,0,0);message('Could not finish the edit. Check the mask or retry with Quick repair.')}}
+ finally{clearTimeout(timer);if(seq===job)setBusy(null)}
+}
+action('clean',()=>paintResult(0,true))
+action('again',()=>{setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();message('Edit a line or adjust its mask.')})
+action('before',()=>paintResult(0));action('after',()=>paintResult(100))
+id('compare').oninput=e=>paintResult(+e.target.value)
+id('format').onchange=e=>{id('quality-row').hidden=e.target.value!=='jpeg';id('download').textContent=e.target.value==='jpeg'?'Download JPG':'Download PNG'}
+action('download',async()=>{
+ if(!output)return
+ const c=layer(output),jpeg=id('format').value==='jpeg'
+ if(jpeg){const a=c.getContext('2d');a.globalCompositeOperation='destination-over';a.fillStyle='white';a.fillRect(0,0,c.width,c.height)}
+ try{
+ const file=await blob(c,jpeg?'image/jpeg':'image/png',clamp(+id('quality').value,10,100)/100)
+ const a=document.createElement('a');a.download='edited.'+(jpeg?'jpg':'png');a.href=URL.createObjectURL(file);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch{message('Export failed. Try PNG or a smaller image.')}
+})
+phase('empty')
+if(location.hash==='#sample')id('try').click()
+}
