@@ -49,7 +49,10 @@ try{
  }
  await go('login');await shot('signin');await close()
  await p.setInputFiles('#file','lab/data/product-0-img.png')
- await p.waitForSelector('#editor.editing #detector:visible');await p.selectOption('#detector','manual');
+ await p.waitForSelector('#editor.editing')
+ if(await p.isVisible('#cancel'))await p.click('#cancel')
+ if(await p.isHidden('#detector'))await p.click('#edit-scan')
+ await p.selectOption('#detector','manual');
  await p.focus('#overlay');await p.keyboard.press('Enter');await p.fill('#replace','Saved in canvas')
  await p.click('#sign-up');await wait('input[name=email]')
  await login(secret)
@@ -67,7 +70,7 @@ try{
  }
  await go('edits');await go('editor')
  assert.equal(await p.inputValue('#replace'),'Saved in canvas')
- await p.click('#generate');await p.waitForSelector('#result:visible')
+ await p.click('#add');await p.click('#generate');await p.waitForSelector('#result:visible')
  await size(1366);await p.reload();await p.waitForFunction(()=>document.querySelector('#sign-in').textContent==='Account')
  await open();await wait('input[name=name]')
  assert.equal(await p.inputValue('#identity input[name=name]'),'Jordan Lee')

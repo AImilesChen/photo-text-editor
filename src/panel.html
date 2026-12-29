@@ -1,32 +1,32 @@
 <div id="viewport" hidden><div id="sheet"><canvas id="image" aria-label="Image editor"></canvas><canvas id="overlay" tabindex="0" aria-label="Draw a box or select detected text. All areas are also listed in the editing panel."></canvas></div></div>
 <div id="scan-state" hidden><span><i></i><b></b></span></div>
 <div id="canvasbar" hidden>
-<div class="edit-legend"><span>Detected</span><span>Selected</span><span>Edited</span></div>
+<button id="edit-scan" aria-controls="scan-options" aria-expanded="false" hidden>Edit scan results</button>
 <span id="message" role="status"></span>
-<div class="scan-options"><select id="detector" aria-label="Text recognition language or mode">
+<div class="scan-options" id="scan-options" hidden><select id="areas" aria-label="Select a text area"></select><select id="detector" aria-label="Text recognition language or mode">
 <option value="browser">English</option><option value="local">Local multilingual OCR</option><option value="manual">Manual</option>
-</select><button id="cancel" hidden>Cancel</button><button id="retry"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg> Rescan</button></div>
-<a href="#edit" id="jump">Edit text ↓</a></div>
+</select><button id="retry"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg> Rescan</button></div>
+<button id="cancel" hidden>Cancel</button><a href="#edit" id="jump">Edit text ↓</a></div>
 </div></div>
 <aside id="edit">
 <!--IDLE-->
 <div id="controls" hidden>
-<div class="panelhead"><h2>Edit text</h2><p id="hint-action">Select a text area above, then enter your new text.</p>
+<div class="panelhead"><div class="scan-tips"><strong>Tips</strong><p>Check the original text and correct any mistakes. Add as many changes as you need, then generate once.</p></div>
 <button id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11a5 5 0 0 1 0 10h-3M9 5l-5 5 5 5"/></svg></button><button id="redo" title="Redo" aria-label="Redo"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10H9a5 5 0 0 0 0 10h3m3-15 5 5-5 5"/></svg></button></div>
 <div id="selection" hidden>
 <div class="edit-fields">
-<label for="original">Original text</label>
+<label for="original">Original text <span>(detected)</span></label>
 <div class="source-line"><input id="original" maxlength="300" autocomplete="off" dir="auto" placeholder="Optional for manual selections" aria-describedby="confidence"><span id="confidence"></span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 17 3l4 4L8 20l-5 1z"/></svg></div>
 <label id="wording" for="replace">New text</label>
 <div class="new-line"><textarea id="replace" rows="1" maxlength="500" placeholder="Type your replacement" dir="auto" aria-describedby="fit"></textarea><span id="letter-count"></span></div>
-<button id="generate" class="btn primary w-full">Generate image</button>
+<button id="add" class="btn primary" disabled>Add ＋</button>
 <div id="fit" class="hint"></div>
 </div>
-<div class="row edit-actions"><button id="add">＋ Add another change</button><button type="button" id="erase-text" aria-pressed="false">Erase</button>
+<div class="row edit-actions"><button id="deselect">Cancel</button><button type="button" id="erase-text" aria-pressed="false">Erase</button>
 <button id="settings" aria-expanded="false" aria-controls="advanced"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6m4 0h8M3 17h11m4 0h3M9 4v6m8 4v6"/></svg> Advanced settings <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
 </div>
 <div id="advanced" hidden>
-<label>Text areas<select id="areas"></select></label>
+
 <div id="area-settings">
 <details id="language"><summary>Read this area in another language</summary>
 <div class="row"><label>Language<select id="lang"><option value="eng">English</option><option value="fra">French</option><option value="chi_sim">Simplified Chinese</option><option value="spa">Spanish</option><option value="deu">German</option><option value="tur">Turkish</option><option value="jpn">Japanese</option><option value="chi_tra">Traditional Chinese</option><option value="kor">Korean</option><option value="ara">Arabic</option></select></label><button id="read-area">Read area</button></div>
@@ -55,7 +55,7 @@
 </div>
 </div>
 <p id="notice" role="status" class="hint"></p>
-<div id="change-list" hidden><div class="panelhead"><strong></strong><button id="clear-changes">Clear all</button></div><div id="change-rows"></div></div>
+<div id="change-list" hidden><div class="panelhead"><strong></strong><button id="clear-changes">Clear all</button></div><div id="change-rows"></div><button id="generate" class="btn primary w-full">Generate image</button></div>
 </div>
 <div id="result" hidden>
 <div class="panelhead"><h2>Your result</h2><p class="hint" id="dimensions"></p><button id="again"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 17 3l4 4L8 20l-5 1z"/></svg> Edit again</button></div>

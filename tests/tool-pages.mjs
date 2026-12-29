@@ -24,7 +24,10 @@ try{
   await p.screenshot({path:out+i+'-tool.png'})
   const file='.release/web/assets/input-'+i+'.png'
   await p.setInputFiles('#file',file)
-  await p.waitForSelector('#editor.editing #detector:visible');await p.selectOption('#detector','manual')
+  await p.waitForSelector('#editor.editing')
+ if(await p.isVisible('#cancel'))await p.click('#cancel')
+ if(await p.isHidden('#detector'))await p.click('#edit-scan')
+ await p.selectOption('#detector','manual')
 
   await p.locator('#overlay').press('Enter')
   await p.click('#settings')
@@ -43,7 +46,7 @@ try{
    await p.fill('#replace','Café\n東京')
    await p.fill('#color','#ffecc1')
   }
-  await p.click('#generate')
+  await p.click('#add');await p.click('#generate')
   await p.waitForSelector('#result:visible')
   const slider=p.locator('#sheet .photo-reveal input')
   await slider.focus()

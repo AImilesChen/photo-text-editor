@@ -21,6 +21,7 @@ for(const [kind,format] of [['drop','webp'],['paste','jpeg']]){
  document.querySelector('.zone').dispatchEvent(e)
  },{kind,format,data:[...buf]})
  await p.waitForSelector('#editor.editing #viewport:visible');await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
+ assert.ok(await p.isHidden('#selection'));await p.click('#edit-scan');await p.selectOption('#areas','0')
  assert.equal(await p.inputValue('#original'),'Lemon');await p.click('#clear');logs.push(kind+' '+format)
 }
 await p.route('**/ocr/eng.traineddata.gz',async route=>{await new Promise(r=>setTimeout(r,1400));await route.continue().catch(()=>{})},{times:1})
@@ -28,7 +29,7 @@ await p.click('#try')
 await p.click('#cancel')
 assert.match(await p.innerText('#message'),/Stopped/)
 await p.click('#retry');await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
-assert.ok(await p.isVisible('#replace'))
+assert.ok(await p.isHidden('#replace'));assert.ok(await p.isVisible('#edit-scan'))
 logs.push('cancel and rescan')
 for(const r of JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)){
  if(r.path==='/pricing')continue
@@ -36,9 +37,11 @@ for(const r of JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).s
  await p.click('#try')
  await p.waitForSelector('#viewport:visible')
  await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
- const n=await p.locator('#areas option').count()
- const detected=await p.isVisible('#replace')
+ const n=await p.locator('#areas option:not([value=""]):not([value=more])').count()
+ const detected=n>0
+ assert.ok(await p.isHidden('#replace'))
  logs.push({route:r.path,detected,regions:detected?n:0})
+ if(await p.isHidden('#detector'))await p.click('#edit-scan')
  assert.ok(await p.isVisible('[data-action="manual"]'))
 }
 assert.deepEqual(external,[]);assert.deepEqual(errors,[])

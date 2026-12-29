@@ -1,4 +1,4 @@
-import {changed,repairKey,uncertain,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
+import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
 import {suggest,detected,direction} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
@@ -75,7 +75,10 @@ const editor=id('editor'),canvas=id('image'),overlay=id('overlay'),ctx=canvas.ge
 let original,output,background,resize,items=[],active=-1,zoom=1,mode='select',history=[],future=[],busy=null,drag=null,epoch=0,backend=id('detector').value,job=0,scanning=false
 const capabilities=fetch('/api/local').then(r=>r.json()).catch(()=>({}))
 capabilities.then(info=>{id('deep').hidden=!info.lama})
-const message=text=>id('message').textContent=text
+const message=text=>{
+ id('message').textContent=text
+ id('message').classList.toggle('added',text.startsWith('Change added'))
+}
 const notice=text=>id('notice').textContent=text
 const current=()=>items[active]
 const revisions=[]
@@ -88,6 +91,15 @@ recent.id='recent';recent.className='recent-button'
 recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg> <span>History</span>'
 recent.setAttribute('aria-label','History for this image')
 rail.append(recent)
+const editScan=id('edit-scan')
+function showScan(open){
+ id('scan-options').hidden=!open
+ editScan.setAttribute('aria-expanded',String(open))
+}
+action('edit-scan',()=>{
+ showScan(id('scan-options').hidden)
+ if(!id('scan-options').hidden)id('scan-options').scrollIntoView({block:'nearest'})
+})
 function settings(open){
  id('advanced').hidden=!open
  id('settings').setAttribute('aria-expanded',String(open))
@@ -97,25 +109,38 @@ action('settings',()=>settings(id('advanced').hidden))
 function describe(b){
  return (b.text.trim()||'Manual selection')+' → '+(b.erase?'Erase':b.value)
 }
+// Only changes explicitly added by the user belong to the generation queue.
+const submitted=()=>items.map(b=>b.queued||{...b,value:'',erase:false})
 function renderChanges(){
- const pending=items.filter(changed)
- id('change-list').hidden=!pending.length
- $('#change-list strong').textContent='Changes ('+pending.length+')'
+ const pending=items.filter(b=>b.queued)
+ id('controls').hidden=editor.className!=='editing'||scanning||(!current()&&!pending.length)
+ id('edit').hidden=editor.className==='editing'&&id('controls').hidden
+ id('change-list').hidden=!pending.length||!!current()
+ id('add').disabled=!current()||!changed(current())
+ id('add').textContent=current()?.queued?'Update':'Add ＋'
+ $('#change-list strong').textContent='Pending changes ('+pending.length+')'
  id('change-rows').replaceChildren(...pending.map(b=>{
   const row=document.createElement('div')
   const edit=document.createElement('button'),remove=document.createElement('button')
-  edit.textContent=describe(b);edit.title=edit.textContent
+  const source=document.createElement('s'),target=document.createElement('span')
+  source.textContent=b.queued.text||'Manual selection'
+  target.textContent='→ '+(b.queued.erase?'Erase':b.queued.value)
+  edit.append(source,target);edit.title=describe(b.queued)
   edit.onclick=()=>{active=items.indexOf(b);setMode('select');sync();editSelected()}
-  remove.textContent='×';remove.setAttribute('aria-label','Remove change for '+(b.text||'selection'))
-  remove.onclick=()=>{record();b.value='';b.erase=false;sync()}
+  remove.textContent='×';remove.setAttribute('aria-label','Remove change for '+(b.queued.text||'selection'))
+  remove.onclick=()=>{record();clearChange(b);sync()}
   row.append(edit,remove);return row
  }))
  id('generate').disabled=!pending.length
- id('generate').textContent=pending.length>1?'Generate · '+pending.length+' changes':'Generate image'
+ id('generate').textContent=pending.length>1?'Generate image · '+pending.length+' changes':'Generate image'
+}
+function clearChange(b){
+ delete b.queued;b.value='';b.erase=false
+ if(b===current())active=-1
 }
 action('clear-changes',()=>{
  record()
- for(const b of items){b.value='';b.erase=false}
+ for(const b of items)if(b.queued)clearChange(b)
  sync()
 })
 // Keep a small history of editable drafts for this image only. Never store pixels.
@@ -126,7 +151,7 @@ recent.onclick=()=>{
  for(const draft of revisions){
   const el=document.createElement('button')
   el.className='review-area'
-  el.textContent=draft.items.filter(changed).map(describe).join(' · ')
+  el.textContent=draft.items.filter(b=>b.queued).map(b=>b.queued).map(describe).join(' · ')
   el.onclick=()=>{
    dialog.close()
    if(output)id('again').click()
@@ -152,8 +177,14 @@ function revert(from,to){
 action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
 function phase(name){
  editor.className=name
+ id('edit').hidden=false
  if(name==='empty')$('.tools').append(manual)
- else $('.change').after(manual)
+ else{
+  $('.change').after(editScan)
+  id('scan-options').prepend(manual)
+ }
+ showScan(false)
+ editScan.hidden=name!=='editing'
  if(name!=='finished'){setReveal(0,true);splitPixel=null}
  id('idle').hidden=name!=='empty'
  id('viewport').hidden=id('canvasbar').hidden=name==='empty'
@@ -168,6 +199,15 @@ function phase(name){
 function setBusy(task){
  if(!task)scanning=false
  busy=task;positionHandles()
+ editor.toggleAttribute('data-scanning',scanning)
+ const processing=!!task&&!scanning&&!current()&&items.some(b=>b.queued)
+ editor.toggleAttribute('data-processing',processing)
+ if(processing||(!task&&!output))paint()
+ editScan.hidden=!!task||editor.className!=='editing'
+ if(task){
+  showScan(false)
+  if(scanning){id('controls').hidden=id('edit').hidden=true}
+ }
  recent.disabled=!!task
  id('scan-state').hidden=!task
  $('#scan-state b').textContent=scanning?'Scanning text…':'Processing…'
@@ -176,7 +216,7 @@ function setBusy(task){
  id('retry').hidden=!!task||editor.className!=='editing'
  id('controls').inert=!!task
  all('.change').forEach(n=>n.disabled=!!task)
- $('[data-action=manual]').disabled=!!task&&!scanning
+ manual.disabled=!!task
  id('jump').hidden=!!task
 }
 function stop(){
@@ -221,19 +261,45 @@ function setMode(value){
 function add(){
  if(!original||busy)return
  if(mode==='box'){setMode('select');message('Select a highlighted line.');return}
- setMode('box');message('Drag a box around the letters, or press Enter to add a centered box.')
+ showScan(false);setMode('box');message('Drag a box around the letters, or press Enter to add a centered box.')
  overlay.focus({preventScroll:true})
  id('viewport').scrollIntoView({block:'nearest'})
 }
+let ignoreLength=false
+function queueChange(){
+ const b=current()
+ if(!b||!changed(b)||busy)return
+ record()
+ const draft={...b};delete draft.queued
+ b.queued=structuredClone(draft)
+ active=-1;settings(false);setMode('select');sync()
+ message('Change added. Select another line or generate your image.')
+ id('generate').scrollIntoView({block:'nearest'})
+ id('generate').focus({preventScroll:true})
+}
 action('add',()=>{
- const i=items.findIndex((it,index)=>index!==active&&!changed(it))
- if(i<0){add();return}
- active=i;setMode('select');sync();editSelected()
+ const b=current()
+ if(!b||!changed(b)||busy)return
+ if(ignoreLength||b.erase||!b.text.trim()||Array.from(b.text.trim()).length===Array.from(b.value.trim()).length)return queueChange()
+ say('Check text length','The new text has a different length. Letter spacing or size may change.')
+ const body=id('dialogbody')
+ const label=document.createElement('label'),check=document.createElement('input')
+ check.type='checkbox';label.append(check,' Skip this warning for this session')
+ const ok=document.createElement('button'),back=document.createElement('button')
+ ok.id='confirm-add';ok.className='btn primary w-full';ok.textContent='Add anyway'
+ ok.onclick=()=>{ignoreLength=check.checked;dialog.close();queueChange()}
+ back.className='review-area';back.textContent='Back to edit';back.onclick=()=>{dialog.close();editSelected()}
+ body.append(label,ok,back)
 })
-on('[data-action=manual]',()=>{
- if(scanning)stop()
- add()
+action('deselect',()=>{
+ const b=current()
+ if(!b)return
+ record()
+ if(b.queued)items[active]={...structuredClone(b.queued),queued:b.queued}
+ else clearChange(b)
+ active=-1;setMode('select');sync();message('Select a line on the image.')
 })
+on('[data-action=manual]',add)
 on('[data-mode]',n=>{setMode(n.dataset.mode);message(mode==='select'?'Select text on the image.':'Drag over the highlighted area to adjust the mask.');id('viewport').scrollIntoView({block:'nearest'})})
 id('mask').ontoggle=()=>{if(!id('mask').open&&mode!=='box')setMode('select');preview();paint()}
 // Pointer targets keep their touch behavior separate from the scrollable canvas.
@@ -283,6 +349,14 @@ function paint(){
  }
  pen.clearRect(0,0,overlay.width,overlay.height)
  if(!original||editor.className!=='editing')return
+ if(editor.hasAttribute('data-processing')){
+  pen.fillStyle='#ffffffe0';pen.fillRect(0,0,canvas.width,canvas.height)
+  for(const b of items)if(b.queued){
+   const {x,y,w,h}=b.queued
+   pen.clearRect(x,y,w,h)
+  }
+  return
+ }
  const scale=canvas.width/(overlay.clientWidth||canvas.width)
  if(current()&&id('mask').open){
  const {x,y,w,h,m}=maskFor(original,current()),patch=pen.createImageData(w,h)
@@ -291,12 +365,12 @@ function paint(){
  }
  function box(b,selected){
  const {x,y,w,h}=b
- const marked=b.erase||!!b.value?.trim()
- pen.fillStyle=marked?'#10b98133':selected?'#335dff29':'#48b2ff17'
+ const marked=!!b.queued
+ pen.fillStyle=selected?'#ff33874a':marked?'#00cb8938':'#00d8ec29'
  pen.fillRect(x,y,w,h)
- pen.lineWidth=(selected?4:2.8)*scale;pen.strokeStyle='#ffffffcf';pen.strokeRect(x,y,w,h)
- pen.lineWidth=(selected?2:1.25)*scale;pen.strokeStyle=selected?'#1646ed':marked?'#008a66':'#349be6';pen.strokeRect(x,y,w,h)
- if(selected){pen.fillStyle='#174afe';for(const a of [x,x+w])for(const c of [y,y+h])pen.fillRect(a-2.6*scale,c-2.6*scale,5.2*scale,5.2*scale)}
+ pen.lineWidth=(selected?2:1.2)*scale
+ pen.strokeStyle=selected?'#ff459b':marked?'#00c78a':'#12bbd6'
+ pen.strokeRect(x,y,w,h)
  }
  items.forEach((b,i)=>box(resize?.box&&i===active?resize.box:b,i===active))
  if(drag?.end){const r=rectangle(drag.start,drag.end,canvas.width,canvas.height);if(r)box(r,true)}
@@ -324,10 +398,11 @@ function brush(p){
 }
 function editSelected(){
  if(!current())return
+ showScan(false)
  const field=id(current().erase?'erase-text':'replace')
  field.focus({preventScroll:true})
  field.scrollIntoView({block:'nearest'})
- id('generate').scrollIntoView({block:'nearest'})
+ id('selection').scrollIntoView({block:'nearest'})
 }
 overlay.onpointerdown=e=>{
  if(!original||busy||resize||editor.className!=='editing'||!e.isPrimary||e.button!==0)return
@@ -368,6 +443,8 @@ overlay.onpointerup=e=>{
 }
 overlay.onpointercancel=()=>{drag=null;paint()}
 overlay.onkeydown=e=>{
+ if(busy)return
+ if(e.key==='Enter'&&mode==='select'){showScan(true);id('areas').focus();return}
  if(e.key==='Escape'){drag=null;setMode('select');paint()}
  if(e.key==='Enter'&&mode==='box'){
  const W=canvas.width,H=canvas.height
@@ -379,7 +456,7 @@ const field=k=>id(k==='text'?'original':k==='value'?'replace':k)
 const title=(b,i)=>(b.erase?'Remove · ':b.value.trim()?'✓ ':'')+(i+1)+' · '+(b.text.trim()||(b.conf===undefined?'Manual selection':'Unread text')).slice(0,54)
 function preview(){
  if(!original||!background||editor.className!=='editing')return
- const changes=items.filter(changed)
+ const changes=items.filter(b=>b===current()?changed(b):b.queued).map(b=>b===current()?b:b.queued)
  const ready=!id('mask').open&&repairKey(id('repair').value,changes)===background.key
  ctx.putImageData(ready?background.image:original,0,0)
  if(ready)for(const b of changes)if(!b.erase)typeset(ctx,b)
@@ -397,7 +474,7 @@ function feedback(){
  id('fit').textContent=b.value.trim()&&((b.text.trim()&&Array.from(b.value.trim()).length>Array.from(b.text.trim()).length)||layout(ctx,b).fit<b.h/lines*.73||b.size>105)?'Check the fit. Try a shorter line or adjust the box.':''
  id('areas').options[active].textContent=title(b,active)
  renderChanges()
- id('letter-count').textContent=b.value&&b.text?Array.from(b.value).length+' / '+Array.from(b.text).length:''
+ id('letter-count').textContent=b.text&&!b.erase?Array.from(b.value).length+' / '+Array.from(b.text).length:''
  notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b))
 }
 function resetSuggestions(){
@@ -409,12 +486,19 @@ function sync(){
  const b=current()
  resetSuggestions()
  id('selection').hidden=id('area-settings').hidden=!b
- if(!b){settings(!!otherLines.length);renderChanges()}
+ if(!b){
+  settings(false)
+  id('original').value=id('replace').value=''
+  renderChanges()
+ }
  id('areas').replaceChildren(...(items.length?items.map((it,i)=>new Option(title(it,i),i)): [new Option('Draw a box to begin','')]))
  if(otherLines.length)id('areas').add(new Option('Show '+otherLines.length+' uncertain readings','more'))
- id('areas').disabled=!b&&!otherLines.length
+ if(!b&&(items.length||otherLines.length)){
+  const prompt=new Option('Choose a text area','',true,true);prompt.disabled=true;id('areas').prepend(prompt);id('areas').value=''
+ }
+ id('areas').disabled=!items.length&&!otherLines.length
  id('undo').disabled=!history.length;id('redo').disabled=!future.length
- id('generate').disabled=!b
+
  if(b){
  if(!b.styled){suggest(b,original);b.styled=true}
  if(b.readings?.length>1&&b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
@@ -438,9 +522,10 @@ function sync(){
  $('.new-line').hidden=!!b.erase
  for(const key of ['wording','fit','type'])id(key).hidden=!!b.erase
  id('color').closest('.row').querySelectorAll('label').forEach(n=>n.hidden=!!b.erase)
+ $('#selection label span').hidden=b.conf===undefined
  id('confidence').textContent=b.conf===undefined?'Manual':b.conf<80?'Check spelling':'Detected'
  feedback()
- }else {preview();notice('Use Manual select to draw a box around the words.')}
+ }else {preview();notice('')}
  paint()
 }
 id('areas').onchange=()=>{
@@ -448,13 +533,15 @@ id('areas').onchange=()=>{
   record()
   items.push(...otherLines.slice(0,100-items.length).map(item))
   otherLines=[]
-  if(active<0&&items.length)active=0
+
   message('Showing uncertain readings. Undo to hide them again.')
- }else active=+id('areas').value
- setMode('select');sync()
+  setMode('select');sync();return
+ }
+ active=+id('areas').value
+ setMode('select');sync();editSelected()
 }
 action('rematch',()=>{if(!current()||busy)return;record();suggest(current(),original,true);sync();if(!current().variants.length)message('Check the original text or choose a font manually.')})
-action('remove',()=>{record();items.splice(active,1);active=Math.min(active,items.length-1);setMode('select');sync()})
+action('remove',()=>{record();items.splice(active,1);active=-1;setMode('select');sync()})
 action('erase-text',()=>{
  const b=current();if(!b||busy)return
  record();b.erase=!b.erase;sync()
@@ -589,7 +676,8 @@ on('#try,[data-sample]',async button=>{
 })
 async function scan(){
  if(busy)return
- if(backend==='manual'){sync();if(mode!=='box')add();return}
+ if(backend==='manual'){active=-1;sync();if(mode!=='box')add();return}
+ active=-1;drag=null;setMode('select');paint()
  scanning=true
  const seq=++job,controller=new AbortController()
  setBusy(controller);message('Finding text on this computer…')
@@ -623,6 +711,15 @@ async function scan(){
  if(seq!==job)return
  const grouped=quickLines(boxes,original)
  boxes=grouped.visible
+ // Re-read a split title as a single line before making it selectable.
+ for(const b of boxes.filter(b=>b.fragments).slice(0,2)){
+  if(seq!==job)return
+  const [strip]=readingPasses(c,item(b),backend)[0]
+  await worker.setParameters({tessedit_pageseg_mode:'7'})
+  const {data}=await worker.recognize(strip)
+  const text=data.text.trim().replace(/\s+/g,' ')
+  if(b.fragments.every(word=>text.toUpperCase().includes(word))&&text.length<=b.text.length+6)b.text=text
+ }
  otherLines=grouped.uncertain.filter(b=>!items.some(it=>it.x===b.x&&it.y===b.y)).slice(0,Math.max(0,96-items.length-boxes.length))
  }finally{worker.terminate()}
  }
@@ -630,13 +727,9 @@ async function scan(){
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))
- if(active===-1&&items.length){
-  const joined=items.findIndex(b=>b.joined&&b.effect==='arch')
-  active=joined>=0?joined:items.reduce((best,b,i)=>b.conf>items[best].conf?i:best,0)
- }
- message(items.length?(innerWidth<=940?'Tap a line to edit or use Manual select.':'Click a line to edit or drag a box over the words.'):'No text found. Choose Manual select and draw a box.')
+ message(items.length?(innerWidth<=940?'Tap a highlighted line to edit it.':'Click a line to edit or drag a box over the words.'):'No text found. Use Edit scan results to draw a box or rescan.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
- finally{clearTimeout(timer);if(seq===job){setBusy(null);sync()}}
+ finally{clearTimeout(timer);if(seq===job){setBusy(null);sync();showScan(!items.length)}}
 }
 const detector=id('detector')
 detector.onchange=()=>{
@@ -697,7 +790,7 @@ action('read-area',async()=>{
  }catch{if(job===seq)message('Reading unavailable. Enter the wording manually.')}
  finally{clearTimeout(timer);worker?.terminate();if(job===seq)setBusy(null)}
 })
-action('cancel',()=>{stop();sync();message('Stopped waiting. Your image is unchanged. Background work may finish locally.')})
+action('cancel',()=>{const wasScanning=scanning;stop();sync();if(wasScanning)showScan(true);message('Stopped waiting. Your image is unchanged. Background work may finish locally.')})
 async function repair(changes){
  const image=new ImageData(original.data.slice(),canvas.width,canvas.height)
  if(id('repair').value==='fast'){
@@ -726,15 +819,11 @@ async function repair(changes){
  for(let i=0;i<mask.data.length;i+=4)if(mask.data[i])image.data.set(out.data.subarray(i,i+3),i)
  return image
 }
-function review(unclear,overlap){
- const indexes=[...new Set([...unclear,...overlap])]
- say('Check the selected text',[
-  unclear.length?'Some readings are uncertain. Review the original wording.':'',
-  overlap.length?'Selected areas overlap. Adjust the boxes to avoid covering nearby text.':''
- ].filter(Boolean).join(' '))
+function review(indexes){
+ say('Check the selected text','Selected areas overlap. Adjust the boxes to avoid covering nearby text.')
  const body=id('dialogbody')
  for(const i of indexes){
-  const b=items[i],btn=document.createElement('button')
+  const b=items[i].queued,btn=document.createElement('button')
   btn.className='review-area'
   btn.textContent='Edit area '+(i+1)+' · '+(b.text.trim()||'Unread text')+' → '+(b.erase?'Remove text':b.value.trim())
   btn.onclick=()=>{dialog.close();active=i;setMode('select');sync();id('original').focus()}
@@ -748,10 +837,11 @@ function review(unclear,overlap){
 action('generate',()=>generate(false))
 async function generate(confirmed){
  if(busy)return
- const changes=items.filter(changed)
+ const batch=submitted(),changes=batch.filter(changed)
  if(!changes.length){notice('Enter new text or choose Remove text in this area.');id('erase-text').focus();return}
- const unclear=uncertain(items),overlap=overlapping(items)
- if(!confirmed&&(unclear.length||overlap.length))return review(unclear,overlap)
+ const overlap=overlapping(batch)
+ if(!confirmed&&overlap.length)return review(overlap)
+ $('.workspace').scrollIntoView({block:'start'})
  const key=repairKey(id('repair').value,changes)
  const cached=key===background?.key
  const seq=++job
@@ -764,6 +854,8 @@ async function generate(confirmed){
  ctx.putImageData(repaired,0,0)
  for(const b of changes)if(!b.erase)typeset(ctx,b)
  output=ctx.getImageData(0,0,canvas.width,canvas.height)
+ items=batch.map((b,i)=>items[i].queued?{...structuredClone(b),queued:b}:items[i])
+ active=items.findIndex(b=>b.queued)
  revisions.unshift(snapshot());if(revisions.length>4)revisions.pop()
  id('result-changes').textContent=changes.map(describe).join(' · ')
  phase('finished');paint();paintResult(50)

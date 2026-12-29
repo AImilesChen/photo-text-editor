@@ -23,3 +23,14 @@ test('uncertain OCR remains available separately without taking focus',()=>{
  const word=line('London',190)
  assert.deepEqual(quickLines([...uncertain,word],image),{visible:[word],uncertain})
 })
+
+test('a split display heading is selectable as a line without isolated portrait noise',()=>{
+ const first={x:15,y:65,w:143,h:58,text:'NORTH',conf:91}
+ const second={x:234,y:63,w:155,h:62,text:'SIDE',conf:74}
+ const noise=line('A',153,10,95)
+ const {visible,uncertain}=quickLines([noise,first,second],image)
+ assert.equal(visible.length,1)
+ assert.deepEqual([visible[0].x,visible[0].w,visible[0].text],[15,374,'NORTH SIDE'])
+ assert.deepEqual(uncertain,[noise])
+ assert.deepEqual(quickLines([noise],image).visible,[noise])
+})
