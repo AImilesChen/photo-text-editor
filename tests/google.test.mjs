@@ -41,9 +41,9 @@ test('Google callback, state, PKCE, account isolation, logout and deletion on SQ
   assert.ok(!params.has('client_secret'))
   const flow=readCookie(launch,'google'),cb='google/callback?state='+params.get('state')
   const bad=async()=>assert.fail('must not exchange')
-  assert.match((await route(req(cb+'&code=x'),bad)).headers.get('location'),/failed/)
-  assert.match((await route(req('google/callback?state=wrong&code=x',flow),bad)).headers.get('location'),/failed/)
-  assert.match((await route(req(cb+'&error=access_denied',flow),bad)).headers.get('location'),/cancelled/)
+  assert.match(await (await route(req(cb+'&code=x'),bad)).text(),/Sign-in failed \(state\)/)
+  assert.match(await (await route(req('google/callback?state=wrong&code=x',flow),bad)).text(),/Sign-in failed \(state\)/)
+  assert.match(await (await route(req(cb+'&error=access_denied',flow),bad)).text(),/Sign-in cancelled/)
   let called=false
   const result=await route(req(cb+'&code=one',flow+'; '+prior),async(_,code,verifier,nonce)=>{
    assert.equal(code,'one')
@@ -53,7 +53,9 @@ test('Google callback, state, PKCE, account isolation, logout and deletion on SQ
    return {subject:sub,email}
   })
   assert.ok(called)
-  if(result.headers.get('location').includes('status=failed'))return null
+  assert.equal(result.status,200)
+  assert.equal(result.headers.get('location'),null)
+  if((await result.text()).includes('Sign-in failed'))return null
   assert.match(result.headers.getSetCookie().join(' '),/Secure; HttpOnly; SameSite=Strict/)
   return readCookie(result,'session')
  }

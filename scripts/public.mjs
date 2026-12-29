@@ -23,7 +23,10 @@ for(const d of ['ocr','assets/fonts','assets']){
   copy(d+'/'+f)
  }
 }
-for(const asset of ['google.mjs','google.css','auth-result.mjs'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+// Remove the previous build's generated callback asset before checking the allowlist.
+const obsolete=out+'assets/auth-result.mjs'
+if(fs.existsSync(obsolete))fs.unlinkSync(obsolete)
+for(const asset of ['google.mjs','google.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'

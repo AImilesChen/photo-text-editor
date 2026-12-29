@@ -18,25 +18,45 @@ function set(res,key,value,age){
  return res
 }
 function finish(status,stage){
- return set(jump(base+'google/result?status='+status+(stage?'&step='+stage:'')),flowKey,'',0)
+ return set(resultPage(status,stage),flowKey,'',0)
 }
 function resultPage(status,step){
+ // Only fixed server-side values enter the script. Never echo OAuth parameters.
+ const outcome=['success','cancelled'].includes(status)?status:'failed'
+ const nonce=fresh()
  const hint=['start','state','consent','exchange','verify','account'].includes(step)?' ('+step+')':''
- const message=status==='success'?'Sign-in complete.':status==='cancelled'?'Sign-in cancelled.':'Sign-in failed'+hint+'. Please try again.'
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Photo Text Editor</title><main><h1>${message}</h1><p>Close this tab to return to the editor.</p><a href="/">Photo Text Editor</a></main><script type="module" src="/assets/auth-result.mjs"></script></html>`,{headers:{...opts,'content-type':'text/html; charset=utf-8'}})
+ const message=outcome==='success'?'Signed in':outcome==='cancelled'?'Sign-in cancelled':'Sign-in failed'+hint
+ const headers={...opts,'content-type':'text/html; charset=utf-8',
+  'content-security-policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`}
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Photo Text Editor</title>
+<script nonce="${nonce}">
+try{history.replaceState(null,'','/')}catch{}
+const statusCode='${outcome}'
+try{
+ const channel=new BroadcastChannel('pte-account')
+ channel.postMessage(statusCode)
+ channel.close()
+}catch{}
+if(statusCode!=='failed')window.close()
+</script>
+<style nonce="${nonce}">body{display:grid;place-items:center;margin:0;min-height:100dvh;font:16px/1.5 system-ui;color:#14203a;background:#fafafa}main{max-width:24rem;padding:24px}strong,a{color:#214ce0}h1{font-size:25px;margin:20px 0 0}p{color:#495970}@media(prefers-reduced-motion:no-preference){main{animation:reveal .15s .35s backwards}@keyframes reveal{from{opacity:0}}}</style>
+<main><strong>Photo Text Editor</strong><h1>${message}</h1><p>${outcome==='failed'?'Return to your editor tab and try signing in again.':'You can close this window and return to your editor tab.'}</p><a href="/">Open Photo Text Editor</a></main></html>`,{headers})
 }
 async function start(env){
  const verifier=fresh(),state=fresh(),nonce=fresh()
- const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email',state,nonce,code_challenge:await challenge(verifier),code_challenge_method:'S256',prompt:'select_account'})
+ const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email',state,nonce,code_challenge:await challenge(verifier),code_challenge_method:'S256'})
  return set(jump('https://accounts.google.com/o/oauth2/v2/auth?'+params),flowKey,[state,nonce,verifier,seconds()].join('.'),600)
 }
 async function exchange(env,code,verifier,nonce){
+ // Overlap the cold public key fetch with the token exchange. jose still verifies every token.
+ const warming=keys.fresh?null:keys.reload().catch(()=>{})
  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
   client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,code_verifier:verifier,
   grant_type:'authorization_code',redirect_uri:callback
  }).toString(),redirect:'manual',signal:AbortSignal.timeout(12000)})
  if(!response.ok)throw Error('Token exchange failed')
  const {id_token}=await response.json()
+ await warming
  try{return await validateIdentity(id_token,keys,env.GOOGLE_CLIENT_ID,nonce)}
  catch{throw Error('verify')}
 }
@@ -50,18 +70,20 @@ export async function validateIdentity(token,key,audience,nonce){
 // Only the Google subject links a returning user. A collision on email must fail closed.
 async function signIn(db,{subject,email},previous,now){
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
- const existing=await q("SELECT user_id FROM identities WHERE provider='google' AND subject=?",subject).first()
- const id=existing?.user_id||crypto.randomUUID(),secret=fresh()
- const statements=existing?[
-  q("UPDATE users SET email=?,verified_at=?,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM identities WHERE provider='google' AND subject=? AND user_id=?)",email,now,now,id,subject,id)
- ]:[
-  q('INSERT INTO users (id,email,verified_at,created_at,updated_at) VALUES (?,?,?,?,?)',id,email,now,now,now),
-  q("INSERT INTO identities (provider,subject,user_id,linked_at) VALUES ('google',?,?,?)",subject,id,now)
+ const id=crypto.randomUUID(),secret=fresh()
+ const owner="SELECT user_id FROM identities WHERE provider='google' AND subject=?"
+ // Resolve the owner in the transaction so a returning login needs only one D1 trip.
+ const statements=[
+  q(`INSERT INTO users (id,email,verified_at,created_at,updated_at)
+     SELECT ?,?,?,?,? WHERE NOT EXISTS (${owner})`,id,email,now,now,now,subject),
+  q(`INSERT INTO identities (provider,subject,user_id,linked_at)
+     SELECT 'google',?,?,? WHERE NOT EXISTS (${owner})`,subject,id,now,subject),
+  q(`UPDATE users SET email=?,verified_at=?,updated_at=? WHERE id=(${owner}) AND email<>? COLLATE BINARY`,email,now,now,subject,email)
  ]
  if(previous)statements.push(q('DELETE FROM sessions WHERE digest=?',previous))
  statements.push(q('DELETE FROM sessions WHERE expires_at<=?',now),
-  q("INSERT OR IGNORE INTO agreements (user_id,document,version,accepted_at) VALUES (?,'terms',?,?)",id,'2026-12-29-google',now),
-  q("INSERT INTO sessions (digest,user_id,created_at,expires_at) SELECT ?,user_id,?,? FROM identities WHERE provider='google' AND subject=? AND user_id=?",await hash(secret),now,now+ttl,subject,id))
+  q(`INSERT OR IGNORE INTO agreements (user_id,document,version,accepted_at) VALUES ((${owner}),'terms',?,?)`,subject,'2026-12-29-google',now),
+  q(`INSERT INTO sessions (digest,user_id,created_at,expires_at) VALUES (?,(${owner}),?,?)`,await hash(secret),subject,now,now+ttl))
  const results=await db.batch(statements)
  if(results.at(-1).meta.changes!==1)throw Error('Session unavailable')
  return secret
@@ -84,10 +106,9 @@ export async function account(request,env,redeem=exchange){
  const url=new URL(request.url),action=url.pathname.slice(base.length),method=request.method
  if(url.origin!==root&&!['localhost','127.0.0.1'].includes(url.hostname))return json({error:'not_found'},404)
  const actionPost=['logout','delete'].includes(action)
- if(!actionPost&&!['session','google/start','google/callback','google/result'].includes(action))return json({error:'not_found'},404)
+ if(!actionPost&&!['session','google/start','google/callback'].includes(action))return json({error:'not_found'},404)
  if(method!==(actionPost?'POST':'GET'))return json({error:'method'},405)
  if(actionPost&&(request.headers.get('origin')!==url.origin||request.headers.get('x-pte-action')!==action))return json({error:'forbidden'},403)
- if(action==='google/result')return resultPage(url.searchParams.get('status'),url.searchParams.get('step'))
  const sid=cookie(request,sessionKey)
  const digest=/^[\w-]{43}$/.test(sid)?await hash(sid):null
  try{

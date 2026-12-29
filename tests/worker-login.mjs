@@ -38,12 +38,18 @@ try{
   return request('google/callback?code=test&state='+params.get('state'),{cookie:first.headers.get('set-cookie').split(';')[0]})
  }
  const result=await attempt()
- assert.equal(result.headers.get('location'),'/api/account/google/result?status=success')
+ assert.equal(result.status,200)
+ assert.equal(result.headers.get('location'),null)
+ const html=await result.text()
+ assert.match(html,/statusCode='success'/)
+ assert.doesNotMatch(html,/script[^>]+src=|google\/result|example@example.invalid|fixture-only/)
+ assert.ok(result.headers.get('content-security-policy').includes("'nonce-"+html.match(/<script nonce="([^"]+)"/)[1]+"'"))
+ assert.match(result.headers.get('cache-control'),/no-store/)
  const cookie=result.headers.getSetCookie().find(s=>s.startsWith('__Host-pte_session=')).split(';')[0]
  const session=await request('session',{cookie})
  assert.equal((await session.json()).user.email,'example@example.invalid')
  redirect=true
- assert.match((await attempt()).headers.get('location'),/status=failed&step=exchange/)
+ assert.match(await (await attempt()).text(),/Sign-in failed \(exchange\)/)
  assert.equal((await DB.prepare('SELECT count(*) as n FROM sessions').first()).n,1)
  console.log('Worker sign-in, D1 session and redirect rejection passed using local fixtures.')
 }finally{await mf.dispose()}
