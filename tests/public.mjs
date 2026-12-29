@@ -92,6 +92,7 @@ try{
  await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
  assert.equal(await p.inputValue('#original'),'')
  assert.ok(await p.isHidden('#edit'))
+ assert.ok(await p.isVisible('[data-action=manual]'))
  await p.click('#edit-scan')
  await p.selectOption('#areas','0')
  console.log('Scan',await p.innerText('#message'),await p.inputValue('#original'),issues.slice(0,5))

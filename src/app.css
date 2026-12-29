@@ -349,3 +349,11 @@
  #editor:not(.empty) .workspace .rail .change{font-size:0;gap:0}
  #editor:not(.empty) .rail .change svg{display:block}
 }
+
+#editor #canvasbar [data-action=manual]{padding:6px 12px;border:1px solid #d6dfed;border-radius:8px;white-space:nowrap}
+#editor #canvasbar #message{text-align:left}
+#editor.finished #canvasbar [data-action=manual],#editor #canvasbar [data-action=manual]:disabled{display:none}
+@media(max-width:760px){
+ #editor #canvasbar #message{flex:1 1 110px}
+ #editor #canvasbar [data-action=manual]{font-size:12px;padding:6px}
+}

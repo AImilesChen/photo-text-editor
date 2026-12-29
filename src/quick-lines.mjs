@@ -50,7 +50,8 @@ export function quickLines(boxes,image){
  }
  // A large heading may be split across a gap even when the middle contains
  // lettering. Keep price columns and ordinary separate labels independent.
- const headings=letters.filter(b=>!used.has(b)&&b.h>=image.height*.075&&b.w>=image.width*.18&&/^[A-Z]{3,}$/.test(b.text))
+ const headings=boxes.filter(b=>!used.has(b)&&b.conf>=35&&b.h>=Math.max(24,image.height*.075)&&
+  b.w>=image.width*.18&&/^[A-Z]{3,}[.,!?]?$/.test(b.text)).slice(0,160).sort((a,b)=>a.x-b.x)
  for(const a of headings){
   if(used.has(a))continue
   const b=headings.find(b=>{
@@ -62,7 +63,7 @@ export function quickLines(boxes,image){
   if(!b)continue
   const y=Math.min(a.y,b.y)
   groups.push({x:a.x,y,w:b.x+b.w-a.x,h:Math.max(a.y+a.h,b.y+b.h)-y,
-   text:a.text+' '+b.text,conf:Math.min(a.conf,b.conf,75),joined:true,fragments:[a.text,b.text]})
+   text:a.text+' '+b.text,conf:Math.min(a.conf,b.conf,75),joined:true,fragments:[a.text,b.text].map(s=>s.replace(/[^A-Z]/g,''))})
   used.add(a);used.add(b)
  }
  // Curved subtitles can be read as a centre word and two short, raised
@@ -102,4 +103,103 @@ export function quickLines(boxes,image){
   else uncertain.push(b)
  }
  return {visible:[...groups,...primary],uncertain}
+}
+
+// A sparse OCR pass can miss a word in a large light-on-dark sign. Locate
+// continuous bands of ink independently, then verify their text in the browser.
+const isLightInk=(r,g,b)=>g>=100&&b>=95&&r>=g-60&&b>=r-5&&Math.abs(g-b)<32
+function signBands(image){
+ const {width:w,height:h,data}=image
+ if(w*h>4000000||w<150||h<100)return []
+ let dark=0,total=0
+ for(let i=1;i<data.length;i+=4*43){total++;if(data[i]<95)dark++}
+ if(dark<total*.66)return []
+ const ink=new Uint8Array(w*h),rows=[]
+ for(let y=0;y<h;y++){
+  let n=0
+  for(let x=0;x<w;x++){
+   const k=y*w+x,i=k*4,r=data[i],g=data[i+1],b=data[i+2]
+   if(isLightInk(r,g,b)&&data[i+3]>180){ink[k]=1;n++}
+  }
+  if(n<w*.014)continue
+  if(!rows.length||y-rows.at(-1).end>Math.ceil(h*.002))rows.push({y,end:y})
+  rows.at(-1).end=y
+ }
+ const bands=[]
+ for(const row of rows){
+  const height=row.end-row.y+1
+  if(height<6||height>h*.34)continue
+  let last=-w,start,n=0,clusters=[]
+  for(let x=0;x<w;x++){
+   let count=0
+   for(let y=row.y;y<=row.end;y++)count+=ink[y*w+x]
+   if(count<height*.05)continue
+   if(x-last>height*(height<h*.035?1.6:.83)){
+    start=x;n=0;clusters.push({})
+   }
+   n+=count;last=x
+   Object.assign(clusters.at(-1),{x:start,y:row.y,w:last-start+1,h:height,n})
+  }
+  for(const c of clusters){
+   if(c.w<Math.max(3.3*c.h,w*.11)||c.n<c.w*c.h*.09||c.n>c.w*c.h*.68)continue
+   const px=Math.ceil(c.h*.09),py=Math.ceil(c.h*(c.h<h*.035?.36:.09))
+   const x=Math.max(0,c.x-px),y=Math.max(0,c.y-py)
+   bands.push({x,y,w:Math.min(w,c.x+c.w+px)-x,h:Math.min(h,c.y+c.h+py)-y})
+  }
+ }
+ return bands.sort((a,b)=>b.w*b.h-a.w*a.h)
+}
+
+export function signCandidates(image,scan){
+ const bands=signBands(image),big=bands[0]
+ if(!big||big.w<image.width*.6||big.h<image.height*.065)return []
+ const overlap=(b,t)=>Math.max(0,Math.min(b.x+b.w,t.x+t.w)-Math.max(b.x,t.x))*
+  Math.max(0,Math.min(b.y+b.h,t.y+t.h)-Math.max(b.y,t.y))/Math.min(b.w*b.h,t.w*t.h)
+ const near=t=>overlap(big,t)>.55&&t.w>=big.w*.18&&/[a-z]{3}/i.test(t.text)
+ if(![...scan.visible,...scan.uncertain].some(near))return []
+ const result=[]
+ for(const b of bands){
+  const title=b===big
+  if(!title&&(b.w<3*b.h||b.h>big.h*.68||Math.abs(b.x+b.w/2-big.x-big.w/2)>big.w*.16||
+   Math.abs(b.y-big.y)>big.h*2.8))continue
+  const matches=scan.visible.filter(t=>(title||t.h<=2*b.h)&&overlap(b,t)>.54)
+  if(title&&matches.some(t=>t.effect==='arch'))continue
+  if(title&&matches.some(t=>!t.fragments&&t.w>=b.w*.94&&t.h<1.4*b.h&&t.conf>=80))continue
+  if(!title&&matches.some(t=>t.conf>=80))continue
+  result.push({box:b,title,matches})
+  if(result.length===3)break
+ }
+ return result
+}
+
+// Flatten the baseline of a curved caption for recognition only. The original
+// pixels and the editable rectangle always remain in image coordinates.
+export function signStrip(image,box,curved){
+ const {x,y,w,h}=box
+ const data=new Uint8ClampedArray(w*h*4).fill(255)
+ const centre=new Float32Array(w),valid=new Uint8Array(w)
+ for(let i=0;i<w;i++){
+  let top=h,bottom=-1
+  for(let j=0;j<h;j++){
+   const k=4*((y+j)*image.width+x+i),r=image.data[k],g=image.data[k+1],b=image.data[k+2]
+   if(isLightInk(r,g,b)){
+    top=Math.min(top,j);bottom=j
+   }
+  }
+  if(bottom>=top){centre[i]=(top+bottom)/2;valid[i]=1}
+ }
+ for(let i=0;i<w;i++){
+  let count=0,sum=0
+  if(curved){
+   const radius=Math.ceil(h*.32)
+   for(let t=Math.max(0,i-radius);t<Math.min(w,i+radius+1);t++)if(valid[t]){sum+=centre[t];count++}
+  }
+  const delta=count?Math.round(sum/count-h/2):0
+  for(let j=0;j<h;j++){
+   if(j+delta<0||j+delta>=h)continue
+   const k=4*((y+j+delta)*image.width+x+i),r=image.data[k],g=image.data[k+1],b=image.data[k+2]
+   if(isLightInk(r,g,b))data.fill(0,4*(j*w+i),4*(j*w+i)+3)
+  }
+ }
+ return data
 }

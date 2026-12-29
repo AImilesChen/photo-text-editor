@@ -3,7 +3,7 @@ import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} 
 import {suggest,detected,direction} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
 import {rankReadings,readingPasses} from './read-line.mjs'
-import {quickLines} from './quick-lines.mjs'
+import {quickLines,signCandidates,signStrip} from './quick-lines.mjs'
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const id=k=>document.getElementById(k)
 const action=(key,fn)=>{id(key).onclick=fn}
@@ -181,7 +181,7 @@ function phase(name){
  if(name==='empty')$('.tools').append(manual)
  else{
   $('.change').after(editScan)
-  id('scan-options').prepend(manual)
+  id('message').after(manual)
  }
  showScan(false)
  editScan.hidden=name!=='editing'
@@ -711,6 +711,37 @@ async function scan(){
  if(seq!==job)return
  const grouped=quickLines(boxes,original)
  boxes=grouped.visible
+ // Use cropped, single-line OCR when the full-image scan covers only
+ // part of the ink. Keep existing text if a second pass disagrees.
+ const candidates=(backend==='eng'||backend==='browser')?signCandidates(original,grouped):[]
+ for(const {box:b,title,matches} of candidates){
+  if(seq!==job)return
+  const {w,h}=b
+  const mask=layer(new ImageData(signStrip(original,b,!title&&w<7*h),w,h))
+  const [clean]=readingPasses(mask,{x:0,y:0,w,h,color:'#000000',angle:0},backend)[0]
+  const [gray]=readingPasses(c,{...b,color:'#eeeeee',angle:0},backend)[0]
+  await worker.setParameters({tessedit_pageseg_mode:'7'})
+  const reads=[]
+  for(const strip of [clean,gray]){
+   if(seq!==job)return
+   const {data}=await worker.recognize(strip)
+   const text=data.text.trim().replace(/\s+/g,' ').replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g,'')
+   const count=text.match(/[A-Za-z0-9]/g)?.length||0
+   if(count<4||count<text.length*.62||data.confidence<35)continue
+   const key=text.toUpperCase().replace(/[^A-Z0-9]/g,'')
+   const anchors=matches.flatMap(m=>m.fragments||[m.text]).map(s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'')).filter(s=>s.length>=3)
+   if(title&&anchors.length&&!anchors.every(a=>key.includes(a)))continue
+   reads.push({text,conf:data.confidence})
+  }
+  const best=reads.sort((a,b)=>b.conf-a.conf)[0]
+  if(!best||(!matches.length&&best.conf<56))continue
+  if(title&&matches.length===1&&best.text.length<matches[0].text.length)continue
+  const recovered={...b,...best,conf:Math.min(79,best.conf),joined:true}
+  boxes=boxes.filter(t=>!matches.includes(t))
+  if(title)boxes.unshift(recovered)
+  else boxes.push(recovered)
+ }
+
  // Re-read a split title as a single line before making it selectable.
  for(const b of boxes.filter(b=>b.fragments).slice(0,2)){
   if(seq!==job)return
