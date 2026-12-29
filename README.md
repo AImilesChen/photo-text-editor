@@ -11,6 +11,7 @@ npm ci
 npx playwright install chromium
 npm test
 npm run build:public
+npm run test:worker
 node lab/fixtures.mjs
 npx wrangler@4.177.0 dev --port 8793
 ```

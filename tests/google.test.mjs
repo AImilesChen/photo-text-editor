@@ -53,7 +53,7 @@ test('Google callback, state, PKCE, account isolation, logout and deletion on SQ
    return {subject:sub,email}
   })
   assert.ok(called)
-  if(result.headers.get('location').endsWith('failed'))return null
+  if(result.headers.get('location').includes('status=failed'))return null
   assert.match(result.headers.getSetCookie().join(' '),/Secure; HttpOnly; SameSite=Strict/)
   return readCookie(result,'session')
  }

@@ -17,11 +17,12 @@ function set(res,key,value,age){
  res.headers.append('set-cookie',`${key}=${value}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=${key===flowKey?'Lax':'Strict'}`)
  return res
 }
-function finish(status){
- return set(jump(base+'google/result?status='+status),flowKey,'',0)
+function finish(status,stage){
+ return set(jump(base+'google/result?status='+status+(stage?'&step='+stage:'')),flowKey,'',0)
 }
-function resultPage(status){
- const message=status==='success'?'Sign-in complete.':status==='cancelled'?'Sign-in cancelled.':'Sign-in failed. Please try again.'
+function resultPage(status,step){
+ const hint=['start','state','consent','exchange','verify','account'].includes(step)?' ('+step+')':''
+ const message=status==='success'?'Sign-in complete.':status==='cancelled'?'Sign-in cancelled.':'Sign-in failed'+hint+'. Please try again.'
  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Photo Text Editor</title><main><h1>${message}</h1><p>Close this tab to return to the editor.</p><a href="/">Photo Text Editor</a></main><script type="module" src="/assets/auth-result.mjs"></script></html>`,{headers:{...opts,'content-type':'text/html; charset=utf-8'}})
 }
 async function start(env){
@@ -30,13 +31,14 @@ async function start(env){
  return set(jump('https://accounts.google.com/o/oauth2/v2/auth?'+params),flowKey,[state,nonce,verifier,seconds()].join('.'),600)
 }
 async function exchange(env,code,verifier,nonce){
- const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
+ const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
   client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,code_verifier:verifier,
   grant_type:'authorization_code',redirect_uri:callback
- }),redirect:'error',signal:AbortSignal.timeout(12000)})
+ }).toString(),redirect:'manual',signal:AbortSignal.timeout(12000)})
  if(!response.ok)throw Error('Token exchange failed')
  const {id_token}=await response.json()
- return validateIdentity(id_token,keys,env.GOOGLE_CLIENT_ID,nonce)
+ try{return await validateIdentity(id_token,keys,env.GOOGLE_CLIENT_ID,nonce)}
+ catch{throw Error('verify')}
 }
 export async function validateIdentity(token,key,audience,nonce){
  const {payload:p}=await jwtVerify(token,key,{algorithms:['RS256'],issuer:['https://accounts.google.com','accounts.google.com'],audience,
@@ -66,13 +68,17 @@ async function signIn(db,{subject,email},previous,now){
 }
 async function complete(request,env,url,previous,redeem){
  const [state,nonce,verifier,created]=cookie(request,flowKey).split('.'),params=url.searchParams,now=seconds()
- if(![state,nonce,verifier].every(v=>/^[\w-]{43}$/.test(v))||params.get('state')!==state||!Number.isInteger(+created)||+created>now||now-(+created)>600)return finish('failed')
- if(params.has('error'))return finish(params.get('error')==='access_denied'?'cancelled':'failed')
+ if(![state,nonce,verifier].every(v=>/^[\w-]{43}$/.test(v))||params.get('state')!==state||!Number.isInteger(+created)||+created>now||now-(+created)>600)return finish('failed','state')
+ if(params.has('error'))return params.get('error')==='access_denied'?finish('cancelled'):finish('failed','consent')
  const code=params.get('code')
  if(!code||code.length>4096||params.getAll('code').length!==1)return finish('failed')
- const identity=await redeem(env,code,verifier,nonce)
- const secret=await signIn(env.DB,identity,previous,now)
- return set(finish('success'),sessionKey,secret,ttl)
+ let identity
+ try{identity=await redeem(env,code,verifier,nonce)}
+ catch(error){return finish('failed',error.message==='verify'?'verify':'exchange')}
+ try{
+  const secret=await signIn(env.DB,identity,previous,now)
+  return set(finish('success'),sessionKey,secret,ttl)
+ }catch{return finish('failed','account')}
 }
 export async function account(request,env,redeem=exchange){
  const url=new URL(request.url),action=url.pathname.slice(base.length),method=request.method
@@ -81,13 +87,13 @@ export async function account(request,env,redeem=exchange){
  if(!actionPost&&!['session','google/start','google/callback','google/result'].includes(action))return json({error:'not_found'},404)
  if(method!==(actionPost?'POST':'GET'))return json({error:'method'},405)
  if(actionPost&&(request.headers.get('origin')!==url.origin||request.headers.get('x-pte-action')!==action))return json({error:'forbidden'},403)
- if(action==='google/result')return resultPage(url.searchParams.get('status'))
+ if(action==='google/result')return resultPage(url.searchParams.get('status'),url.searchParams.get('step'))
  const sid=cookie(request,sessionKey)
  const digest=/^[\w-]{43}$/.test(sid)?await hash(sid):null
  try{
   if(action==='google/start'){
    if(request.headers.get('sec-fetch-site')!=='same-origin')return json({error:'forbidden'},403)
-   if(url.origin!==root||!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!env.DB)return finish('failed')
+   if(url.origin!==root||!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!env.DB)return finish('failed','start')
    return await start(env)
   }
   if(action==='google/callback')return url.origin===root?await complete(request,env,url,digest,redeem):finish('failed')
