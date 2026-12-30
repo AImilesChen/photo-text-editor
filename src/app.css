@@ -421,3 +421,9 @@ body:has(#editor[data-results]) footer,
  #render-task{padding:16px}
  #editor #all-results{font-size:13px}
 }
+#editor #canvasbar #cloud-scan{color:var(--blue);background:#eff3ff;border:1px solid #c7d4ff;border-radius:8px;padding:6px 12px;white-space:nowrap;font-weight:650}
+#editor #canvasbar #cloud-scan:hover{background:#e1e9ff}
+@media(max-width:600px){
+ #editor #canvasbar:has(#cloud-scan:not([hidden])) #message{flex-basis:100%;text-align:center}
+ #editor #canvasbar #cloud-scan{font-size:12px;padding:6px 9px}
+}

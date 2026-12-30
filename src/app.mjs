@@ -173,11 +173,14 @@ cloud.id='cloud-scan';cloud.textContent='Scan with Google';cloud.hidden=true
 id('scan-options').before(cloud)
 const cloudReady=()=>document.documentElement.dataset.cloudScan==='true'
 function offerCloud(){
- cloud.hidden=!cloudReady()||!!busy||editor.className!=='editing'||!!current()||items.some(changed)
+ cloud.hidden=!cloudReady()||!!(busy&&!busy.quick)||editor.className!=='editing'||!!current()||items.some(changed)
 }
 window.addEventListener('pte-scan-availability',offerCloud)
 cloud.onclick=()=>{
- if(!original||busy||!cloudReady())return
+ if(!original||(busy&&!busy.quick)||!cloudReady())return
+ // A slow first model download must not block the opt-in scan. Aborting
+ // enhancement leaves the quick results available if consent is declined.
+ if(busy?.quick)busy.abort()
  const source=original
  say('Scan with Google?', 'Send a JPEG copy of this image through Photo Text Editor to Google Cloud Vision to find text. Only send images you have permission to share. This replaces the detected areas. You can undo the change.')
  const cancel=document.createElement('button'),confirm=document.createElement('button')
@@ -209,7 +212,7 @@ async function cloudScan(){
   }
   const next=boxes.map(item)
   record();items=next;otherLines=[];active=-1;setMode('select')
-  message('Select a line and check the spelling.')
+  message('Google scan · Select a line to edit.')
  }catch{
   if(job===seq)message('Cloud scan unavailable. Keep editing locally.')
  }finally{
@@ -739,6 +742,7 @@ async function scan(){
  active=-1;drag=null;setMode('select');paint()
  scanning=true
  const seq=++job,controller=new AbortController()
+ let scanLabel=backend==='photo'?'Enhanced local scan':'Local scan'
  setBusy(controller);message('Finding text on this computer…')
  const timer=setTimeout(()=>{if(job===seq){stop();sync();message('Scan timed out. Rescan or draw a box.')}},60000)
  try{
@@ -813,7 +817,7 @@ async function scan(){
  otherLines=grouped.uncertain.filter(b=>!items.some(it=>it.x===b.x&&it.y===b.y)).slice(0,Math.max(0,96-items.length-boxes.length))
  }finally{worker.terminate()}
  if(seq!==job)return
- if(photoScan&&!cloudReady()&&backend==='eng'&&needsPhoto(original,boxes,navigator.connection?.saveData)){
+ if(photoScan&&backend==='eng'&&needsPhoto(original,boxes,navigator.connection?.saveData)){
   clearTimeout(timer)
   let deadline,limit
   try{
@@ -829,7 +833,9 @@ async function scan(){
     message(status)
    },true)
    if(seq!==job)return
-   boxes=combineScans(boxes,photo)
+   const combined=combineScans(boxes,photo)
+   if(combined!==boxes)scanLabel='Enhanced local scan'
+   boxes=combined
   }catch{
    // Interrupted, offline or low-memory devices retain the first pass.
   }finally{clearTimeout(deadline);clearTimeout(limit)}
@@ -839,7 +845,7 @@ async function scan(){
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))
- message(items.length?(innerWidth<=940?'Tap a highlighted line to edit it.':'Click a line to edit or drag a box over the words.'):'No text found. Use Edit scan results to draw a box or rescan.')
+ message(items.length?scanLabel+' · Select a line to edit.':'No text found. Use Edit scan results to draw a box or rescan.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync();showScan(!items.length)}}
 }

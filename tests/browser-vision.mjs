@@ -45,6 +45,33 @@ for(const width of [1366,390]){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  assert.deepEqual(errors,[])
  console.log(width,'local consent, reject, simulated scan, grouped text, limit fallback passed')
+ if(width===1366){
+  // A signed-in user should still get full on-device detection without
+  // confirming an upload. Exercise the same image as a guest would.
+  await page.reload()
+  await page.waitForSelector('#recent',{state:'attached'})
+  await page.waitForFunction(()=>document.documentElement.dataset.cloudScan==='true')
+  const prior=calls
+  await page.setInputFiles('#file','examples/home/sale-before.webp')
+  await page.waitForSelector('#editor.editing')
+  await page.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:60000})
+  assert.equal(calls,prior)
+  assert.ok(await page.isVisible('#cloud-scan'))
+  const choices=await page.locator('#areas option').allTextContents()
+  console.log('Signed-in poster',choices)
+  await page.locator('.workspace').screenshot({path:'.cache/signed-poster.png'})
+  assert.ok(choices.some(t=>t.endsWith('50% OFF')))
+  assert.ok(choices.some(t=>t.endsWith('SALE')))
+  assert.ok(choices.some(t=>t.includes('IN STORE ONLY')))
+  for(const [u,v,expected] of [[.47,.50,'50% OFF'],[.82,.21,'SALE']]){
+   const area=page.locator('#overlay')
+   const position=await area.evaluate((e,[u,v])=>({x:e.clientWidth*u,y:e.clientHeight*v}),[u,v])
+   await area.click({position})
+   assert.equal(await page.inputValue('#original'),expected)
+  }
+  assert.equal(calls,prior)
+  assert.deepEqual(errors,[])
+ }
  await page.close()
 }
 }finally{await browser.close()}
