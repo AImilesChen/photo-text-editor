@@ -23,22 +23,56 @@ function cosine(a,b){
 }
 // Compare glyphs in the coordinate system of their ink. OCR boxes
 // include varying amounts of paper and empty corners after rotation.
+// On slanted signs the border and lettering often share a colour.
+ // Keep components large enough to be glyphs, rejecting long rules
+ // and small detached ornaments only if enough of the line survives.
+function signFace(us,vs,xs,ys,b,step){
+ const w=Math.ceil(b.w/step),h=Math.ceil(b.h/step)
+ const map=new Int32Array(w*h),queue=new Int32Array(us.length)
+ const kept=[]
+ for(let i=0;i<xs.length;i++)map[ys[i]*w+xs[i]]=i+1
+ for(let start=0;start<map.length;start++){
+  if(!map[start])continue
+  queue[0]=map[start]-1;map[start]=0
+  let n=1,l=Infinity,r=-Infinity,t=Infinity,d=-Infinity
+  for(let j=0;j<n;j++){
+   const p=queue[j],x=xs[p],y=ys[p]
+   l=Math.min(l,us[p]);r=Math.max(r,us[p]);t=Math.min(t,vs[p]);d=Math.max(d,vs[p])
+   for(let v=Math.max(0,y-1);v<=Math.min(h-1,y+1);v++)
+    for(let u=Math.max(0,x-1);u<=Math.min(w-1,x+1);u++){
+     const k=v*w+u
+     if(map[k]){queue[n++]=map[k]-1;map[k]=0}
+    }
+  }
+  if(d-t<b.inkHeight*.21||r-l>b.w*.73||n<8)continue
+  for(let j=0;j<n;j++)kept.push(queue[j])
+ }
+ if(kept.length<us.length*.42)return
+ kept.sort((a,b)=>a-b)
+ for(let i=0;i<kept.length;i++){
+  us[i]=us[kept[i]];vs[i]=vs[kept[i]]
+ }
+ us.length=vs.length=kept.length
+}
 export function inkFrame(b,image){
  if(b.effect!=='plain'||b.caption||b.display||b.w<b.h||Math.abs(b.angle)>35||
     !b.text||b.text.length>60||!/[\p{L}\p{N}]/u.test(b.text))return
  const value=parseInt(b.color.slice(1),16),r=value>>16,g=value>>8&255,blue=value&255
  const rad=b.angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),d=image.data
  const step=Math.max(1,Math.ceil(Math.sqrt(b.w*b.h/160000)))
- const us=[],vs=[]
+ const us=[],vs=[],xs=[],ys=[]
+ const sign=b.inkHeight&&b.inkHeight<b.h*.86&&/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(b.text)
  for(let y=0;y<b.h;y+=step)for(let x=0;x<b.w;x+=step){
   const i=4*((b.y+y)*image.width+b.x+x)
   if(d[i+3]<128||Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-blue))>62)continue
   const dx=x+.5-b.w/2,dy=y+.5-b.h/2
   // A painted frame may share the lettering colour. Exclude it using
   // the independent baseline height from the detected strokes.
-  if(b.inkHeight&&b.inkHeight<b.h*.86&&Math.abs(dy*c-dx*s)>b.inkHeight*.52)continue
+  if(sign){xs.push(x/step);ys.push(y/step)}
+  else if(b.inkHeight&&b.inkHeight<b.h*.86&&Math.abs(dy*c-dx*s)>b.inkHeight*.52)continue
   us.push(dx*c+dy*s);vs.push(dy*c-dx*s)
  }
+ if(sign)signFace(us,vs,xs,ys,b,step)
  if(us.length<40||us.length*step*step>b.w*b.h*.72)return
  const span=values=>{
   values.sort((a,b)=>a-b)
