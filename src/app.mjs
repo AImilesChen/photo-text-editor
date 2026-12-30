@@ -1,5 +1,5 @@
 import {scanWithGoogle} from './cloud-ocr.mjs'
-import {needsPhoto,combineScans} from './auto-ocr.mjs'
+import {needsPhoto,combineScans,joinFragments} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile,resultName as versionName} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
@@ -224,7 +224,7 @@ async function initialScan(allowCloud){
    delete document.documentElement.dataset.cloudScan
    updateScanNotice()
   }
-  if(boxes?.length)next=boxes.map(item)
+  if(boxes?.length)next=joinFragments(boxes).map(item)
  }catch{
   // Do not replay an ambiguous request. The local scan uses no quota.
  }finally{
@@ -865,6 +865,7 @@ async function scan(){
  }
  }
  if(seq!==job)return
+ if(backend==='photo')boxes=joinFragments(boxes)
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))

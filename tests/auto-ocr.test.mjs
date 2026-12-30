@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {needsPhoto,combineScans} from '../src/auto-ocr.mjs'
+import {needsPhoto,combineScans,joinFragments} from '../src/auto-ocr.mjs'
 import {createVisionOCR} from '../scripts/google-vision-ocr.mjs'
 
 const image={width:400,height:240,data:new Uint8ClampedArray(400*240*4).fill(255)}
@@ -23,6 +23,25 @@ test('a complete line replaces fragments, retaining independent captions',()=>{
  assert.deepEqual(combineScans(quick,[line,{...line,x:13,conf:80}]),[line,caption])
  assert.equal(combineScans(quick,[{...line,conf:50}]),quick)
  assert.deepEqual(combineScans([line],[left]),[line])
+})
+test('merge overlapping partial words before deciding a wider quick scan wins',()=>{
+ const left={x:10,y:10,w:140,h:54,angle:-4,text:'Daily br',conf:97}
+ const right={x:120,y:4,w:105,h:52,angle:-6,text:'bread',conf:99}
+ const quick={x:10,y:5,w:215,h:58,text:'Daily broad.',conf:88}
+ const [joined]=combineScans([quick],[right,left])
+ assert.equal(joined.text,'Daily bread')
+ assert.deepEqual([joined.x,joined.y,joined.w,joined.h],[10,4,215,60])
+ assert.equal(left.text,'Daily br')
+ for(const change of [{y:60},{x:155},{text:'toast'},{angle:24},{conf:40}]){
+  assert.equal(joinFragments([left,{...right,...change}]).length,2)
+ }
+})
+test('rebase masks across old row boundaries without painting the gap',()=>{
+ const a={x:0,y:1,w:12,h:5,text:'Red t',runs:[10,15]}
+ const b={x:10,y:1,w:8,h:5,text:'tea',runs:[0,3,7,10]}
+ const [box]=joinFragments([a,b])
+ assert.equal(box.text,'Red tea')
+ assert.deepEqual(box.runs,[10,13,17,21,28,30])
 })
 test('cloud OCR requires an explicit transport, switch and request consent',async()=>{
  let calls=0
