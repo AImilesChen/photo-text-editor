@@ -1,5 +1,5 @@
 import {scanWithGoogle} from './cloud-ocr.mjs'
-import {needsPhoto,combineScans,joinFragments} from './auto-ocr.mjs'
+import {needsPhoto,combineScans,joinFragments,missedLines} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile,resultName as versionName} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
@@ -206,6 +206,70 @@ function disclosed(bar){
  return cloudAllowed()&&!!rect?.height&&rect.top>=0&&rect.bottom<=innerHeight
 }
 
+async function deviceReader(lang,seq){
+ if(!window.Tesseract)await new Promise((ok,fail)=>{const tag=document.createElement('script');tag.src='/ocr/tesseract.min.js';tag.onload=ok;tag.onerror=fail;document.head.append(tag)})
+ if(job!==seq)return
+ return Tesseract.createWorker(lang,1,{workerPath:location.origin+'/ocr/worker.min.js',workerBlobURL:false,langPath:location.origin+'/ocr',corePath:location.origin+'/ocr',cacheMethod:'none'})
+}
+
+// A nonempty response can be incomplete. Verify only uncovered bands, never
+// resend the image, and leave usable detections intact on failure or timeout.
+async function fillMissed(boxes,seq,existing){
+ const candidates=missedLines(original,boxes)
+ if(!candidates.length||!existing&&navigator.connection?.saveData)return []
+ const extra=[]
+ let worker=existing,timer,expired=false
+ try{
+  if(!worker){
+   const limit=new Promise(resolve=>{
+    const finish=()=>{expired=true;resolve()}
+    timer=setTimeout(finish,12000)
+    setBusy({quick:true,abort:finish})
+   })
+   const run=async()=>{
+    worker=await deviceReader('eng',seq)
+    if(expired||seq!==job){worker?.terminate();return}
+    await read()
+   }
+   await Promise.race([limit,run()])
+  }else await read()
+ }catch{
+  // The primary scan remains available even if local assets are offline.
+ }finally{
+  clearTimeout(timer)
+  if(!existing)worker?.terminate()
+ }
+ return extra
+
+ async function read(){
+  const source=layer()
+  await worker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300'})
+  for(const {rect,cx,cy,width,height} of candidates){
+   const reads=[]
+   const scale=Math.min(height<36?2:1,1100/(width+height*.44))
+   for(const margin of [.18,.12,.22]){
+    if(expired||seq!==job)return
+    const strip=document.createElement('canvas')
+    strip.width=Math.round((width+height*margin*2)*scale)
+    strip.height=Math.round(height*(1+margin*2)*scale)
+    const pen=strip.getContext('2d')
+    pen.translate(strip.width/2,strip.height/2)
+    pen.scale(scale,scale);pen.rotate(-rect.angle*Math.PI/180)
+    pen.drawImage(source,-cx,-cy)
+    const {data}=await worker.recognize(strip)
+    if(expired||seq!==job)return
+    const text=data.text.trim().replace(/\s+/g,' ').replace(/(N[°º]\s*)O(?=\d+\b)/gi,(_,prefix)=>prefix+'0')
+    if(!/^[\p{Script=Latin}\d][\p{Script=Latin}\d °º&.,/'-]{2,60}$/u.test(text))continue
+    reads.push({text,confidence:data.confidence})
+    if(data.confidence>=90||reads.length>=2&&reads[0].text===text)break
+   }
+   const [best]=rankReadings(reads,'eng')
+   if(best&&(best.confidence>=75||best.count>=2&&best.confidence>=40))
+    extra.push({...rect,text:best.text,conf:best.confidence,supplement:true})
+  }
+ }
+}
+
 // Only new images supplied from the disclosed upload interface may leave
 // this device. Samples, edits, language changes and rescans stay local.
 async function initialScan(allowCloud){
@@ -224,7 +288,13 @@ async function initialScan(allowCloud){
    delete document.documentElement.dataset.cloudScan
    updateScanNotice()
   }
-  if(boxes?.length)next=joinFragments(boxes).map(item)
+  if(boxes?.length){
+   clearTimeout(timeout)
+   const lines=joinFragments(boxes)
+   next=lines.map(item)
+   const extra=await fillMissed(lines,seq)
+   if(seq===job)next.push(...extra.map(item))
+  }
  }catch{
   // Do not replay an ambiguous request. The local scan uses no quota.
  }finally{
@@ -799,6 +869,7 @@ async function scan(){
  if(seq!==job)return
  const grouped=quickLines(boxes,original)
  boxes=grouped.visible
+ if(backend==='eng'||backend==='browser')boxes.push(...await fillMissed(boxes,seq,worker))
  // Use cropped, single-line OCR when the full-image scan covers only
  // part of the ink. Keep existing text if a second pass disagrees.
  const candidates=(backend==='eng'||backend==='browser')?signCandidates(original,grouped):[]
@@ -842,7 +913,8 @@ async function scan(){
  otherLines=grouped.uncertain.filter(b=>!items.some(it=>it.x===b.x&&it.y===b.y)).slice(0,Math.max(0,96-items.length-boxes.length))
  }finally{worker.terminate()}
  if(seq!==job)return
- if(photoScan&&backend==='eng'&&needsPhoto(original,boxes,navigator.connection?.saveData)){
+ // A lower-confidence crop must not by itself trigger a full model download.
+ if(photoScan&&backend==='eng'&&needsPhoto(original,boxes.filter(b=>!b.supplement),navigator.connection?.saveData)){
   clearTimeout(timer)
   let deadline,limit
   try{
@@ -910,9 +982,7 @@ action('read-area',async()=>{
  const timer=setTimeout(()=>{if(job===seq&&busy){stop();message('Reading timed out. Try a smaller area.')}},45000)
  try{
   const passes=readingPasses(canvas,b,lang)
-  if(!window.Tesseract)await new Promise((ok,fail)=>{const tag=document.createElement('script');tag.src='/ocr/tesseract.min.js';tag.onload=ok;tag.onerror=fail;document.head.append(tag)})
-  if(job!==seq)return
-  worker=await Tesseract.createWorker(lang,1,{workerPath:location.origin+'/ocr/worker.min.js',workerBlobURL:false,langPath:location.origin+'/ocr',corePath:location.origin+'/ocr',cacheMethod:'none'})
+  worker=await deviceReader(lang,seq)
   if(job!==seq)return
   const reads=b.readings&&b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.readings.filter(r=>r.source!=='v4'):[]
   for(const [sample,mode] of passes){

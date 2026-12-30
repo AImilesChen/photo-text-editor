@@ -17,6 +17,91 @@ export function needsPhoto({width,height,data},boxes,saveData=false){
 }
 
 const area=b=>b.w*b.h
+// Look for missed lines sharing a centred label's ink and writing angle.
+// Project matching pixels along the baseline, keeping the bounds in original
+// image coordinates for editing and a rotated rectangle for the local reader.
+export function missedLines({width:W,height:H,data:d},boxes){
+ if(!boxes.length||boxes.length>3||W*H<40000)return []
+ const anchor=boxes.find(b=>b.w>=.09*W&&b.w<=.52*W&&b.w>=3*b.h&&b.h>=10&&
+  Math.abs(b.x+b.w/2-W/2)<.13*W&&Math.abs(b.angle||0)<=15&&/[A-Za-z]{3}/.test(b.text))
+ if(!anchor)return []
+ const {x,y,w,h}=anchor,ox=x+w/2,oy=y+h/2
+ const luma=i=>.3*d[i]+.6*d[i+1]+.1*d[i+2]
+ const points=[],step=Math.max(1,Math.floor(Math.sqrt(w*h/10000)))
+ for(let j=y;j<y+h;j+=step)for(let i=x;i<x+w;i+=step){
+  const p=4*(j*W+i)
+  if(d[p+3]>180)points.push({i,j,p,L:luma(p)})
+ }
+ if(points.length<100)return []
+ points.sort((a,b)=>a.L-b.L)
+ const q=f=>points[Math.floor(points.length*f)]
+ const paper=q(.65).L,ink=q(.08).L
+ if(paper-ink<80||q(.9).L-paper>40)return []
+ let xx=0,xy=0
+ for(const pt of points){
+  if(pt.L>(paper+ink)/2)break
+  xx+=(pt.i-ox)**2;xy+=(pt.i-ox)*(pt.j-oy)
+ }
+ let angle=anchor.angle||Math.round(Math.atan2(xy,xx)*180/Math.PI)
+ if(Math.abs(angle)>15)return []
+ // A short label may have an uneven distribution of tall and round letters.
+ // Refine its slope by finding the narrowest projected strip of ink.
+ if(!anchor.angle){
+  const dark=points.filter(pt=>pt.L<(paper+ink)/2)
+  let best=Infinity
+  const guess=angle
+  for(let a=guess-3;a<=guess+3;a++){
+   const slope=Math.tan(a*Math.PI/180)
+   const rows=dark.map(pt=>pt.j-pt.i*slope).sort((a,b)=>a-b)
+   const score=rows[Math.floor(rows.length*.99)]-rows[Math.floor(rows.length*.01)]
+   if(score<best){best=score;angle=a}
+  }
+ }
+ const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180)
+ const p=q(.06).p,r=d[p],g=d[p+1],b=d[p+2]
+ const stride=Math.max(1,Math.floor(Math.max(W,H)/1250))
+ const radius=Math.ceil(Math.hypot(W,H)/stride)
+ const rows=new Array(2*radius+1)
+ for(let j=0;j<H;j+=stride)for(let i=0;i<W;i+=stride){
+  const k=4*(j*W+i)
+  if(d[k+3]<180||Math.abs(d[k]-r)>53||Math.abs(d[k+1]-g)>53||Math.abs(d[k+2]-b)>53)continue
+  const u=(i-ox)*c+(j-oy)*s,v=(j-oy)*c-(i-ox)*s
+  if(Math.abs(u)>.39*W)continue
+  const index=radius+Math.round(v/stride)
+  const row=rows[index]??={l:u,r:u,x:i,y:j,right:i,bottom:j,count:0}
+  row.l=Math.min(row.l,u);row.r=Math.max(row.r,u)
+  row.x=Math.min(row.x,i);row.right=Math.max(row.right,i)
+  row.y=Math.min(row.y,j);row.bottom=Math.max(row.bottom,j)
+  row.count++
+ }
+ const bands=[]
+ for(let i=0;i<rows.length;i++){
+  const row=rows[i]
+  if(!row||row.count<2)continue
+  const v=(i-radius)*stride,last=bands.at(-1)
+  if(!last||v-last.end>Math.max(3*stride,h*.16)){
+   bands.push({...row,start:v,end:v});continue
+  }
+  last.end=v;last.count+=row.count
+  for(const key of ['l','x','y'])last[key]=Math.min(last[key],row[key])
+  for(const key of ['r','right','bottom'])last[key]=Math.max(last[key],row[key])
+ }
+ const found=[]
+ for(const line of bands){
+  const width=line.r-line.l+stride,height=line.end-line.start+stride
+  const u=(line.l+line.r)/2,v=(line.start+line.end)/2
+  const density=line.count*stride*stride/(width*height)
+  if(height<Math.max(9,h*.32)||width<w*.55||width<1.65*height||
+     Math.abs(u)>Math.max(width*.21,w*.23)||density<.045||density>.52)continue
+  const pad=Math.ceil(2*stride)
+  const left=Math.max(0,line.x-pad),top=Math.max(0,line.y-pad)
+  const rect={x:left,y:top,w:Math.min(W,line.right+pad+1)-left,h:Math.min(H,line.bottom+pad+1)-top,angle}
+  if(boxes.some(a=>overlaps(a,rect)))continue
+  found.push({rect,cx:ox+u*c-v*s,cy:oy+u*s+v*c,width,height})
+ }
+ return found.sort((a,b)=>b.width-a.width).slice(0,3)
+}
+
 // Two overlapping detections can own the same few letters. Require both
 // a partial word at a space and matching geometry before removing that overlap.
 function continuation(a,b){
