@@ -70,7 +70,6 @@ export function suggest(b,image,force=false){
  if(!b.variants.length){headingSpacing(b);return}
  const {font,weight,tracking}=b.variants[0]
  Object.assign(b,{font,weight,tracking})
- headingSpacing(b)
  if(b.joined&&b.effect==='neon')b.size=88
  if(b.surface==='panel'){b.shadow=Math.min(8,Math.round(b.h*.04));b.outline=1;b.edge='#44232a'}
  if(b.loose)b.dy=-Math.round(b.h*.07)
@@ -89,6 +88,7 @@ export function layout(ctx,b){
  ctx.font=font(100)
  ctx.letterSpacing=(b.tracking||0)+'px'
  ctx.textAlign='center'
+ const cap=Math.max(1,ctx.measureText(/[A-Za-z]/.test(b.value)?'Hh':parts[0]).actualBoundingBoxAscent)
  const metrics=parts.map(s=>ctx.measureText(s))
  const inkW=Math.max(1,...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight))
  const inkH=Math.max(68,...metrics.map(m=>m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
@@ -107,7 +107,7 @@ export function layout(ctx,b){
  const size=b.renderSize??Math.max(1,fit*b.size/100)
  const scaleX=b.renderSize?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()
- return {parts,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX}
+ return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX}
 }
 export function typeset(ctx,b){
  const {parts,font,line,size,w,mode,scaleX}=layout(ctx,b)

@@ -41,7 +41,10 @@ for(const asset of ['google.mjs','google.css'])put('assets/'+asset,fs.readFileSy
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
+const fontModule="'./font-match.mjs?v="+files['assets/font-match.mjs'].slice(0,12)+"'"
+put('assets/typography.mjs',get('assets/typography.mjs').replace("'./font-match.mjs'",fontModule))
 let app=get('assets/app.mjs')
+ .replace("'./font-match.mjs'",fontModule)
  .replace("'./typography.mjs'","'./typography.mjs?v="+files['assets/typography.mjs'].slice(0,12)+"'")
  .replace("'./cloud-ocr.mjs'","'./cloud-ocr.mjs?v="+files['assets/cloud-ocr.mjs'].slice(0,12)+"'")
  .replace("'./auto-ocr.mjs'","'./auto-ocr.mjs?v="+files['assets/auto-ocr.mjs'].slice(0,12)+"'")

@@ -1,6 +1,6 @@
 import {scanWithGoogle} from './cloud-ocr.mjs'
 import {needsPhoto,combineScans} from './auto-ocr.mjs'
-import {layouts,bundle,saveFile} from './results.mjs'
+import {layouts,bundle,saveFile,resultName as versionName} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
 import {suggest,detected,direction,layout,typeset} from './typography.mjs'
@@ -981,7 +981,7 @@ function review(indexes){
 let versions=[],selectedVersion=0,returnURL='',exporting=false
 const resultPage=id('results-page'),cards=id('result-cards')
 const suffix=i=>'ABCD'[i]
-const resultName=i=>'Result '+suffix(i)
+const resultName=i=>versionName(versions,i)
 const originalTitle=document.title
 const nextPaint=()=>new Promise(resolve=>{
  if(document.hidden)return resolve()
@@ -1059,8 +1059,9 @@ function addCard(i){
  preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height)
  tag.textContent=resultName(i)
  open.className='result-thumb'
+ open.title=versions[i].filter(b=>!b.erase).map(b=>b.value+' · '+b.font+' '+b.weight).join(' / ')
  open.setAttribute('aria-label','Enlarge and compare '+resultName(i))
- open.append(preview,tag)
+ open.append(tag,preview)
  open.onclick=()=>compareVersion(i)
  save.className='card-download'
  save.setAttribute('aria-label','Download '+resultName(i)+' as PNG')

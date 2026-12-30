@@ -1,28 +1,54 @@
-// Store type settings and small previews only. All versions share one background.
+// Keep the user's exact spelling in A, C and D. Case matching only affects B.
+function matchCase(source,value){
+ const sample=source.trim()
+ if(!sample||sample.toUpperCase()===sample.toLowerCase())return value
+ if(sample===sample.toUpperCase())return value.toUpperCase()
+ if(sample===sample.toLowerCase())return value.toLowerCase()
+ if(/^\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*)+$/u.test(sample))
+  return value.toLowerCase().replace(/(^|\s)\p{Ll}/gu,s=>s.toUpperCase())
+ return value
+}
+function alternate(b){
+ const choices=b.variants||[]
+ const other=choices.find(v=>v.font!==b.font&&!(v.font==='Bebas Neue'&&/\p{Ll}/u.test(b.value)))
+ if(other)return other
+ const font=/\p{Script=Arabic}/u.test(b.value)?'Amiri':
+  /\p{Script=Han}/u.test(b.value)?'KaiTi':
+  /\p{Script=Hangul}/u.test(b.value)?'Malgun Gothic':
+  /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(b.value)?'Yu Gothic':'DM Sans'
+ return {font:b.font===font?'Arial':font,weight:b.weight,tracking:b.tracking}
+}
+
+export function resultName(versions,i){
+ if(versions.length===1)return 'Result'
+ const adjusted=versions[1]?.some((b,j)=>!b.erase&&b.value!==versions[0][j].value)
+ return 'ABCD'[i]+' · '+['Font match',adjusted?'Original case':'Weight','Similar font','Fine spacing'][i]
+}
+
 export function layouts(changes,measure){
  if(changes.every(b=>b.erase))return [changes]
  const versions=[[],[],[],[]]
  for(const b of changes){
   if(b.erase){for(const list of versions)list.push(b);continue}
-  // Resolve the requested size once per edit. Keep the same family, angle
-  // and baseline across versions, including when a user chose a custom font.
-  const {size,mode}=measure(b)
+  const {size,mode,cap,width,w}=measure(b)
   const base={...b,renderSize:size}
-  const noSpacing=mode==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
-  const weight=+b.weight>=700?'600':'700'
   versions[0].push(base)
-  if(noSpacing){
-   // Do not break joined letters by inserting space between them.
-   const stroke={edge:b.outline?b.edge:b.color,outline:(b.outline||0)+Math.max(.5,size*.018)}
-   versions[1].push({...base,weight})
-   versions[2].push({...base,...stroke})
-   versions[3].push({...base,weight,...stroke})
+  const value=matchCase(b.text,b.value)
+  const weight=+b.weight>=700?'600':'700'
+  versions[1].push(value!==b.value?{...base,value}:{...base,weight})
+  // Normalize visible letter height across families rather than assuming
+  // one CSS font size gives equal cap heights in two different faces.
+  const other={...b,...alternate(b)}
+  const ratio=cap/measure(other).cap
+  versions[2].push({...other,renderSize:size*ratio})
+  // Tighten a full line or open up a short one. Avoid breaking cursive joins.
+  const fixed=mode==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
+  if(fixed){
+   versions[3].push({...base,edge:b.outline?b.edge:b.color,outline:(b.outline||0)+Math.max(.5,size*.018)})
   }else{
-   const delta=b.tracking>=35?-3:3
-   versions[1].push({...base,tracking:b.tracking+delta})
-   versions[2].push({...base,weight,tracking:b.tracking+2*delta})
-   const third=b.tracking< -5||b.tracking>37?3*delta:-delta
-   versions[3].push({...base,weight,tracking:b.tracking+third})
+   const fill=width/w
+   const change=fill>.88||b.tracking>34?-3:Math.max(2,Math.min(6,Math.round((1-fill)*10)))
+   versions[3].push({...base,tracking:b.tracking+change< -8?b.tracking+2:b.tracking+change})
   }
  }
  return versions

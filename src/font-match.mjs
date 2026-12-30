@@ -1,14 +1,14 @@
 const extra=['Great Vibes','Pacifico','Lobster','Caveat','Bebas Neue','Oswald','Lora','Special Elite','Amiri']
 let ready
 export function prepareFonts(){
- return ready??=Promise.allSettled(extra.map(n=>document.fonts.load('400 40px "'+n+'"',n==='Amiri'?'سلام':'AaÉİ')))
+ return ready??=Promise.allSettled([...extra,'DM Sans','Barlow'].map(n=>document.fonts.load((n==='Barlow'?'800':'400')+' 40px "'+n+'"',n==='Amiri'?'سلام':'AaÉİ')))
 }
-const W=192,H=56
+const W=384,H=40
 function profile(values){
  const rows=new Float32Array(H),cols=new Float32Array(W)
  let mass=0
  for(let i=0;i<values.length;i++)if(values[i]){
-  mass++;rows[Math.floor(i/W)]++;cols[i%W]++
+  mass+=values[i];rows[Math.floor(i/W)]+=values[i];cols[i%W]+=values[i]
  }
  return {values,rows,cols,mass}
 }
@@ -22,61 +22,50 @@ function cosine(a,b){
  return ab/Math.sqrt(aa*bb||1)
 }
 function reference(b,image){
- const pixels=new Float32Array(W*H),samples=new Float32Array(W*H)
- const radians=b.angle*Math.PI/180,c=Math.cos(radians),s=Math.sin(radians)
- const rgb=parseInt(b.color.slice(1),16),red=rgb>>16,green=(rgb>>8)&255,blue=rgb&255
- const dx=b.inkWidth||b.w,dy=b.inkHeight||b.h
- // Flat artwork can lack a stroke mask. Sample the entire ink box at the
- // target resolution so narrow letters do not leave empty rows in the profile.
- if(!b.runs&&!b.angle){
-  const map=new Uint8Array(W*H)
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const i=4*((b.y+Math.floor((y+.5)*dy/H))*image.width+b.x+Math.floor((x+.5)*dx/W))
-   const d=Math.max(Math.abs(image.data[i]-red),Math.abs(image.data[i+1]-green),Math.abs(image.data[i+2]-blue))
-   map[y*W+x]=+(d<70)
-  }
-  return profile(map)
+ // Sample across the actual baseline, even if the OCR rectangle contains
+ // large empty corners. Supersampling preserves narrow strokes and holes.
+ const angle=b.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ const rgb=parseInt(b.color.slice(1),16),r=rgb>>16,g=(rgb>>8)&255,blue=rgb&255
+ // sourceHeight excludes the partially covered outer edge on each side.
+ const dx=b.inkWidth||b.w,dy=b.sourceHeight?Math.min(b.h,b.sourceHeight+1):b.inkHeight||b.h
+ const values=new Float32Array(W*H),d=image.data
+ // Estimate the local contrast rather than counting every antialiased
+ // edge pixel as either solid ink or empty background.
+ const distances=[]
+ const distance=i=>Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-blue))
+ for(let i=0;i<32;i++){
+  const x=b.x+Math.floor((i+.5)*b.w/32)
+  for(const y of [b.y,b.y+b.h-1])distances.push(distance(4*(y*image.width+x)))
  }
- const step=Math.max(1,Math.floor(b.w*b.h/260000))
- const put=k=>{
-  const col=k%b.w,row=Math.floor(k/b.w)
-  const x=col-b.w/2,y=row-b.h/2
-  const u=Math.floor(W*(.5+(c*x+s*y)/dx)),v=Math.floor(H*(.5+(c*y-s*x)/dy))
-  if(u<0||u>=W||v<0||v>=H)return
-  const j=v*W+u,i=((row+b.y)*image.width+b.x+col)*4
-  const d=Math.max(Math.abs(image.data[i]-red),Math.abs(image.data[i+1]-green),Math.abs(image.data[i+2]-blue))
-  pixels[j]+=d<46?1:0
-  samples[j]++
+ const contrast=Math.max(70,distances.sort((a,b)=>a-b)[39])
+ for(let y=0;y<H*2;y++)for(let x=0;x<W*2;x++){
+  const u=((x+.5)/(2*W)-.5)*dx,v=((y+.5)/(2*H)-.5)*dy
+  const col=Math.floor(b.x+b.w/2+u*c-v*s),row=Math.floor(b.y+b.h/2+u*s+v*c)
+  if(col<0||row<0||col>=image.width||row>=image.height)continue
+  const i=4*(row*image.width+col)
+  if(d[i+3]>=128)values[(y>>1)*W+(x>>1)]+=.25*Math.min(1,Math.max(0,(.95-distance(i)/contrast)/.9))
  }
- if(b.runs&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
-  for(let q=0;q<b.runs.length;q+=2)for(let k=b.runs[q];k<b.runs[q+1];k+=step)put(k)
- }else for(let k=0;k<b.w*b.h;k+=step)put(k)
- const map=new Uint8Array(W*H)
- for(let j=0;j<map.length;j++)if(pixels[j]>.34*samples[j])map[j]=1
- // Project each source pixel onto its full footprint for small lettering.
- if(dx<W||dy<H){
-  const original=map.slice(),rx=Math.min(6,Math.floor(W/dx*.5)),ry=Math.min(6,Math.floor(H/dy*.5))
-  for(let i=0;i<map.length;i++)if(original[i]){
-   for(let y=-ry;y<=ry;y++)for(let x=-rx;x<=rx;x++)map[i+x+y*W]=1
-  }
- }
- return profile(map)
+ return {...profile(values),aspect:dx/dy}
 }
-function rank(ctx,b,target,font,weight,tracking){
+function rank(ctx,text,target,font,weight,tracking){
  ctx.resetTransform();ctx.clearRect(0,0,W,H)
- ctx.font=weight+' 80px "'+font+'"'
- ctx.letterSpacing=tracking*.8+'px'
- const m=ctx.measureText(b.text)
+ ctx.font=weight+' 100px "'+font+'", sans-serif'
+ ctx.letterSpacing='0px'
+ if(tracking===undefined){
+  const m=ctx.measureText(text),n=Array.from(text).length
+  const gap=(target.aspect*(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)-m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/Math.max(1,n-1)
+  tracking=n>2?Math.max(-6,Math.min(24,Math.round(gap))):0
+ }
+ ctx.letterSpacing=tracking+'px'
+ const m=ctx.measureText(text)
  const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
  if(!(w>0&&h>0))return {font,weight,tracking,score:-100}
- ctx.scale(W/w,H/h);ctx.fillText(b.text,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent)
- const data=ctx.getImageData(0,0,W,H).data,map=new Uint8Array(W*H)
- for(let j=0;j<map.length;j++)map[j]=+(data[j*4+3]>85)
+ ctx.scale(W/w,H/h);ctx.fillText(text,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent)
+ const data=ctx.getImageData(0,0,W,H).data,map=new Float32Array(W*H)
+ for(let j=0;j<map.length;j++)map[j]=data[j*4+3]/255
  const a=profile(map)
- const density=b.density??target.mass/map.length
- const shape=(b.inkWidth||b.w)/(b.inkHeight||b.h)
- const score=cosine(target.values,a.values)*.52+cosine(target.cols,a.cols)*.24+cosine(target.rows,a.rows)*.24-
-    Math.abs(Math.log(w/h/shape))*.21-Math.abs(a.mass/map.length-density)*.53-Math.abs(tracking)*.001
+ const score=cosine(target.values,a.values)*.56+cosine(target.cols,a.cols)*.22+cosine(target.rows,a.rows)*.22-
+    Math.abs(Math.log(w/h/target.aspect))*.18-Math.abs(a.mass-target.mass)/map.length*.72-Math.abs(tracking)*.0006
  return {font,weight,tracking,score}
 }
 export function matchFont(b,image){
@@ -92,7 +81,7 @@ export function matchFont(b,image){
  if(b.script)return pick(['Great Vibes','Segoe Script','Caveat'])
  if(b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
  if(b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
- if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\s]+$/u.test(text)||b.w<b.h)return []
+ if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\p{S}\s]+$/u.test(text)||b.w<b.h)return []
  const canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -100,16 +89,22 @@ export function matchFont(b,image){
  if(target.mass<100)return []
  const caps=/[A-Z]/.test(text)&&text===text.toUpperCase()
  const trials=[]
- for(const family of ['DM Sans','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
-  if(caps&&Math.abs(b.angle)<20&&b.runs&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
+ const sample=text.replace(/\s+/gu,' ')
+ for(const family of ['DM Sans','Barlow','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
+  if(caps&&Math.abs(b.angle)<20&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
   if(!caps&&family==='Bebas Neue'||family==='Amiri')continue
-  for(const weight of extra.includes(family)?['400']:['400','700']){
-   trials.push(rank(ctx,b,target,family,weight,0))
+  const weights=family==='DM Sans'?['400','500','600','700','750','800','850','900','950']:
+   family==='Barlow'?['800']:extra.includes(family)?['400']:['400','700']
+  for(const weight of weights){
+   const candidate=rank(ctx,sample,target,family,weight)
+   trials.push(candidate)
+   if(Math.abs(candidate.tracking)>2)trials.push(rank(ctx,sample,target,family,weight,0))
   }
  }
  const best=()=>trials.sort((a,b)=>b.score-a.score).filter((r,i,all)=>all.findIndex(q=>q.font===r.font)===i).slice(0,3)
- for(const t of best())for(const step of (caps?[-3,5,12,20]:[-2,4])){
-  trials.push(rank(ctx,b,target,t.font,t.weight,step))
+ for(const t of best())for(const step of [-3,-1,1,3]){
+  const spacing=t.tracking+step
+  if(spacing>=-8)trials.push(rank(ctx,sample,target,t.font,t.weight,spacing))
  }
  return best()
 }
