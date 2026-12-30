@@ -73,14 +73,12 @@ try{
    const lines=await page.locator(group+' [data-tier]').evaluateAll(btns=>btns.map(b=>b.closest('article').querySelector('.credit').innerText))
    assert.deepEqual(lines.map(s=>parseInt(s)),i?[60,150,400]:[30,70,180])
    for(let j=0;j<3;j++){
-    await click(group+' [data-tier="'+j+'"]')
-    assert.ok(await page.isVisible('#panel'))
+    const button=page.locator(group+' [data-tier="'+j+'"]')
     const expected=[[8.99,13.99,27.99],[9.99,14.99,29.99],[99.99,149.99,299.99]][i][j]
-    assert.equal(await page.innerText('#panel .line:last-child span:last-child'),'$'+expected)
-    assert.equal(await page.getAttribute('#pay','data-sku'),['pack','monthly','annual'][i]+'_'+['lite','standard','pro'][j])
-    assert.equal(await page.innerText('#panel .line:nth-child(2) span:last-child'),i?'$'+expected+' / '+(i===2?'year':'month'):'None')
-    assert.equal(await page.innerText('#pay'),'Continue to Stripe')
-    await click('#panel [data-close]')
+    assert.equal(await button.getAttribute('data-sku'),['pack','monthly','annual'][i]+'_'+['lite','standard','pro'][j])
+    const card=button.locator('..')
+    assert.equal(await card.locator('.price').textContent(),'$'+(i===2?(expected/12).toFixed(2):expected))
+    assert.equal(await card.locator('.bill').innerText(),['One payment, no renewal','Billed monthly · Cancel anytime','$'+expected+' billed annually'][i])
    }
   }
   if(width===390)await page.locator('#subscriptions').screenshot({path:out+'/subscriptions.png'})
@@ -105,7 +103,9 @@ try{
  await page.waitForFunction(()=>document.getElementById('trial-count').textContent==='1 of 3 trial credits left')
  assert.ok(await page.isVisible('#trial-editor'))
  assert.ok(await page.isHidden('#trial-login'))
+ assert.equal(await page.locator('#panel').count(),0)
  assert.deepEqual(errors,[])
+ if(!live)await checkPurchases()
  for(const name of ['robots.txt','sitemap.xml','assets/pricing.mjs','assets/pricing.css','assets/google.css','assets/google.mjs','assets/billing-client.mjs']){
   if(live){
    const url=base+'/'+name+(name.startsWith('assets/')?'?v='+manifest[name].slice(0,12):'')
@@ -118,3 +118,82 @@ try{
  assert.ok(local('robots.txt').includes('Allow: /'))
  console.log('Passed',out)
 }finally{await b.close()}
+
+// All requests in this browser context are fulfilled locally, including Stripe navigation.
+async function checkPurchases(){
+ const p=await b.newPage({serviceWorkers:'block'})
+ p.setDefaultTimeout(6000)
+ let signed=false,invalid=false
+ const attempts=[],sessions=[],errors=[]
+ const stripe='https://checkout.stripe.com'
+ p.on('pageerror',e=>errors.push(e.message))
+ await p.route('**/*',route=>{
+  const req=route.request(),u=new URL(req.url()),path=u.pathname
+  if(u.origin===stripe&&req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'Mock checkout'})
+  if(u.origin===base){
+   if(path==='/api/account/session')return route.fulfill({json:{user:signed?{id:'fixture',email:'test@example.invalid'}:null}})
+   if(path==='/api/billing/status')return route.fulfill({json:{credits:3,trial:3,customer:false}})
+   if(path==='/api/billing/checkout'&&req.method()==='POST'){
+    const {sku}=req.postDataJSON()
+    attempts.push(sku)
+    if(!signed)return route.fulfill({status:401,json:{error:'sign_in'}})
+    if(invalid)return route.fulfill({json:{url:'https://example.invalid'}})
+    sessions.push(sku)
+    return route.fulfill({json:{url:stripe+'/c/pay/'+sku}})
+   }
+   const file=path==='/pricing'?'pricing.html':path.slice(1)
+   if(Object.hasOwn(manifest,file))return route.fulfill({path:'.release/web/'+file,headers:{'Content-Security-Policy':csp}})
+  }
+  errors.push(path)
+  return route.abort()
+ })
+ const open=async()=>{
+  await p.goto(base+'/pricing')
+  await p.waitForFunction(()=>window.pteUser!==undefined)
+ }
+ const choose=sku=>p.locator('[data-sku="'+sku+'"]')
+ const login=p.locator('#login-box')
+ await open()
+ const standard=choose('monthly_standard')
+ await standard.click()
+ await login.waitFor()
+ await p.locator('#login-close').click()
+ await p.waitForFunction(()=>!document.querySelector('[data-tier]:disabled'))
+ assert.equal(await standard.innerText(),'Choose Standard')
+ await standard.click()
+ await login.waitFor()
+ assert.deepEqual(attempts,['monthly_standard','monthly_standard'])
+ assert.equal(sessions.length,0)
+ signed=true
+ await p.evaluate(()=>new BroadcastChannel('pte-account').postMessage('success'))
+ await p.waitForURL(stripe+'/c/pay/monthly_standard')
+ assert.deepEqual(sessions,['monthly_standard'])
+ await open()
+ invalid=true
+ await standard.click()
+ await p.locator('#billing-message').waitFor()
+ assert.match(await p.innerText('#billing-message'),/Couldn’t open Stripe/)
+ assert.ok(await standard.isEnabled())
+ invalid=false
+ const expected=['monthly_standard']
+ for(const mode of ['monthly','annual','pack']){
+  for(const name of ['standard','lite','pro']){
+   if(mode==='annual')await p.locator('.switch button').nth(1).click()
+   const sku=mode+'_'+name
+   const locked=await choose(sku).evaluate(btn=>{
+    btn.click()
+    btn.click()
+    document.querySelector('[data-sku="pack_pro"]').click()
+    return btn.getAttribute('aria-busy')==='true'&&document.querySelectorAll('[data-tier]:disabled').length===6&&!document.querySelector('dialog[open]')
+   })
+   assert.ok(locked)
+   await p.waitForURL(stripe+'/c/pay/'+sku)
+   expected.push(sku)
+   assert.deepEqual(sessions,expected)
+   await open()
+  }
+  await p.setViewportSize({width:390,height:860})
+ }
+ assert.deepEqual(errors,[])
+ console.log('Direct checkout passed for all 9 offers, guest resume, cancellation, invalid redirect and repeated clicks')
+}

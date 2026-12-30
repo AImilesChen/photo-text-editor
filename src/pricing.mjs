@@ -6,16 +6,16 @@ export const tiers=[
 ]
 const icon=s=>'<svg aria-hidden="true" class="icon"><use href="#'+s+'"/></svg>'
 const dollars=n=>'$'+n.toFixed(2)
-const period=['One-time pack','Monthly','Annual']
 
 function allowance(mode){
  const count=t=>mode?t.grant:t.pack, units=t=>mode===2?t.grant*12:count(t), per=t=>dollars(t.cost[mode]/units(t))
- return {count,units,per}
+ return {count,per}
 }
 
 export function planView(mode){
  const {count,per}=allowance(mode)
  const cards=tiers.map((t,i)=>{
+  const sku=['pack','monthly','annual'][mode]+'_'+t.name.toLowerCase()
   const recommended=mode!==0&&i===1
   const amt=t.cost[mode], monthly=mode===2?amt/12:amt
   const facts=['All versions for 1 credit','Full-size PNG and JPG',mode?'Roll over credits for one month':'Credits never expire']
@@ -25,7 +25,7 @@ export function planView(mode){
   '<div class="amount"><strong class="price"><span class="currency">$</span>'+monthly.toFixed(2)+'</strong><span class="period">'+(mode?' / month':'one time')+'</span></div>'+
   '<p class="bill">'+['One payment, no renewal','Billed monthly · Cancel anytime',dollars(amt)+' billed annually'][mode]+'</p>'+
   '<div class="rate"><span class="credit">'+icon('coin')+count(t)+' credits'+(mode?' / month':'')+'</span><span class="each">≈ '+per(t)+' / image</span></div>'+
-  '<button class="btn '+(recommended?'solid':'outline')+'" aria-haspopup="dialog" data-mode="'+mode+'" data-tier="'+i+'">'+(mode?'Choose '+t.name:'Buy credits')+' '+icon('arrow')+'</button>'+
+  '<button class="btn '+(recommended?'solid':'outline')+'" data-sku="'+sku+'" data-mode="'+mode+'" data-tier="'+i+'">'+(mode?'Choose '+t.name:'Buy credits')+' '+icon('arrow')+'</button>'+
   '<ul class="checks">'+facts.map(f=>'<li>'+icon('tick')+f+'</li>').join('')+'</ul></article>'
  }).join('')
  const renew=mode?'Subscriptions renew '+(mode===1?'monthly':'yearly')+' until canceled.':'Credit packs do not renew.'
@@ -49,7 +49,7 @@ export function planView(mode){
 
 if(typeof document!=='undefined'){
  const $=s=>document.querySelector(s)
- const tabs=[...document.querySelectorAll('.switch button')],panel=$('#panel')
+ const tabs=[...document.querySelectorAll('.switch button')]
  function render(mode){
   tabs.forEach((b,i)=>{b.setAttribute('aria-checked',i+1===mode);b.tabIndex=i+1===mode?0:-1})
   const view=planView(mode)
@@ -58,9 +58,8 @@ if(typeof document!=='undefined'){
  }
  for(const group of document.querySelectorAll('.grid'))group.addEventListener('click',event=>{
   const btn=event.target.closest('[data-tier]')
-  if(btn)review(Number(btn.dataset.tier),Number(btn.dataset.mode))
+  if(btn)go(btn,'checkout',{sku:btn.dataset.sku})
  })
- for(const btn of panel.querySelectorAll('[data-close]'))btn.addEventListener('click',()=>panel.close())
  tabs.forEach((b,i)=>{
   b.onclick=()=>render(i+1)
   b.onkeydown=e=>{
@@ -71,13 +70,6 @@ if(typeof document!=='undefined'){
   }
  })
  $('#trial-login').onclick=()=>$('#login-open').click()
- function show(title,content){$('#body').innerHTML='<h2 id="dlgTitle">'+title+'</h2>'+content;panel.showModal()}
- function review(i,mode){
-  const t=tiers[i],price=t.cost[mode],{count,units}=allowance(mode)
-  $('#pay').dataset.sku=['pack','monthly','annual'][mode]+'_'+t.name.toLowerCase()
-  show(t.name+' · '+period[mode],'<p>'+[count(t)+' credits added once. No subscription.',count(t)+' credits each month. Cancel before the next renewal to stop future charges.',units(t).toLocaleString('en-US')+' credits per year, delivered in 12 monthly batches of '+count(t)+'.'][mode]+'</p>'+
-  '<div class="billbox"><div class="line"><span>First credit grant</span><b>'+count(t)+' credits</b></div><div class="line"><span>Renewal</span><span>'+['None',dollars(price)+' / month',dollars(price)+' / year'][mode]+'</span></div><div class="line"><span>Total in USD</span><span>'+dollars(price)+'</span></div></div><p>Review and confirm your payment on Stripe.</p>')
- }
  const params=new URLSearchParams(location.search),order=params.get('paid')
  const status=$('#billing-message'),manage=$('#manage-plan'),summary=$('#billing-summary')
  let timer,revision=0
@@ -113,27 +105,36 @@ if(typeof document!=='undefined'){
   else{revision++;clearTimeout(timer);summary.textContent='';manage.hidden=true;if(order)message('Sign in to check your payment.')}
  })
  if(params.has('canceled'))message('Checkout canceled. You can choose another plan.')
+ let resetBilling
+ window.addEventListener('pageshow',event=>{if(event.persisted)resetBilling?.()})
  async function go(button,action,data){
-  button.disabled=true
+  if(resetBilling)return
+  const controls=document.querySelectorAll('[data-tier],.switch button,[data-view],#manage-plan')
+  const label=[...button.childNodes]
+  resetBilling=()=>{
+   button.replaceChildren(...label)
+   button.removeAttribute('aria-busy')
+   for(const control of controls)control.disabled=false
+   resetBilling=null
+  }
+  for(const control of controls)control.disabled=true
+  button.setAttribute('aria-busy','true')
+  button.textContent='Opening Stripe…'
   message('')
   try{
    const res=await signedRequest(action,data,'Sign in to continue')
-   if(!res)return
+   if(!res)return resetBilling()
    const url=new URL(res.url)
-   if(!['https://checkout.stripe.com','https://billing.stripe.com'].includes(url.origin))throw Error()
+   const origin=action==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com'
+   if(url.origin!==origin)throw Error()
    location.assign(url.href)
   }catch(e){
+   resetBilling()
    message(e.message==='subscription_exists'?'You already have a subscription. Choose Manage billing to review it.':e.message==='pending'?'We’re confirming your payment. Check your balance before trying again.':'Couldn’t open Stripe. Please retry or contact support@phototexteditor.net.')
    status.scrollIntoView({block:'center'})
-  }finally{button.disabled=false}
+  }
  }
  manage.onclick=()=>go(manage,'portal',{})
- $('#pay').onclick=()=>{
-  const sku=$('#pay').dataset.sku
-  panel.close()
-  go($('#pay'),'checkout',{sku})
- }
- panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}})
  $('.hamb').onclick=()=>$('.hamb').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
  $('#nav').onclick=()=>{$('#nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded','false')}
 

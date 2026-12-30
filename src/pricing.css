@@ -8,8 +8,8 @@ button{padding:0;border:0;background:none}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1254da;outline-offset:4px}
 h1,h2,h3,p,ul{margin:0}p{color:var(--muted)}svg{flex:none}
 .icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
-.row,.brand,nav,.account,.btn,.rate,.amount,.switch,.credit,.checks li,.tag,.line,.terms{display:flex;align-items:center}
-.row,.line{justify-content:space-between}
+.row,.brand,nav,.account,.btn,.rate,.amount,.switch,.credit,.checks li,.tag,.terms{display:flex;align-items:center}
+.row{justify-content:space-between}
 header{border-bottom:1px solid var(--rule);position:relative;z-index:5}
 .wrap{width:min(1200px,90%);margin:auto}
 header .wrap{height:70px}
@@ -51,7 +51,7 @@ em svg{position:absolute;width:.5em;height:.5em;right:-.54em;top:.04em}
 .outline{color:var(--blue);border:1px solid #a7bafd;background:white}
 .outline:hover{border-color:var(--blue);background:#f2f6ff}
 .solid{color:white;background:var(--blue);box-shadow:0 2px 5px #244ee91c}
-.solid:hover{background:#153aca}.card .btn,#panel .btn{width:100%}
+.solid:hover{background:#153aca}.card .btn{width:100%}
 .checks{padding:20px 0 0;border-top:1px solid #e1e5ee;margin-top:23px;display:grid;gap:11px;font-size:14.5px;font-weight:490}
 .checks li{gap:10px}
 .checks .icon{color:var(--blue);width:17px;height:17px;stroke-width:2.4}
@@ -81,15 +81,6 @@ details{border-bottom:1px solid var(--rule)}
 details p{padding:0 30px 21px 0;line-height:1.65}
 footer{border-top:1px solid var(--rule)}footer .wrap{padding:29px 0;color:var(--muted);font-size:14px;gap:20px;flex-wrap:wrap}
 footer .brand{font-size:18px;color:var(--navy)}footer .brand img{height:28px;width:28px}
-dialog{padding:30px;border-radius:23px;border:0;width:min(430px,91%);color:inherit;box-shadow:0 24px 94px #0f183d37}
-dialog::backdrop{background:#141b3266;backdrop-filter:blur(4px)}
-dialog h2{font-size:29px;letter-spacing:-.045em;margin:15px 0 6px}
-dialog .preview{font-size:13px;font-weight:680;color:var(--blue)}
-.close{width:34px;height:34px;border-radius:50%;font-size:24px;line-height:1;background:#f1f4f9}
-dialog p{font-size:15px;margin-bottom:16px}
-dialog .billbox{border:1px solid var(--rule);background:#f7f9ff;border-radius:12px;padding:16px;font-size:15px;margin:18px 0}
-.billbox .line:last-child{border-top:1px solid var(--rule);padding-top:12px;margin-top:12px;font-weight:720}
-#panel .btn{margin-top:20px}
 @media(max-width:1120px){
 main,.wrap{width:94%}.grid{gap:14px}.card{padding:24px 20px}.art{right:7px;top:10px;width:30%}.each{font-size:12.5px}.credit{font-size:15px}.rate{gap:4px}nav{gap:20px}.account{gap:15px}.checks{font-size:14px}
 }
@@ -172,7 +163,7 @@ main{scroll-margin-top:16px}
 .intro p a{color:var(--blue);font-weight:670;text-decoration:underline;text-underline-offset:3px}
 .intro p strong{font-weight:660;color:var(--navy)}
 #login-delete{margin-top:1em}
-#panel .textlink{justify-content:center;display:flex;margin-top:15px}
+
 
 @media(max-width:800px){.intro p{max-width:430px}}
 
