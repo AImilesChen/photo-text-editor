@@ -24,7 +24,11 @@ const getText=root=>{
 }
 const words=t=>(t.match(/[A-Za-z]+(?:['’\-][a-zA-Z]+)*/g)||[]).length
 const h=getText($('h1'))
-const body=getText(document.body),copy=all('main .article,main .td-reading,main #faq').map(getText).join(' ')
+// The illustrated template has a long guide and a separate interactive workspace.
+// Count the same editorial regions as the preview, excluding inactive controls and account dialogs.
+const guide=$('main #et-guide')
+const body=guide?all('main .et-design').map(getText).join(' '):getText(document.body)
+const copy=guide?getText(guide):all('main .article,main .td-reading,main #faq').map(getText).join(' ')
 const count=(s,k)=>(s.match(new RegExp('\\b'+k+'\\b','gi'))||[]).length
 const stats=(s,k)=>[words(s),count(s,k),(100*count(s,k)/words(s)).toFixed(2)+'%']
 const meta=$('meta[name=description]').content
@@ -46,7 +50,7 @@ for(const o of pages){
 for(const field of [o=>o.h,o=>o.head[1],o=>o.meta])assert.equal(new Set(pages.map(field)).size,14)
 const csv=process.argv.find(s=>s.endsWith('.csv'))
 if(csv){
- const cols=['页面','主词（完整 H1）','整页英文词数','主词次数','整页密度','案例指南与FAQ词数','正文主词次数','正文密度','FAQ数量','相关工具数','H1数量','标题','描述长度','规范链接正确','robots','有结构化数据','描述']
+ const cols=['页面','主词（完整 H1）','页面英文词数（图文版不含共享控件）','主词次数','整页密度','案例指南与FAQ词数','正文主词次数','正文密度','FAQ数量','相关工具数','H1数量','标题','描述长度','规范链接正确','robots','有结构化数据','描述']
  const rows=pages.map(o=>[o.local?o.path:site+o.path,o.h,...o.full,...o.copy,o.FAQ,o.related.length,...o.head,o.meta])
  fs.writeFileSync(csv,'\uFEFF'+[cols,...rows].map(row=>row.map(c=>'"'+String(c).replaceAll('"','""')+'"').join(',')).join('\r\n'))
 }

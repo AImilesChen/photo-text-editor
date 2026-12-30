@@ -8,6 +8,7 @@ import {directory,specialty} from './tool-catalog.mjs'
 import {additions,toolPage,optimize,directoryPage,thumbnails} from './tool-pages.mjs'
 import {navigation} from './navigation.mjs'
 import {planView} from '../src/pricing.mjs'
+import {editImagePage} from './edit-image.mjs'
 import {home} from './homepage.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
@@ -164,7 +165,8 @@ for(const [i,page] of pages.entries()){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
  }
- put(file,optimize(i===0?home(s,put):s,page.path))
+ const html=optimize(i===0?home(s,put):s,page.path)
+ put(file,page.path==='/edit-text-in-image'?editImagePage(html,put,files):html)
 }
 await thumbnails(put)
 pages.push(...additions,...specialty,directory)

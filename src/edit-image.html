@@ -1,0 +1,500 @@
+<div class="et-design et-intro">
+<div class="center et-hero">
+<h1>Edit Text in an <em>Image</em></h1>
+<p>Change a name, fix a price, or update a date in the original design.</p>
+</div>
+</div>
+<!-- upload -->
+<div class="et-design">
+<div id="drop">
+<div class="art">
+<img src="/assets/edit-text/book-before.webp" decoding="async" width="1152" height="768" alt="">
+<img src="/assets/edit-text/card-before.webp" decoding="async" width="1152" height="768" alt="">
+<b>
+<span>T</span>
+</b> <svg viewBox="0 0 32 36" class="cursor"> <path d="M2 2L29 17 16 20 10 33Z" fill="#224dee" stroke="white" stroke-linejoin="round" stroke-width="2"/> </svg> <svg class="rays" viewBox="0 0 32 30"> <path d="M16 2v9M3 9l6 6M0 24l8-2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/> </svg>
+</div>
+<button class="zone upload" aria-label="Upload image">
+<span class="blue"> <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/> </svg> Upload image</span>
+<span class="dropcopy">Drag &amp; drop or paste an image</span>
+<small>JPG, PNG or WebP · Up to 8 MB</small>
+</button>
+<div class="samples">
+<span>Try a sample</span>
+<button data-sample data-artwork="shop" data-sample-src="/assets/edit-text/shop-before.webp" title="Coffee shop">
+<img src="/assets/edit-text/shop-before.webp" decoding="async" width="1152" height="768" alt="Coffee shop">
+</button>
+<button data-sample data-artwork="book" data-sample-src="/assets/edit-text/book-before.webp" title="Book cover">
+<img src="/assets/edit-text/book-before.webp" decoding="async" width="1152" height="768" alt="Book cover">
+</button>
+<button data-sample data-artwork="card" data-sample-src="/assets/edit-text/card-before.webp" title="Greeting card">
+<img src="/assets/edit-text/card-before.webp" decoding="async" width="1152" height="768" alt="Greeting card">
+</button>
+<button id="try" data-sample data-artwork="cafe" data-sample-src="/assets/edit-text/cafe-before.webp" title="Café menu">
+<img src="/assets/edit-text/cafe-before.webp" decoding="async" width="1152" height="768" alt="Café menu">
+</button>
+</div>
+</div>
+</div>
+<!-- below -->
+<div class="et-design et-under">
+<div class="under">
+<button data-info="privacy"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5zM8.5 12l2.5 2.5 5-5"/> </svg> Image privacy</button>
+<a href="#how-it-works"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4z"/> </svg> How it works</a>
+</div>
+</div>
+<!-- content -->
+<div class="et-design" id="et-guide">
+<section id="examples" class="wrap et-pair space">
+<div class="description">
+<div class="kicker">Before &amp; after · Sample edits</div>
+<h2>See the edit <em>up close</em>
+</h2>
+<p id="observe">Drag the divider across the photo. Watch the sign above the awning as House becomes Studio. The new name sits between the same two horizontal lines.</p>
+<div id="et-switch">
+<button data-view="0" aria-pressed="true">
+<img src="/assets/edit-text/shop-after.webp" decoding="async" width="1152" height="768" alt="">
+<span>Shop sign<small>Coffee House → Coffee Studio</small>
+</span> <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M9 6l6 6-6 6"/> </svg>
+</button>
+<button data-view="1" aria-pressed="false">
+<img src="/assets/edit-text/card-after.webp" decoding="async" width="1152" height="768" alt="">
+<span>Greeting card<small>Clara → Sophie</small>
+</span> <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M9 6l6 6-6 6"/> </svg>
+</button>
+<button data-view="2" aria-pressed="false">
+<img src="/assets/edit-text/cafe-after.webp" decoding="async" width="1152" height="768" alt="">
+<span>Café menu<small>Oat latte → Iced oat latte</small>
+</span> <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M9 6l6 6-6 6"/> </svg>
+</button>
+</div>
+</div>
+<div>
+<div id="et-compare" class="et-compare">
+<img src="/assets/edit-text/shop-after.webp" decoding="async" width="1152" height="768" alt="After · Coffee Studio">
+<img class="before" src="/assets/edit-text/shop-before.webp" decoding="async" width="1152" height="768" alt="Before · Coffee House">
+<b>Before</b>
+<b>After</b>
+<span>
+<strong> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M9 6l6 6-6 6"/> </svg> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M9 6l6 6-6 6"/> </svg>
+</strong>
+</span>
+<input aria-label="Reveal original image" type="range" min="0" max="100" value="46">
+</div>
+<div class="et-caption">
+<span id="et-caption">Same lettering, new shop name.</span>
+<button id="et-try" data-sample data-artwork="shop" data-sample-src="/assets/edit-text/shop-before.webp">Try this image <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</div>
+</div>
+<div class="fieldnote">
+<b> <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 18l5-5 3 3 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"/> </svg> What to look for</b>
+<p>When you edit text in an image, find a nearby detail that should stay still. Here it’s the trim around the sign, the flowers on the card, or the column of prices. Compare that detail on both sides of the divider. If that detail shifts, check your selection. Drag right to see the original, or left to see the finished example.</p>
+</div>
+</section>
+<div class="band">
+<section class="wrap space" id="how-it-works">
+<div class="center">
+<div class="kicker">Quick start</div>
+<h2>How to edit text in an image</h2>
+<p>Follow a single drink name from the original menu to the final download. You can generate all your changes together.</p>
+</div>
+<div class="et-steps">
+<article>
+<div class="drawing">
+<div class="pick">
+<img src="/assets/edit-text/cafe-before.webp" decoding="async" width="1152" height="768" alt="Oat latte selected on a menu">
+<b>
+</b> <svg viewBox="0 0 32 36" class="cursor"> <path d="M2 2L29 17 16 20 10 33Z" fill="#224dee" stroke="white" stroke-linejoin="round" stroke-width="2"/> </svg>
+</div>
+</div>
+<h3>
+<b>1</b>Select the text</h3>
+<p>Open a JPG, PNG, or WebP file in the editor. On this menu, select <b>Oat latte</b> and leave the price outside the box. If the scan misses a letter, use Manual select to draw around the full drink name.</p>
+</article>
+<article>
+<div class="drawing">
+<div class="mock">
+<small>Original text</small>
+<span>Oat latte</span>
+<small>New text</small>
+<div>
+<span>Iced oat latte<i>
+</i>
+</span>
+<b>Add +</b>
+</div>
+</div>
+</div>
+<h3>
+<b>2</b>Type your change</h3>
+<p>To edit text in an image with several similar lines, read the original against the photo. Correct any scan errors there, then type <b>Iced oat latte</b> in New text. Choose Add. If another drink has changed too, select that line and add it before you generate.</p>
+</article>
+<article>
+<div class="drawing">
+<div class="pick">
+<img src="/assets/edit-text/cafe-after.webp" decoding="async" width="1152" height="768" alt="Café menu with the new item Iced oat latte">
+<strong> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg> Download PNG</strong>
+</div>
+</div>
+<h3>
+<b>3</b>Compare and save</h3>
+<p>Compare the new line with Espresso below it. The first letters should line up, and you should still see a gap before <b>$4.50</b>. Pick the closest version and sign in to download a PNG or JPG.</p>
+</article>
+</div>
+<div class="center">
+<button class="link" data-sample data-artwork="cafe" data-sample-src="/assets/edit-text/cafe-before.webp">Try the café menu <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</div>
+</section>
+</div>
+<section class="wrap space" id="features">
+<div class="et-pair feature">
+<div class="exhibit">
+<div class="cardArt">
+<img src="/assets/edit-text/book-before.webp" decoding="async" width="1152" height="768" alt="Summer in gold type on a vintage cloth book cover" id="mountain">
+<span class="outlined">
+</span>
+</div>
+<div class="chips" id="mount">
+<button aria-pressed="true">Original</button>
+<button aria-pressed="false">Matched</button>
+</div>
+</div>
+<div class="description">
+<div class="kicker"> <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg> Font matching</div>
+<h2>Match the type on a book cover</h2>
+<p>Change <b>Summer</b> to <b>Autumn</b>. Both words have six letters, but the wide capital A and the two humps of the m take up space in different places. Switch between the covers and compare the lowercase u they share.</p>
+<p>To edit text in an image with a decorative title, start with the height of a matching letter. Use Type &amp; position to adjust the size, then look at the thin strokes. If the new u looks filled in, reduce the weight slightly.</p>
+<p>Keep the title centered between the gold corners. Adjust spacing last, leaving a little air on each side of the word.</p>
+<button class="link" data-sample data-artwork="book" data-sample-src="/assets/edit-text/book-before.webp">Try a different title <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</div>
+</div>
+<div class="et-pair feature flip">
+<div class="exhibit sea">
+<div class="cardArt">
+<img src="/assets/edit-text/trail-before.webp" decoding="async" width="1152" height="768" id="bay" alt="Pine Ridge lettering on a wooden trail sign">
+<span class="outlined">
+</span>
+</div>
+<div class="chips" id="et-repair">
+<button aria-pressed="true">Original</button>
+<button aria-pressed="false">Text removed</button>
+</div>
+</div>
+<div class="description">
+<div class="kicker"> <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/> </svg> Background repair</div>
+<h2>Follow the grain under the letters</h2>
+<p>Switch to <b>Text removed</b> and follow the dark grain across the sign. The knot on the right and both screw heads give you fixed points to compare. Look for an abrupt break where the letters used to be.</p>
+<p>When you edit text in an image with a textured background, check the bare surface first. In Selection &amp; mask, brush over any ink the scan missed. Erase parts of the mask that spill onto the screws or over the edge of the plank.</p>
+<p>Background repair estimates what was behind the letters. Fine grain can vary, so inspect the result at full size before adding a new destination.</p>
+<button id="toggleBay" class="link">See the background <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</div>
+</div>
+</section>
+<div class="band warm">
+<section class="wrap space" id="cases">
+<div class="center">
+<div class="kicker">Everyday edits</div>
+<h2>One detail changes. What stays?</h2>
+<p>Tap a photo to see the update. Each example shows how to edit text in an image while keeping the surrounding details in place.</p>
+</div>
+<div class="et-steps cases">
+<article>
+<button class="reveal" data-set="invite" aria-pressed="false" aria-label="Compare June 12 and June 19">
+<img src="/assets/edit-text/invite-before.webp" decoding="async" width="1152" height="768" alt="June 12">
+<img src="/assets/edit-text/invite-after.webp" decoding="async" width="1152" height="768" alt="June 19">
+<b>Before</b>
+<span> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/> </svg> <strong>Show after</strong>
+</span>
+</button>
+<h3>Change an event date</h3>
+<p>The party is a week later. Keep the heading and the time, then change the day from <b>June 12</b> to <b>June 19</b>. Look at the ribbon above the title. The center of the date should still sit directly beneath its knot.</p>
+<details class="note">
+<summary>Editing notes <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<h4>When to select the full date</h4>
+<p>To edit text in an image with a small date correction, try replacing just the final digit. Compare the new 9 with the 1 beside it. If they look like different fonts, put the full date in one selection.</p>
+<p>For an invitation you plan to print, read the date and time together one last time. Check the month against your calendar and view the design at the size of the finished card.</p>
+<button class="link" data-sample data-artwork="invite" data-sample-src="/assets/edit-text/invite-before.webp">Try this example <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</details>
+</article>
+<article>
+<button class="reveal" data-set="hours" aria-pressed="false" aria-label="Compare 8 AM – 6 PM and 9 AM – 5 PM">
+<img src="/assets/edit-text/hours-before.webp" decoding="async" width="1152" height="768" alt="8 AM – 6 PM">
+<img src="/assets/edit-text/hours-after.webp" decoding="async" width="1152" height="768" alt="9 AM – 5 PM">
+<b>Before</b>
+<span> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/> </svg> <strong>Show after</strong>
+</span>
+</button>
+<h3>Post new shop hours</h3>
+<p>A bakery now opens an hour later and closes an hour earlier. Replace the middle line with <b>9 AM – 5 PM</b>. Read the opening and closing times separately. The smaller line underneath should still say Monday to Friday.</p>
+<details class="note">
+<summary>Editing notes <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<h4>Keep a pair of times together</h4>
+<p>Select both times and the dash as a single line. If you edit text in an image for a shop listing, viewers may only see it on a small screen. Leave enough room to distinguish AM from PM.</p>
+<p>Compare the two ends of the line against the sign’s light border. If one end looks crowded, check that the text is centered before you reduce its size.</p>
+<button class="link" data-sample data-artwork="hours" data-sample-src="/assets/edit-text/hours-before.webp">Try this example <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</details>
+</article>
+<article>
+<button class="reveal" data-set="price" aria-pressed="false" aria-label="Compare $12 and $14">
+<img src="/assets/edit-text/price-before.webp" decoding="async" width="1152" height="768" alt="$12">
+<img src="/assets/edit-text/price-after.webp" decoding="async" width="1152" height="768" alt="$14">
+<b>Before</b>
+<span> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/> </svg> <strong>Show after</strong>
+</span>
+</button>
+<h3>Correct a lunch price</h3>
+<p>The lunch special has gone from <b>$12</b> to <b>$14</b>. Keep the chalk texture and the space above the ingredients. Compare the slant of the new 4 with the 1 beside it.</p>
+<details class="note">
+<summary>Editing notes <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<h4>Make the price easy to read</h4>
+<p>To edit text in an image of a chalkboard, pay attention to the soft edges left by the chalk. If the number looks too sharp next to the dish name, compare another font match before you add weight. Extra thickness can close the small opening in a 4.</p>
+<p>Check the board from a distance. The currency symbol should belong to the price, and the line of ingredients underneath should remain easy to read.</p>
+<button class="link" data-sample data-artwork="price" data-sample-src="/assets/edit-text/price-before.webp">Try this example <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</details>
+</article>
+</div>
+</section>
+</div>
+<section id="tips" class="wrap space">
+<div class="center">
+<div class="kicker">Editing guide</div>
+<h2>How to edit text in an image with <em>more control</em>
+</h2>
+</div>
+<div class="et-pair tips">
+<div>
+<details name="tip" open>
+<summary> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M4 8V4h13v4m-6.5-4v16m-4 0h6M15 16l5-5 2 2-5 5-3 1z"/> </svg>Read the last stroke<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<div class="guidecopy">
+<p>On the greeting card, follow the curve at the end of Clara. The last a reaches farther right than its main upright stroke. Include that fine exit line and the full loop of the capital C when you draw a selection.</p>
+<p>When you edit text in an image with connected handwriting, replacing the full name usually gives you a cleaner join. Give the new capital S enough room to curve beneath the line above.</p>
+<button class="link" data-sample data-artwork="card" data-sample-src="/assets/edit-text/card-before.webp">Personalize the card <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</button>
+</div>
+<figure class="zoom z0">
+<div>
+<img src="/assets/edit-text/card-before.webp" decoding="async" width="1152" height="768" alt="The fine stroke at the end of Clara">
+<span>
+</span>
+</div>
+<figcaption> <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg> The fine stroke at the end of Clara</figcaption>
+</figure>
+</details>
+<details name="tip" >
+<summary> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/> </svg>Protect the illustration<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<div class="guidecopy">
+<p>The fruit and leaves on the book cover sit close to the lettering. Start at the lower edge of the word and trace the mask around the letters. Make sure no part of a leaf is selected.</p>
+<p>When you edit text in an image with a printed border, zoom in on each corner. Erase the mask over the border before repairing the background.</p>
+</div>
+<figure class="zoom z1">
+<div>
+<img src="/assets/edit-text/book-after.webp" decoding="async" width="1152" height="768" alt="The space above the orange leaves">
+<span>
+</span>
+</div>
+<figcaption> <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg> The space above the orange leaves</figcaption>
+</figure>
+</details>
+<details name="tip" >
+<summary> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg>Compare letters the words share<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<div class="guidecopy">
+<p>Find the lowercase o in House and Studio. Check where the top of its curve sits relative to the rest of the shop name. A round letter can extend a little higher than a flat one.</p>
+<p>Use the unchanged word Coffee as a reference. Its two f strokes show how thick the uprights should be, even when the replacement has a different length.</p>
+</div>
+<figure class="zoom z2">
+<div>
+<img src="/assets/edit-text/shop-after.webp" decoding="async" width="1152" height="768" alt="The round o at the end of Studio">
+<span>
+</span>
+</div>
+<figcaption> <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg> The round o at the end of Studio</figcaption>
+</figure>
+</details>
+<details name="tip" >
+<summary> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/> </svg>Check the surrounding details<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M6 9l6 6 6-6"/> </svg>
+</summary>
+<div class="guidecopy">
+<p>Cover the new price for a moment. Can you still read the dish name above it and the line of ingredients below? Look for a shadow or a bright patch at the old edge of the number.</p>
+<p>When you edit text in an image for a menu, read it like a customer. Pair each price with its dish, then zoom out and check the full board again.</p>
+</div>
+<figure class="zoom z3">
+<div>
+<img src="/assets/edit-text/price-after.webp" decoding="async" width="1152" height="768" alt="The gap below the new price">
+<span>
+</span>
+</div>
+<figcaption> <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg> The gap below the new price</figcaption>
+</figure>
+</details>
+</div>
+</div>
+</section>
+<div class="band fixband">
+<section class="wrap space" id="fixes">
+<div class="center">
+<div class="kicker">Troubleshooting</div>
+<h2>What went wrong with the edit?</h2>
+<p>When you edit text in an image, a small selection error can look like a font problem. Check the original, the repaired surface, and the replacement in that order.</p>
+</div>
+<div class="tablefix">
+<div class="fixline labels">
+<b>What you see</b>
+<b>What to check</b>
+<b>What to try</b>
+</div>
+<div class="fixline">
+<h3> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 18l5-5 3 3 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"/> </svg>The scan missed a letter</h3>
+<p>
+<b>Check</b>Check the entire word against the photo. A highlight can stop short of a final stroke even when the spelling looks right.</p>
+<p>
+<b>Try</b>Use Manual select to include the missing stroke. If the box is complete and only the spelling is wrong, correct Original text before entering the replacement.</p>
+</div>
+<div class="fixline">
+<h3> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 16 8 4l5 12M5 12h6m10 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0m-1 3 2 2"/> </svg>The line looks squeezed</h3>
+<p>
+<b>Check</b>Compare the lowercase letters to a line above or below. Very narrow o shapes often mean the new phrase needs more space.</p>
+<p>
+<b>Try</b>Widen the box toward empty space. For the café menu, keep the left edge fixed and stop before the prices. Shorten the name if the gap disappears.</p>
+</div>
+<div class="fixline">
+<h3> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/> </svg>Part of the old word remains</h3>
+<p>
+<b>Check</b>Switch to Background view and look at the edges. A dot, a shadow, or a faint outline can survive outside a tight selection.</p>
+<p>
+<b>Try</b>Cover the leftover mark with the mask brush and generate again. If you see a repeated patch of wood or paper, pull the mask back toward the printed strokes.</p>
+</div>
+<div class="fixline">
+<h3> <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M3 5h18v12H3zM12 17v4m-5 0h10M7 9h10M7 13h5"/> </svg>The export looks soft</h3>
+<p>
+<b>Check</b>View the original file at the same size. If you can already see blocks around the letters, check for a higher resolution source.</p>
+<p>
+<b>Try</b>Start again from the largest copy you have. Save text-heavy graphics as PNG. For photographs, compare a JPG at the size you plan to share.</p>
+</div>
+</div>
+</section>
+</div>
+<section class="wrap space et-faq" id="faq">
+<div>
+<div class="kicker">FAQ</div>
+<h2>Frequently asked questions</h2>
+<a href="/how-to-edit-text-in-image" class="link">Read the editing guide <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+</div>
+<div>
+<details>
+<summary>Can I edit text in an image without the original file?<b>
+</b>
+</summary>
+<p>Yes. Open a JPG, PNG, or WebP image, then choose the text you want to change. The editor works with the visible pixels, so you can make a correction even if you no longer have the original design file. Start with the highest resolution copy you have.</p>
+</details>
+<details>
+<summary>How can I edit text in an image if the scan misses a word?<b>
+</b>
+</summary>
+<p>Choose Manual select and draw around the entire word. Include accents, dots, and descenders. If the original text field has a spelling mistake, correct it before typing the new wording. A clear, straight image usually gives a better starting point.</p>
+</details>
+<details>
+<summary>Why didn’t correcting Original text change the image?<b>
+</b>
+</summary>
+<p>Original text tells the editor what is already on the image. On the café menu, for example, a scan might read Oat latte as 0at latte. Fix the zero in Original text, then enter Iced oat latte in New text. Choose Add and generate the result to see the change.</p>
+</details>
+<details>
+<summary>How do I keep a price in the same place?<b>
+</b>
+</summary>
+<p>Select the item name without including the price. For a left-aligned menu, keep the first letter in place and let the extra words extend toward the price. On a centered menu, work out from the middle of the name. Leave enough space to see which price belongs to which drink.</p>
+</details>
+<details>
+<summary>Can I edit text in an image one letter at a time?<b>
+</b>
+</summary>
+<p>Yes, when the letter has space on both sides. Select it carefully and check for marks above or below it. For connected handwriting, replace the entire word. Cutting between joined strokes can leave a gap or a small hook where the letters used to meet.</p>
+</details>
+<details>
+<summary>Will the new text use the exact same font?<b>
+</b>
+</summary>
+<p>When you edit text in an image, the editor estimates a match from the visible letters. Very decorative fonts, logos, and handwriting may look different. Compare the available versions and adjust the size, weight, angle, or spacing if you need a closer fit.</p>
+</details>
+<details>
+<summary>Can I change several lines at once?<b>
+</b>
+</summary>
+<p>Yes. Choose Add after each change and generate all your edits together. Keep titles and dates in separate boxes.</p>
+</details>
+<details>
+<summary>What if the replacement is longer?<b>
+</b>
+</summary>
+<p>Try widening the selection where there is empty space. If the new wording runs into a price or a logo, reduce spacing slightly or use a shorter phrase. Check the letter height against nearby text before you make the entire line smaller.</p>
+</details>
+<details>
+<summary>Can I edit text in an image on my phone?<b>
+</b>
+</summary>
+<p>Yes. Choose an image from your photo library and tap a text area. Zoom in to refine small selections. Compare your result at the size people will see on their screen before you save it.</p>
+</details>
+<details>
+<summary>How are my images processed?<b>
+</b>
+</summary>
+<p>When cloud recognition is available, uploads go to Google Cloud Vision for text recognition. Choose Keep images local before uploading to scan in your browser. Samples stay on your device.</p>
+</details>
+<details>
+<summary>Which file should I use to edit text in an image?<b>
+</b>
+</summary>
+<p>Use the original image rather than a screenshot of it. A PNG works well for sharp lettering and charts. For a photo, start with a high-quality JPG. If text already looks blocky at normal size, enlarging the image alone won’t bring back the original strokes.</p>
+</details>
+<details>
+<summary>Is it free to edit text in an image?<b>
+</b>
+</summary>
+<p>You can try the editor for free. Sign in to download. A new account includes three trial credits. You can also download a watermarked copy. One credit unlocks up to four versions of the same edit without a watermark. See the pricing page for subscription plans and one-time credit packs.</p>
+</details>
+</div>
+</section>
+<section id="more" class="wrap space">
+<div class="line">
+<h2>Related tools</h2>
+<a href="/tools" class="link">All tools <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+</div>
+<p class="relatedintro">Choose the tool that fits your next change. You can edit text in an image one word at a time, clear an old label completely, or compare fonts before deciding what to keep.</p>
+<div class="et-steps related td-related">
+<a href="/replace-text-in-image">
+<img src="/assets/tool-replace-text-in-image.webp" decoding="async" width="540" height="298" alt="">Replace text in an image<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+<a href="/remove-text-from-image">
+<img src="/assets/tool-remove-text-from-image.webp" decoding="async" width="540" height="298" alt="">Remove text from an image<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+<a href="/match-font-in-image">
+<img src="/assets/tool-match-font-in-image.webp" decoding="async" width="540" height="298" alt="">Match a font in an image<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+<a href="/edit-price-in-image">
+<img src="/assets/tool-edit-price-in-image.webp" decoding="async" width="540" height="298" alt="">Edit a price in an image<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M5 12h14m-6-6 6 6-6 6"/> </svg>
+</a>
+</div>
+</section>
+<div class="wrap end">
+<img src="/assets/edit-text/shop-before.webp" decoding="async" width="1152" height="768" alt="">
+<img src="/assets/edit-text/invite-after.webp" decoding="async" width="1152" height="768" alt="">
+<h2>Ready to edit text in an <em>image?</em>
+</h2>
+<button class="blue upload"> <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"> <path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/> </svg> Upload image</button>
+</div>
+</div>
