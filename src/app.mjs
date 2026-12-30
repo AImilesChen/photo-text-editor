@@ -343,7 +343,6 @@ function add(){
  overlay.focus({preventScroll:true})
  id('viewport').scrollIntoView({block:'nearest'})
 }
-let ignoreLength=false
 function queueChange(){
  const b=current()
  if(!b||!changed(b)||busy)return
@@ -355,20 +354,7 @@ function queueChange(){
  id('generate').scrollIntoView({block:'nearest'})
  id('generate').focus({preventScroll:true})
 }
-action('add',()=>{
- const b=current()
- if(!b||!changed(b)||busy)return
- if(ignoreLength||b.erase||!b.text.trim()||Array.from(b.text.trim()).length===Array.from(b.value.trim()).length)return queueChange()
- say('Check text length','The new text has a different length. Letter spacing or size may change.')
- const body=id('dialogbody')
- const label=document.createElement('label'),check=document.createElement('input')
- check.type='checkbox';label.append(check,' Skip this warning for this session')
- const ok=document.createElement('button'),back=document.createElement('button')
- ok.id='confirm-add';ok.className='btn primary w-full';ok.textContent='Add anyway'
- ok.onclick=()=>{ignoreLength=check.checked;dialog.close();queueChange()}
- back.className='review-area';back.textContent='Back to edit';back.onclick=()=>{dialog.close();editSelected()}
- body.append(label,ok,back)
-})
+action('add',queueChange)
 action('deselect',()=>{
  const b=current()
  if(!b)return
@@ -541,18 +527,29 @@ function preview(){
  id('name').textContent=ready?'Preview':'Image'
 }
 id('repair').onchange=preview
+function fitHint(b){
+ if(b.erase||!b.value.trim())return ''
+ // Use the same measured font sizes as the renderer. A slanted line's
+ // selection can be much taller than the lettering it contains.
+ const {size,fit}=layout(ctx,b)
+ if(size>fit*1.01)return 'Text may extend outside the selection. Reduce the size or enlarge the box.'
+ // Avoid warning about small print that was already small in the source.
+ if(size<8&&(!b.text.trim()||size<layout(ctx,{...b,value:b.text}).size*.9))
+  return 'The text may be hard to read at this size. Try a larger selection.'
+ return ''
+}
 function feedback(){
  preview()
  const b=current()
  if(!b)return
- const lines=layout(ctx,b).parts.length
  id('flow-note').textContent=({rtl:'Right to left',ltr:'Left to right',vertical:'Vertical lettering',reverse:'Right-first Han lettering'})[direction(b)]+'. Check the preview. Fonts depend on this device.'
  id('solid').options[0].disabled=!detected(b)
  if(b.solid===2&&!detected(b)){b.solid=0;id('solid').value='0'}
- id('fit').textContent=b.value.trim()&&((b.text.trim()&&Array.from(b.value.trim()).length>Array.from(b.text.trim()).length)||layout(ctx,b).fit<b.h/lines*.73||b.size>105)?'Check the fit. Try a shorter line or adjust the box.':''
+ id('fit').textContent=fitHint(b)
  id('areas').options[active].textContent=title(b,active)
  renderChanges()
- id('letter-count').textContent=b.text&&!b.erase?Array.from(b.value).length+' / '+Array.from(b.text).length:''
+ const count=Array.from(b.value).length
+ id('letter-count').textContent=count&&!b.erase?count+(count===1?' char':' chars'):''
  notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b))
 }
 function resetSuggestions(){

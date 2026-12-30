@@ -53,7 +53,7 @@ await p.setViewportSize({width:1366,height:900})
 const submitChanges=async()=>{
  if(await p.isVisible('#add')){
   await p.click('#add')
-  if(await p.isVisible('#confirm-add'))await p.click('#confirm-add')
+  assert.equal(await p.locator('dialog[open]').count(),0)
  }
  await p.click('#generate')
 }
@@ -178,11 +178,13 @@ await p.route('**/api/ocr',route=>route.fulfill({json:{lines:[{x:345,y:210,w:190
 await select()
 assert.equal(await p.innerText('#confidence'),'Check spelling')
 await p.fill('#replace','Test')
-await p.click('#add');await p.click('#confirm-add')
+await p.click('#add')
+assert.equal(await p.locator('dialog[open]').count(),0)
 assert.equal(await p.locator('#change-rows img').count(),0)
 await p.click('#change-rows button:first-child');await p.fill('#original','Lernon')
 await p.click('#add');await shot('mobile-review')
-await p.click('#confirm-add');await p.click('#change-rows button:first-child')
+assert.equal(await p.locator('dialog[open]').count(),0)
+await p.click('#change-rows button:first-child')
 assert.equal(await p.inputValue('#replace'),'Test')
 await submitChanges();await p.locator('.result-thumb').first().click({timeout:90000});await p.waitForSelector('#result:visible')
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)

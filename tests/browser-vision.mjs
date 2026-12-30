@@ -9,7 +9,8 @@ try{
   const errors=[]
   page.setDefaultTimeout(18000)
   page.on('pageerror',e=>errors.push(e.message))
-  let calls=0,limit=false,models=0
+  let calls=0,limit=false,models=0,poster=false
+  const heading='STUDIO 08 × ARCHIVE COLLECTION'
   await page.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url())
    if(u.origin!==base){errors.push('external');return route.abort()}
@@ -22,6 +23,9 @@ try{
     assert.equal(req.headers()['content-type'],'image/jpeg')
     if(limit)return route.fulfill({status:429,json:{error:'limit'}})
     const [w,h]=await page.locator('#image').evaluate(el=>[el.width,el.height])
+    if(poster)return route.fulfill({json:{width:w,height:h,words:[
+     {text:heading,x:386,y:164,w:830,h:107,angle:-5}
+    ]}})
     return route.fulfill({json:{width:w,height:h,words:[{text:'TEXT',x:10,y:30,w:100,h:30,angle:0},{text:'BOX',x:120,y:30,w:80,h:30,angle:0}]}})
    }
    if(req.method()!=='GET'){errors.push('unexpected');return route.abort()}
@@ -65,17 +69,48 @@ try{
    }
    await page.click('#clear')
   }
+  // Reproduce the inclined poster heading without sending a real OCR request.
+  poster=true
+  assert.ok((await upload('choose','examples/home/sale-before.webp')).includes(heading))
+  await page.click('#edit-scan')
+  await page.selectOption('#areas','0')
+  assert.equal(await page.inputValue('#original'),heading)
+  for(const text of [heading,'i'.repeat(33),'hello every body']){
+   await page.fill('#replace',text)
+   assert.equal(await page.textContent('#fit'),'')
+  }
+  assert.equal(await page.textContent('#letter-count'),'16 chars')
+  await page.click('#add')
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  assert.equal(await page.innerText('#change-rows span'),'→ hello every body')
+  await page.click('#change-rows button:first-child')
+  await page.fill('#replace','W'.repeat(400))
+  assert.match(await page.textContent('#fit'),/hard to read/)
+  await page.click('#add')
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  await page.click('#change-rows button:first-child')
+  await page.fill('#replace','hello every body')
+  assert.equal(await page.textContent('#fit'),'')
+  await page.locator('#size').evaluate(el=>{
+   el.value='140'
+   el.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+  assert.match(await page.textContent('#fit'),/outside the selection/)
+  assert.ok(await page.isEnabled('#add'))
+  await page.click('#clear')
+  poster=false
+  assert.equal(calls,4)
   await page.locator('#scan-notice-0 button').click()
   await page.reload()
   await ready()
   assert.match(await page.locator('#scan-notice-0').textContent(),/this device/)
   assert.match(await upload(),/Save draft/)
-  assert.equal(calls,3)
+  assert.equal(calls,4)
   await page.click('#clear')
   await page.locator('#scan-notice-0 button').click()
   limit=true
   assert.match(await upload(),/Save draft/)
-  assert.equal(calls,4)
+  assert.equal(calls,5)
   assert.ok(await page.isHidden('#scan-notice-0'))
   if(width===1366){
    await page.click('#clear')
@@ -89,7 +124,7 @@ try{
     await area.click({position})
     assert.equal(await page.inputValue('#original'),expected)
    }
-   assert.equal(calls,4)
+   assert.equal(calls,5)
   }
   assert.deepEqual(errors,[])
   console.log(width,'automatic picker/drop/paste, no dialog or model downloads on success, local retry and opt-out, quota fallback passed')
