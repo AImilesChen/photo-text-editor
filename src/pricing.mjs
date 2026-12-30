@@ -135,8 +135,10 @@ if(typeof document!=='undefined'){
   }
  }
  manage.onclick=()=>go(manage,'portal',{})
- $('.hamb').onclick=()=>$('.hamb').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
- $('#nav').onclick=()=>{$('#nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded','false')}
+ if(!document.getElementById('site-head')){
+  $('.hamb').onclick=()=>$('.hamb').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
+  $('#nav').onclick=()=>{$('#nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded','false')}
+ }
 
  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{
   const i=+btn.dataset.view

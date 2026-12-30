@@ -6,6 +6,7 @@ import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
 import {directory,specialty} from './tool-catalog.mjs'
 import {additions,toolPage,optimize,directoryPage,thumbnails} from './tool-pages.mjs'
+import {navigation} from './navigation.mjs'
 import {planView} from '../src/pricing.mjs'
 import {home} from './homepage.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
@@ -13,6 +14,7 @@ const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slic
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
+ if(name.endsWith('.html'))data=navigation(data,files,name)
  if(name.endsWith('.html')&&data.includes('href="/tools"'))data=data.replace('</head>','<link rel="stylesheet" href="/assets/tool-directory.css?v='+files['assets/tool-directory.css'].slice(0,12)+'"></head>')
  if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/(google|home)\.(mjs|css)"/g,(_,asset,ext)=>'/assets/'+asset+'.'+ext+'?v='+files['assets/'+asset+'.'+ext].slice(0,12)+'"')
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
@@ -42,7 +44,7 @@ for(const d of ['ocr','assets/fonts','assets']){
 // Remove the previous build's generated callback asset before checking the allowlist.
 const obsolete=out+'assets/auth-result.mjs'
 if(fs.existsSync(obsolete))fs.unlinkSync(obsolete)
-for(const asset of ['google.css','billing-client.mjs','member.css','tool-directory.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+for(const asset of ['navigation.css','navigation.mjs','google.css','billing-client.mjs','member.css','tool-directory.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'

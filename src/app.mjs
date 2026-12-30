@@ -20,8 +20,10 @@ function say(title,message){
  if(!dialog.open)dialog.showModal()
 }
 $('.close').onclick=()=>dialog.close()
-$('.hamb').onclick=e=>e.currentTarget.setAttribute('aria-expanded',id('nav').classList.toggle('open'))
-on('nav a',()=>{id('nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded',false)})
+if(!document.getElementById('site-head')){
+ $('.hamb').onclick=e=>e.currentTarget.setAttribute('aria-expanded',id('nav').classList.toggle('open'))
+ on('nav a',()=>{id('nav').classList.remove('open');$('.hamb').setAttribute('aria-expanded',false)})
+}
 on('[data-info]',n=>say(...({
  privacy:['Local processing','The browser displays your image. Text detection runs in your browser or on the local server on this computer. Optional LaMa repair runs on the same computer. The app keeps images in memory only. Clear the image or close the tab to discard the draft. No third-party requests or analytics.'],
  usage:['Use your own images','Edit only images you have permission to use. Remove sensitive details. Do not alter identity documents, financial records, medical certificates or proof of payment.'],

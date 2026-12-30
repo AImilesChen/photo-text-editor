@@ -122,11 +122,7 @@ export function optimize(html,path){
   page.mainEntity={'@type':'ItemList',itemListElement:tools.map((t,i)=>({'@type':'ListItem',position:i+1,name:t.name,url:root+t.path}))}
  }else if(path!=='/pricing')page.mainEntity={'@type':'WebApplication','@id':root+'/#editor',url:root+'/',name:'Photo Text Editor',applicationCategory:'MultimediaApplication',operatingSystem:'Any',browserRequirements:'JavaScript and Canvas',offers:{'@type':'Offer',price:0,priceCurrency:'USD'}}
  if(path!=='/')page.breadcrumb={'@type':'BreadcrumbList',itemListElement:['Photo Text Editor',html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1].replace(/<[^>]*>/g,'').replaceAll('&amp;','&')].map((name,i)=>({'@type':'ListItem',position:i+1,name,item:i?url:root+'/'}))}
- const nav='<a href="/tools"'+(path==='/tools'?' aria-current="page"':'')+'>Tools</a>'
- html=html.replace('<nav id="nav">','<nav id="nav">'+nav)
  if(path==='/')html=html.replace('<div id="pv">',shortcuts()+'<div id="pv">')
- const links='<a class="plain" href="/tools">All tools</a><a class="plain" href="/remove-text-from-image">Remove text</a><a class="plain" href="/translate-text-in-image">Place a translation</a>'
  return html.replace(/<script type="application\/ld\+json">.*?<\/script>/,`<script type="application/ld+json">${JSON.stringify(page).replaceAll('<','\\u003c')}</script>`)
- .replace('<div><b>Tools</b>','<div><b>Tools</b>'+links)
  .replace('</head>',`<meta property="og:url" content="${url}"><meta property="og:site_name" content="Photo Text Editor"><meta name="twitter:title" content="${title.replaceAll('&','&amp;')}"><meta name="twitter:description" content="${description.replaceAll('&','&amp;')}"></head>`)
 }

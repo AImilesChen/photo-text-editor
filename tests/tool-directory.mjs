@@ -22,6 +22,7 @@ try{
  })
  await page.goto(base+'/')
  assert.equal(await page.locator('.td-quick a').count(),5)
+ await page.click('[aria-controls="sn-tools"]')
  await page.click('#nav a[href="/tools"]')
  await page.waitForURL(base+'/tools')
  const paths=await page.locator('.td-card').evaluateAll(cards=>cards.map(el=>el.pathname))
