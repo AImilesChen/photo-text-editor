@@ -1,7 +1,7 @@
 // This key is scoped to one image. Preserve region order for sequential Quick fills.
 export function repairKey(method,changes){
- return JSON.stringify([method,changes.map(({x,y,w,h,solid,grow,brush,runs,bounds,display})=>
-  [x,y,w,h,solid,grow,brush,solid===2?[bounds,runs]:null,display&&[display,bounds]])])
+ return JSON.stringify([method,changes.map(({x,y,w,h,solid,grow,brush,runs,bounds,display,sourceColor,sourceAngle,effect,texture,surface,inkHeight,inkWidth,caption,tube})=>
+  [x,y,w,h,solid,grow,brush,solid===2?[bounds,runs,sourceColor,sourceAngle,effect,texture,surface,inkHeight,inkWidth,!!caption,!!tube]:null,display&&[display,bounds]])])
 }
 export const changed=b=>b.erase===true||!!b.value.trim()
 export function uncertain(items){

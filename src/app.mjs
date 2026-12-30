@@ -562,7 +562,7 @@ function paint(){
 }
 function item(b){
  if(b.runs)b.sourceColor=b.color
- return {...b,scannedText:b.text||'',text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.grow??(b.runs?(b.texture>38&&!b.surface&&b.effect==='plain'?Math.min(4,Math.floor(b.h*.025)):0):1),brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
+ return {...b,sourceAngle:b.angle||0,scannedText:b.text||'',text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.grow??(b.runs?(b.texture>38&&!b.surface&&b.effect==='plain'?Math.min(4,Math.floor(b.h*.025)):0):1),brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
 }
 function focusBox(b){
  if(!b){message('Draw a slightly larger box.');return}

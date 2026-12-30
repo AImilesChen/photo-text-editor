@@ -25,7 +25,7 @@ function cosine(a,b){
 // include varying amounts of paper and empty corners after rotation.
 export function inkFrame(b,image){
  if(b.effect!=='plain'||b.caption||b.display||b.w<b.h||Math.abs(b.angle)>35||
-    !b.text||b.text.length>60||!/[A-Za-z0-9]/.test(b.text))return
+    !b.text||b.text.length>60||!/[\p{L}\p{N}]/u.test(b.text))return
  const value=parseInt(b.color.slice(1),16),r=value>>16,g=value>>8&255,blue=value&255
  const rad=b.angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),d=image.data
  const step=Math.max(1,Math.ceil(Math.sqrt(b.w*b.h/160000)))
@@ -34,6 +34,9 @@ export function inkFrame(b,image){
   const i=4*((b.y+y)*image.width+b.x+x)
   if(d[i+3]<128||Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-blue))>62)continue
   const dx=x+.5-b.w/2,dy=y+.5-b.h/2
+  // A painted frame may share the lettering colour. Exclude it using
+  // the independent baseline height from the detected strokes.
+  if(b.inkHeight&&b.inkHeight<b.h*.86&&Math.abs(dy*c-dx*s)>b.inkHeight*.52)continue
   us.push(dx*c+dy*s);vs.push(dy*c-dx*s)
  }
  if(us.length<40||us.length*step*step>b.w*b.h*.72)return
@@ -46,7 +49,7 @@ export function inkFrame(b,image){
  const [u,w]=span(us),[v,h]=span(vs)
  const fill=us.length*step*step/(w*h)
  if(h<10||w<b.w*.5||h<b.h*.2||fill<.055||fill>.77)return
- return {w,h,dx:u*c-v*s,dy:v*c+u*s}
+ return {w,h,dx:u*c-v*s,dy:v*c+u*s,fill}
 }
 
 function reference(b,image){
@@ -76,6 +79,19 @@ function reference(b,image){
  }
  return {...profile(values),aspect:dx/dy}
 }
+// Compare local stroke thickness separately from the amount of whitespace.
+ // Count horizontal and vertical runs after binarizing the normalized ink.
+function strokes(values){
+ let runs=0,mass=0
+ for(let i=0;i<values.length;i++){
+  if(values[i]<.5)continue
+  mass++
+  if(i%W===0||values[i-1]<.5)runs++
+  if(i<W||values[i-W]<.5)runs++
+ }
+ return mass/Math.max(1,runs)
+}
+
 function rank(ctx,text,target,font,weight,tracking){
  ctx.resetTransform();ctx.clearRect(0,0,W,H)
  ctx.font=weight+' 100px "'+font+'", sans-serif'
@@ -93,9 +109,27 @@ function rank(ctx,text,target,font,weight,tracking){
  const data=ctx.getImageData(0,0,W,H).data,map=new Float32Array(W*H)
  for(let j=0;j<map.length;j++)map[j]=data[j*4+3]/255
  const a=profile(map)
+ const thickness=Math.abs(Math.log((strokes(map)+.5)/(target.thickness+.5)))
  const score=cosine(target.values,a.values)*.56+cosine(target.cols,a.cols)*.22+cosine(target.rows,a.rows)*.22-
-    Math.abs(Math.log(w/h/target.aspect))*.18-Math.abs(a.mass-target.mass)/map.length*.72-Math.abs(tracking)*.0006
+    Math.abs(Math.log(w/h/target.aspect))*.18-Math.abs(a.mass-target.mass)/map.length*.72-Math.abs(tracking)*.0006-Math.min(1,thickness)*.13
  return {font,weight,tracking,score}
+}
+// Some platforms substitute the same face for several system names.
+ // Check against two different fallbacks before scoring an optional font.
+function installed(ctx,family,text){
+ const width=(name,base)=>{
+  ctx.font='100px '+(name?'"'+name+'", ':'')+base
+  return ctx.measureText(text+'3Wi').width
+ }
+ return ['serif','monospace'].some(base=>Math.abs(width(family,base)-width('',base))>.1)
+}
+function scriptFaces(text){
+ if(/\p{Script=Thai}/u.test(text))return ['Leelawadee UI','Tahoma']
+ if(/\p{Script=Cyrillic}/u.test(text))return ['Arial','Verdana','Impact','Georgia','Arial Black','Times New Roman']
+ if(/\p{Script=Arabic}/u.test(text))return ['Amiri','Arial','Tahoma']
+ if(/\p{Script=Hangul}/u.test(text))return ['Malgun Gothic','Gulim']
+ if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return ['Yu Gothic','Meiryo']
+ if(/\p{Script=Han}/u.test(text))return ['KaiTi','Microsoft YaHei','SimHei','SimSun','Yu Gothic']
 }
 export function matchFont(b,image){
  const text=b.text.trim()
@@ -103,39 +137,51 @@ export function matchFont(b,image){
  if(b.tube)return pick(['Segoe Script','Great Vibes','Caveat'])
  if(!text||text.length>60)return []
  if(b.effect==='arch')return pick(['Georgia','Lora','Times New Roman'],'700')
- if(/\p{Script=Thai}/u.test(text))return pick(['Leelawadee UI','Tahoma'],'600')
- if(/\p{Script=Cyrillic}/u.test(text))return pick(['Arial','Verdana'],'700')
- if(/\p{Script=Arabic}/u.test(text))return pick(['Amiri','Arial'])
- if(/\p{Script=Hangul}/u.test(text))return pick(['Malgun Gothic','Yu Gothic'],b.density>.26?'700':'400')
- if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return pick(['Yu Gothic','KaiTi'],'600')
- if(/\p{Script=Han}/u.test(text))return pick(['KaiTi','Yu Gothic'],'600')
- if(b.script&&(!b.frame||b.refined))return pick(['Great Vibes','Segoe Script','Caveat'])
- if(b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
- if(b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
- if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\p{S}\s]+$/u.test(text)||b.w<b.h)return []
+ const local=scriptFaces(text)
+ if(local&&(b.w<b.h||!b.frame||typeof document==='undefined')){
+  return pick(local,b.density>.26?'700':'400')
+ }
+ if(!local&&b.script&&(!b.frame||b.refined))return pick(['Great Vibes','Segoe Script','Caveat'])
+ if(!local&&b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
+ if(!local&&b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
+ if(!local&&!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\p{S}\s]+$/u.test(text)||b.w<b.h)return []
  const canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  const target=reference(b,image)
- if(target.mass<100)return []
+ if(target.mass<100)return local?pick(local):[]
+ target.thickness=strokes(target.values)
+ ctx.textAlign='left'
+ ctx.direction=/\p{Script=Arabic}/u.test(text)?'rtl':'ltr'
  const caps=/[A-Z]/.test(text)&&text===text.toUpperCase()
  const trials=[]
+ // All-caps signage is usually upright. Permit script only when
+ // the reference word is a much closer visual match than any print face.
+ const scriptFonts=new Set(['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'])
  const sample=text.replace(/\s+/gu,' ')
- for(const family of ['DM Sans','Barlow','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
-  if(caps&&!b.script&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
-  if(!caps&&family==='Bebas Neue'||family==='Amiri')continue
+ const joined=/[\p{Script=Thai}\p{Script=Arabic}\p{M}]/u.test(text)
+ const candidates=local||['DM Sans','Barlow','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra,'Impact','Arial Black','Tahoma']
+ for(const family of candidates){
+  if((local&&family!==local[0]||['Impact','Arial Black','Tahoma'].includes(family))&&!installed(ctx,family,sample))continue
+  if(!caps&&family==='Bebas Neue'||!local&&family==='Amiri')continue
   const weights=family==='DM Sans'?['400','500','600','700','750','800','850','900','950']:
    family==='Barlow'?['800']:extra.includes(family)?['400']:['400','700']
   for(const weight of weights){
-   const candidate=rank(ctx,sample,target,family,weight)
+   const candidate=rank(ctx,sample,target,family,weight,joined?0:undefined)
    trials.push(candidate)
    if(Math.abs(candidate.tracking)>2)trials.push(rank(ctx,sample,target,family,weight,0))
   }
  }
  const best=()=>trials.sort((a,b)=>b.score-a.score).filter((r,i,all)=>all.findIndex(q=>q.font===r.font)===i).slice(0,3)
- for(const t of best())for(const step of [-3,-1,1,3]){
+ if(!joined)for(const t of best())for(const step of [-3,-1,1,3]){
   const spacing=t.tracking+step
   if(spacing>=-8)trials.push(rank(ctx,sample,target,t.font,t.weight,spacing))
+ }
+ if(caps&&!b.script){
+  const leading=best()[0]
+  const print=trials.filter(t=>!scriptFonts.has(t.font))
+  if(!scriptFonts.has(leading?.font)||leading.score<.8||leading.score<print[0]?.score+.075)
+   return print.filter((r,i,all)=>all.findIndex(q=>q.font===r.font)===i).slice(0,3)
  }
  return best()
 }

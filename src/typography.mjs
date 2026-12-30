@@ -8,6 +8,7 @@ export function direction(b){
  if(b.flow && b.flow!=='auto')return b.flow
  const s=b.value.trim()||b.text||''
  if(arabic.test(s))return 'rtl'
+ if(b.h>2.6*b.w&&/^[A-Z0-9]{3,12}$/.test(b.text||'')&&/^[A-Za-z0-9]{2,16}$/.test(s))return 'vertical'
  if(east.test(s)&&b.h>1.5*b.w&&!s.includes('\n'))return 'vertical'
  return 'ltr'
 }
@@ -125,6 +126,8 @@ export function suggest(b,image,force=false){
   }
   b.frame=inkFrame(b,image)
   b.sourceHeight=b.caption?.h||b.frame?.h||originalHeight(b,image)
+  if(b.inkHeight&&b.sourceHeight>b.inkHeight*1.1&&east.test(b.text))
+   b.sourceHeight=b.inkHeight
   if(b.sourceHeight&&!b.runs)b.inkHeight=b.sourceHeight
   if(!force&&b.sourceHeight&&b.runs)b.size=100
  }
@@ -170,7 +173,8 @@ export function layout(ctx,b){
  ctx.font=font(100)
  ctx.letterSpacing=(b.tracking||0)+'px'
  ctx.textAlign='center'
- const cap=Math.max(1,ctx.measureText(/[A-Za-z]/.test(b.value)?'Hh':parts[0]).actualBoundingBoxAscent)
+ const probe=ctx.measureText(/[A-Za-z]/.test(b.value)?'Hh':parts[0])
+ const cap=Math.max(1,probe.actualBoundingBoxAscent+(mode==='rtl'||east.test(b.value)?probe.actualBoundingBoxDescent:0))
  const metrics=parts.map(s=>ctx.measureText(s))
  let inkW=Math.max(1,...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight))
  const inkH=Math.max(68,...metrics.map(m=>m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
@@ -197,7 +201,20 @@ export function layout(ctx,b){
    inkW=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
   }
  }
- const fit=Math.min((display?118:label||frame?106:100)*w/inkW,heightFit)
+ // Allow modest horizontal compression before reducing a matched
+ // type size. A shorter line keeps its natural width and original height.
+ const matched=frame&&parts.length===1&&!stack&&mode==='ltr'&&!display&&!label
+ if(matched&&tracking>0&&tracking===b.variants?.[0]?.tracking&&chars(parts[0]).length>1){
+  const excess=inkW-100*w/heightFit
+  if(excess>0){
+   tracking=Math.max(0,tracking-excess/(chars(parts[0]).length-1))
+   ctx.letterSpacing=tracking+'px'
+   const m=ctx.measureText(parts[0])
+   inkW=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
+  }
+ }
+ const widthLimit=matched?120:display?118:label||frame?106:100
+ const fit=Math.min(widthLimit*w/inkW,heightFit)
  const size=b.renderSize??Math.max(1,fit*b.size/100)
  const scaleX=b.renderSize||display||label||frame?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()

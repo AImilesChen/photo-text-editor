@@ -76,9 +76,9 @@ function includeLayers(image,b,{x,y,w,h,m},style){
  // detected strip. Leave gradients, lights and user-drawn masks alone.
 function includeBrightInk(image,b,x,y,w,m){
  if(b.effect!=='plain'&&b.effect!=='chalk'||b.surface||b.w<150||b.h<65||
-    b.w<b.h*1.25||b.w*b.h>600000||Math.abs(b.angle)>25)return
+    b.w<b.h*1.25||b.w*b.h>600000||Math.abs(b.sourceAngle||0)>25)return
  const {width:W,data}=image
- const angle=(b.angle||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ const angle=(b.sourceAngle||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
  const read=(i,j)=>{
   const p=4*((b.y+j)*W+b.x+i)
   return (data[p]*77+data[p+1]*150+data[p+2]*29)>>8
@@ -93,8 +93,8 @@ function includeBrightInk(image,b,x,y,w,m){
   for(let k=0;k<256;k++)if((sum+=bins[k])>=count*q)return k
  }
  const mid=quantile(.5),high=quantile(.95)
- if(mid>78||quantile(.68)-quantile(.1)>30||high-mid<66||high>215)return
- const threshold=mid+Math.max(38,(high-mid)*.5)
+ if(mid>82||quantile(.58)-quantile(.12)>31||high-mid<58||high>215)return
+ const threshold=mid+Math.max(32,(high-mid)*.42)
  const extra=[]
  let covered=0
  for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++){
@@ -105,6 +105,50 @@ function includeBrightInk(image,b,x,y,w,m){
  }
  if(extra.length<.009*b.w*b.h||extra.length>covered*.95)return
  for(const q of extra)m[q]=1
+}
+
+// Repair disconnected portions of a letter only if they match the
+ // sampled face and form a substantial stroke in the same baseline band.
+function completeStrokes(image,b,x,y,w,h,m){
+ if(!b.sourceColor||b.surface||b.tube||b.effect==='arch'||b.h<40||
+    b.w<b.h*1.3||w*h>750000||b.texture<25||b.caption)return
+ const {data,width}=image,ink=parseInt(b.sourceColor.slice(1),16)
+ const r=ink>>16,g=ink>>8&255,blue=ink&255
+ const rad=(b.sourceAngle||0)*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad)
+ const height=Math.min(b.h,b.inkHeight||b.h)
+ const mask=new Uint8Array(w*h),queue=new Int32Array(w*h)
+ const range=Math.min(54,32+Math.max(r,g,blue)*.08)
+ let extra=0
+ const centreX=b.x+b.w/2-x,centreY=b.y+b.h/2-y
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const dx=i-centreX,dy=j-centreY
+  if(Math.abs(dy*c-dx*s)>height*.57||Math.abs(dx*c+dy*s)>(b.inkWidth||b.w)*.52)continue
+  const k=j*w+i,p=4*((y+j)*width+x+i)
+  if(data[p+3]<200)continue
+  if(Math.max(Math.abs(data[p]-r),Math.abs(data[p+1]-g),Math.abs(data[p+2]-blue))>range)continue
+  mask[k]=1
+  if(!m[k])extra++
+ }
+ if(extra<.003*b.w*b.h||extra>.4*b.w*b.h)return
+ for(let a=0;a<mask.length;a++){
+  if(!mask[a])continue
+  let n=1,known=0,lo=Infinity,hi=-Infinity
+  mask[a]=0;queue[0]=a
+  for(let t=0;t<n;t++){
+   const k=queue[t],i=k%w,j=Math.floor(k/w)
+   const v=(j-centreY)*c-(i-centreX)*s
+   lo=Math.min(lo,v);hi=Math.max(hi,v)
+   known+=m[k]
+   for(let v=Math.max(0,j-1);v<=Math.min(h-1,j+1);v++)
+    for(let u=Math.max(0,i-1);u<=Math.min(w-1,i+1);u++){
+     const q=v*w+u
+     if(mask[q]){mask[q]=0;queue[n++]=q}
+    }
+  }
+  if(n<14||n>height*b.w*.42||hi-lo<height*.12)continue
+  if(!known&&(hi-lo<height*.48||lo>0||hi<0))continue
+  for(let t=0;t<n;t++)m[queue[t]]=1
+ }
 }
 
 export function maskFor(image,b){
@@ -118,6 +162,7 @@ export function maskFor(image,b){
    for(let k=b.runs[q];k<b.runs[q+1];k++)m[(b.y-y+Math.floor(k/b.w))*w+b.x-x+k%b.w]=1
   }
   includeBrightInk(image,b,x,y,w,m)
+  completeStrokes(image,b,x,y,w,h,m)
  }else{
  const {dist,threshold}=sample(image,b)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -223,6 +268,22 @@ export function restore(image,patch){
   if(tone&&t<3)value=tone[t]*(.99-.18*j/h)+value*.10
   data[off(i,j)+t]=Math.round(value)
  }
+ }
+ // Suppress long horizontal/vertical streaks by relaxing the
+ // interpolated interior against its surrounding known pixels. Keep
+ // aligned grain, reconstructed panels and the alpha channel intact.
+ if(patch.photo&&!panel&&Math.abs(grain)<.52&&w*h<850000&&Math.min(w,h)>38){
+  for(const step of [4,2,1]){
+   for(let pass=0;pass<2;pass++){
+    for(let j=step;j<h-step;j++)for(let i=step;i<w-step;i++){
+     const u=pass?w-1-i:i,v=pass?h-1-j:j
+     if(!m[v*w+u])continue
+     const p=off(u,v),a=4*step,b=a*W
+     for(let k=p;k<p+3;k++)
+      data[k]=(data[k]*2+data[k-a]+data[k+a]+data[k-b]+data[k+b])/6
+    }
+   }
+  }
  }
  // Smooth interpolation seams inside the mask only. Avoid bleeding across its boundary.
  const radius=Math.min(patch.photo?6:12,Math.floor(Math.min(w,h)/14))

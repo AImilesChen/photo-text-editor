@@ -44,7 +44,12 @@ export function layouts(changes,measure){
    continue
   }
   const weight=+b.weight>=600?'400':'700'
-  versions[1].push(value!==b.value?{...base,value}:{...base,weight})
+  const variant=value!==b.value?{...base,value}:{...base,weight}
+  if(!b.display&&!b.caption&&b.frame){
+   const next=measure(variant)
+   variant.renderSize=Math.min(size*cap/next.cap,1.22*b.size/100*next.w*next.size/Math.max(1,next.width))
+  }
+  versions[1].push(variant)
   // Normalize visible letter height across families rather than assuming
   // one CSS font size gives equal cap heights in two different faces.
   const other={...b,...alternate(b)}

@@ -341,15 +341,18 @@ export function refineRow(image,b){
  const dark=mid-low>high-mid
  const anchor=parseInt(b.color?.slice(1)||'0',16)
  let rgb=[anchor>>16,anchor>>8&255,anchor&255]
+ // A low-density mask on a bright decal can describe counters or
+ // reflections. Use the detected white face before estimating polarity.
+ const decal=b.runs&&b.density<.105&&b.w<w*.85&&Math.min(...rgb)>218&&high-mid>45
  const poor=!b.runs||b.density<.07||b.w<w*.74||b.conf<45
- if(poor){
+ if(poor&&!decal){
   const points=samples.filter(p=>dark?lum(p)<=low:lum(p)>=high)
   rgb=rgb.map((_,k)=>points.map(p=>d[p+k]).sort((a,b)=>a-b)[points.length>>1])
  }
  const [R,G,B]=rgb,spread=Math.max(...rgb)-Math.min(...rgb)
  const diff=Math.abs((R*.3+G*.59+B*.11)-mid)
  if(diff<30&&spread<55)return b
- const tol=Math.max(23,Math.min(72,Math.max(diff,spread)*.46))
+ const tol=decal?38:Math.max(23,Math.min(72,Math.max(diff,spread)*.46))
  // A thin stroke on a uniform pale background can change colour
  // along its length (ink, wood or foil). Follow contrast in that case.
  const pale=b.conf<45&&b.texture<29&&mid>=160&&mid-low>=75&&high-mid<29
@@ -357,7 +360,7 @@ export function refineRow(image,b){
  const bits=new Uint8Array(cols*rows),queue=new Int32Array(bits.length)
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const x=X+i-cx,y=Y+j-cy
-  if(Math.abs(x*c+y*s)>w/2+px||Math.abs(y*c-x*s)>h/2+py)continue
+  if(Math.abs(x*c+y*s)>w/2+px||Math.abs(y*c-x*s)>(decal?h*.54:h/2+py))continue
   const p=addr(j*cols+i)
   if(d[p+3]<180)continue
   const blue=blueInk&&d[p+2]>d[p]+24&&d[p+2]>d[p+1]+13&&d[p+2]>B*.26
@@ -380,6 +383,7 @@ export function refineRow(image,b){
     }
   }
   // A frame connected to an outer stripe can wrap around a whole sign.
+  if(decal&&(z-t<h*.24||z<-.27*h||t>.27*h))continue
   if(r-l>w*.91&&(r-l>w*1.08||z-t>h*1.07)&&h>110)continue
   const detached=n>=Math.max(12,h*h*.002)&&Math.max(r-l,z-t)<h*.38&&Math.abs((l+r)/2)<w*.5&&Math.abs((t+z)/2)<h*.73
   if((r-l>w*.44&&Math.abs((z+t)/2)>h*.31&&z-t<h*.46)||
