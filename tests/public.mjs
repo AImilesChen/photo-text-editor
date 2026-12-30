@@ -58,6 +58,14 @@ try{
  await p.click('footer a[href="/privacy-policy"]')
  await p.waitForURL(url+'/privacy-policy')
  assert.equal(await p.innerText('h1'),'Privacy Policy')
+ for(const path of ['/account','/history']){
+  const response=await p.request.get(url+path)
+  assert.equal(response.status(),200)
+  assert.match(response.headers()['cache-control'],/no-store/)
+  assert.match(response.headers()['x-robots-tag'],/noindex/)
+  assert.match(await response.text(),/name="robots" content="noindex,nofollow"/)
+  ids[path]=[]
+ }
  for(const [path,hash] of links)if(path!=='/api/account/google/start'&&(!ids[path]||(hash&&!ids[path].includes(hash.slice(1)))))issues.push([path,hash])
  console.log(checks.length,'layout checks',issues.slice(0,4))
  for(const path of ['/robots.txt','/sitemap.xml','/og-image.png','/favicon.ico']){

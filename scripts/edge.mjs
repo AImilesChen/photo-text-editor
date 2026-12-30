@@ -24,8 +24,9 @@ export default {
   const result=await env.ASSETS.fetch(request)
   if(result.headers.get('Content-Type')?.includes('text/html')){
    const page=new Response(result.body,result)
-   page.headers.set('Cache-Control','public, no-transform, max-age=0, must-revalidate')
-   if(url.hostname!=='phototexteditor.net')page.headers.set('X-Robots-Tag','noindex')
+   const privatePage=['/account','/history'].includes(clean)
+   page.headers.set('Cache-Control',privatePage?'private, no-store, no-transform':'public, no-transform, max-age=0, must-revalidate')
+   if(privatePage||url.hostname!=='phototexteditor.net')page.headers.set('X-Robots-Tag','noindex')
    return page
   }
   if(url.hostname==='phototexteditor.net')return result

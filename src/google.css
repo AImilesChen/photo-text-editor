@@ -33,3 +33,23 @@ dialog.pte-download{width:min(92vw,425px);padding:28px;border:1px solid #d6deef;
 #editor.empty #trial-note:not([hidden]){display:block;color:#23419b;font:600 14px/1.5 DM,"DM Sans",sans-serif;margin-top:10px;white-space:normal;text-wrap:balance}
 @media(max-width:800px){#editor.empty #trial-note:not([hidden]){font-size:12px;max-width:100%}}
 #login-guest p strong{display:block;color:#141a2a;margin-bottom:5px}
+
+#pte-nav[hidden],#login-menu[hidden],#login-open[hidden],.pte-history-bar[hidden]{display:none!important}
+header:has(#pte-nav:not([hidden])) :is(.signin,.privacy){display:none}
+#pte-nav{display:flex;align-items:center;position:relative;gap:18px;font:600 15px/1.4 DM,"DM Sans",sans-serif;color:#141c30}
+#pte-nav a{text-decoration:none;color:inherit}#pte-nav a:hover{color:#244bec}
+#pte-nav button{border:none;font:inherit;cursor:pointer}
+#pte-nav #login-avatar{background:#dddfff;color:#342d8e;display:grid;place-items:center;height:37px;width:37px;border-radius:50%;padding:0;font-size:17px}
+#pte-nav #login-credits{display:flex;align-items:center;gap:5px;padding:8px 13px;background:#eff3ff;color:#2444ca;border-radius:28px;font-size:14px}
+#login-menu{box-sizing:border-box;position:absolute;top:calc(100% + 8px);right:0;background:#fff;width:min(240px,84vw);border:1px solid #dce2ef;box-shadow:0 16px 38px #16254621;border-radius:16px;padding:9px;z-index:99;text-align:left}
+#login-menu>div{border-bottom:1px solid #e0e6f2;padding:8px 11px 13px;margin-bottom:5px}
+#login-menu strong,#login-menu small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}#login-menu small{color:#53637d;font-size:12px;margin-bottom:3px}
+#pte-nav #login-menu a,#pte-nav #login-menu button{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;width:100%;border-radius:9px;background:white;color:#1d2a43;box-sizing:border-box}
+#pte-nav #login-menu :is(button,a):hover{background:#eff3ff;color:#244bec}
+#pte-nav #login-menu .pn-mobile{display:none}
+.pte-history-bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:14px;margin-bottom:18px;color:#526480}
+.pte-history-bar :is(a,button),#result-changes+button{color:#2249de;font-weight:650}
+@media(max-width:1100px){#pte-nav{gap:9px}#login-credits span{display:none}}
+@media(max-width:760px){#pte-nav .pn-history{display:none}#pte-nav #login-menu .pn-mobile{display:flex}#pte-nav #login-avatar{width:32px;height:32px}#pte-nav #login-credits{padding:6px 8px;font-size:12px}header .gap-6:has(#pte-nav){gap:7px}}
+@media(max-width:410px){header:has(#pte-nav:not([hidden])) .brand{font-size:15px;gap:4px}header:has(#pte-nav:not([hidden])) .brand img{width:25px}#pte-nav{gap:6px}#pte-nav #login-credits{padding-inline:6px}#login-credits svg{width:13px}}
+@media(max-width:355px){header:has(#pte-nav:not([hidden])) .brand{font-size:13px}header:has(#pte-nav:not([hidden])) .brand img{display:none}}

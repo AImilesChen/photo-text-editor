@@ -92,8 +92,8 @@ $('.change').setAttribute('aria-label','Change image')
 id('zoom').title='Fit image'
 const recent=document.createElement('button')
 recent.id='recent';recent.className='recent-button'
-recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg> <span>History</span>'
-recent.setAttribute('aria-label','History for this image')
+recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg> <span>Drafts</span>'
+recent.setAttribute('aria-label','Drafts for this image')
 rail.append(recent)
 const galleryLink=document.createElement('button')
 galleryLink.id='all-results';galleryLink.textContent='← Results'
@@ -152,7 +152,7 @@ action('clear-changes',()=>{
 })
 // Keep a small history of editable drafts for this image only. Never store pixels.
 recent.onclick=()=>{
- say('Edit history','Generated edits for this image. Restore a draft to edit it again. Changing or clearing the image removes these drafts.')
+ say('Image drafts','Generated edits for this image. Restore a draft to edit it again. Changing or clearing the image removes these drafts.')
  const body=id('dialogbody')
  if(!revisions.length){body.querySelector('p').textContent='No results yet. Generate an edit to save a draft here.';return}
  for(const draft of revisions){
@@ -424,6 +424,7 @@ function stop(){
  setBusy(null)
 }
 function reset(){
+ savedDraft=null;saveError='';editingOwner=null;resume=null;renderSave()
  leaveResults()
  revisions.length=0;settings(false);stop();epoch++;original=output=background=resize=null
  setPair(false)
@@ -1123,6 +1124,70 @@ function review(indexes){
 // A separate view in this tab keeps the user's photo out of URLs and storage.
 let resultBatch,versions=[],selectedVersion=0,returnURL='',exporting=false
 const resultPage=id('results-page'),cards=id('result-cards')
+
+let savedDraft=null,editingOwner=null,saving=null,saveError=''
+let resume=location.hash.match(/^#resume=([0-9a-f-]{36})$/)?.[1]
+const historyBar=document.createElement('div')
+historyBar.className='pte-history-bar'
+historyBar.innerHTML='<span></span><button>Save on this device</button><a href="/history" target="_blank" rel="noopener">View history ↗</a>'
+const saveToggle=historyBar.querySelector('button'),historyButton=document.createElement('button')
+id('result-changes').after(historyButton)
+id('gallery').prepend(historyBar)
+function renderSave(){
+ const rec=savedDraft
+ const visible=!!rec&&!!window.pteLibrary&&!!window.pteUser?.id&&!!output
+ historyBar.hidden=!visible
+ historyButton.hidden=!visible||!!rec.saved
+ if(!visible)return
+ const pending=saving===rec
+ saveToggle.hidden=!!rec.saved
+ saveToggle.disabled=historyButton.disabled=pending
+ historyBar.firstChild.textContent=saveError||(rec.saved?'Saved on this device · Up to 7 days':pending?'Saving…':'Keep this and future edits here for up to 7 days.')
+ historyButton.textContent=saveError||(pending?'Saving…':'Save on this device · Up to 7 days')
+}
+async function persist(enable=false){
+ const rec=savedDraft,owner=window.pteUser?.id
+ if(!rec||!owner||!window.pteLibrary||saving===rec||rec.saved||rec.owner&&rec.owner!==owner)return renderSave()
+ rec.owner=editingOwner=owner
+ saveError='';saving=rec;renderSave()
+ try{
+  const lib=await window.pteLibrary()
+  if(window.pteUser?.id===owner)rec.saved=await lib.saveGroup(owner,rec,enable)
+ }catch(e){
+  if(savedDraft===rec)saveError=e.message.startsWith('History full')?e.message:'Could not save locally. Download your edit now.'
+ }finally{if(saving===rec)saving=null;renderSave()}
+}
+historyButton.onclick=saveToggle.onclick=()=>persist(true)
+renderSave()
+async function sessionChanged(){
+ const owner=window.pteUser?.id
+ if(editingOwner&&editingOwner!==owner){dialog.close();reset()}
+ if(resume&&owner){
+  const batch=resume,seq=epoch
+  resume=null
+  window.history.replaceState(null,'',location.pathname)
+  try{
+   const entry=await (await window.pteLibrary()).restore(owner,batch)
+   if(epoch!==seq||window.pteUser?.id!==owner)return
+   reset()
+   editingOwner=owner;original=entry.original
+   canvas.width=overlay.width=entry.width;canvas.height=overlay.height=entry.height
+   ctx.putImageData(original,0,0)
+   id('repair').value=entry.repair
+   ;({items,active,otherLines}=structuredClone(entry.selection))
+   savedDraft={...entry,saved:true}
+   background={key:repairKey(entry.repair,submitted().filter(changed)),image:entry.image}
+   revisions.push(snapshot())
+   zoom=1;phase('editing');setMode('select');sync();fit()
+   $('.workspace').scrollIntoView({block:'start'})
+   if(current())editSelected()
+  }catch{if(epoch===seq)say('Edit unavailable','This edit has expired, or its fonts or files are unavailable in this browser.')}
+ }else if(resume&&window.pteUser===null)id('login-open')?.click()
+ else if(owner&&savedDraft)persist()
+}
+window.addEventListener('pte-session',sessionChanged)
+if(window.pteUser!==undefined)queueMicrotask(sessionChanged)
+
 const suffix=i=>'ABCD'[i]
 const resultName=i=>versionName(versions,i)
 const originalTitle=document.title
@@ -1181,6 +1246,10 @@ function drawVersion(context,i){
 }
 function compareVersion(i){
  selectedVersion=i
+ if(savedDraft){
+  savedDraft.selected=i
+  if(savedDraft.saved)window.pteLibrary().then(lib=>lib.select(savedDraft.owner,resultBatch,i)).catch(()=>{})
+ }
  resultView('detail')
  zoom=1;setPair(false);fit()
  drawVersion(ctx,i)
@@ -1220,7 +1289,7 @@ async function exportCards(indices,button,jpeg=false){
  const label=[...button.childNodes]
  const files=[]
  try{
-  const access=await downloadAccess(resultBatch)
+  const access=await downloadAccess(resultBatch,editingOwner||undefined)
   if(!access||versions!==target)return
   for(const i of indices){
    if(versions!==target)return
@@ -1254,6 +1323,22 @@ async function generate(confirmed){
  if(!changes.length){notice('Enter new text or choose Remove text in this area.');id('erase-text').focus();return}
  const overlap=overlapping(batch)
  if(!confirmed&&overlap.length)return review(overlap)
+ if(savedDraft&&savedDraft.repair===id('repair').value&&
+  JSON.stringify(changes)===JSON.stringify(savedDraft.selection.items.filter(b=>b.queued).map(b=>b.queued))){
+  versions=savedDraft.versions;resultBatch=savedDraft.batch;selectedVersion=savedDraft.selected||0
+  background={image:savedDraft.image,key:repairKey(savedDraft.repair,changes)}
+  returnURL=location.pathname+location.search+location.hash
+  window.history.pushState(null,'','#results')
+  cards.replaceChildren()
+  versions.forEach((_,i)=>{drawVersion(ctx,i);addCard(i)})
+  id('download-all').hidden=versions.length===1
+  id('download-all').textContent='Download all ('+versions.length+')'
+  id('result-changes').textContent=changes.map(describe).join(' · ')
+  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px'
+  drawVersion(ctx,0);output=ctx.getImageData(0,0,canvas.width,canvas.height)
+  splitPixel=null;phase('finished');paint();paintResult(50);resultView('grid');renderSave()
+  return
+ }
  const key=repairKey(id('repair').value,changes)
  const cached=key===background?.key
  const seq=++job
@@ -1316,6 +1401,8 @@ async function generate(confirmed){
  phase('finished');paint();paintResult(50)
  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px'
  const hint=reviewRepair(changes,original,repaired,id('repair').value)
+ savedDraft={original,image:repaired,batch:resultBatch,versions,repair:id('repair').value,selection:snapshot(),created:Date.now(),owner:window.pteUser?.id}
+ persist()
  message(hint?'Result ready. '+hint:cached?'Background reused.':'Result ready.')
  resultView('grid')
  }catch{

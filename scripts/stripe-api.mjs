@@ -1,3 +1,4 @@
+import {statement} from './statement.mjs'
 import Stripe from 'stripe'
 import {tiers} from '../src/pricing.mjs'
 import {ensure,query,now,balance} from './stripe-ledger.mjs'
@@ -68,7 +69,7 @@ export async function billing(request,env,sessionOwner){
  const url=new URL(request.url),action=url.pathname.slice('/api/billing/'.length)
  const local=['localhost','127.0.0.1'].includes(url.hostname)
  if(url.origin!==root&&!local)return fail('not_found',404)
- if(!['webhook','status','checkout','portal','unlock','download'].includes(action))return fail('not_found',404)
+ if(!['webhook','status','activity','orders','checkout','portal','unlock','download'].includes(action))return fail('not_found',404)
  if(request.method!=='POST')return fail('method',405)
  if(action!=='webhook'&&(request.headers.get('origin')!==url.origin||request.headers.get('x-pte-action')!==action))return fail('forbidden',403)
  try{
@@ -93,6 +94,11 @@ export async function billing(request,env,sessionOwner){
   if(!data||typeof data!=='object')return fail('invalid')
   await ensure(db)
   const q=query(db)
+  if(data.account!==undefined&&data.account!==owner)return fail('changed_account',409)
+  if(action==='activity'||action==='orders'){
+   if(!Number.isSafeInteger(data.offset??0)||(data.offset??0)<0)return fail('invalid')
+   return json(await statement(db,owner,action,data))
+  }
   if(action==='checkout'){
    const plan=pick(plans,data.sku)
    if(!plan)return fail('plan')
@@ -101,11 +107,10 @@ export async function billing(request,env,sessionOwner){
   if(action==='portal'){
    const c=await q('SELECT customer FROM pte_customers WHERE owner=?',owner).first()
    if(!c)return fail('no_customer',404)
-   const session=await client.billingPortal.sessions.create({customer:c.customer,configuration:config.portal,return_url:url.origin+'/pricing'})
+   const session=await client.billingPortal.sessions.create({customer:c.customer,configuration:config.portal,return_url:url.origin+(data.fromAccount?'/account#billing':'/pricing')})
    return json({url:session.url})
   }
   if(action!=='status'&&!/^[a-f0-9-]{36}$/.test(data.batch||''))return fail('invalid')
-  if(data.account!==undefined&&data.account!==owner)return fail('changed_account',409)
   if(action==='unlock'&&(data.account!==owner||!['free','paid'].includes(data.source)))return fail('confirmation')
   const identity=await q("SELECT subject FROM identities WHERE provider='google' AND user_id=?",owner).first()
   if(!identity)return fail('login',401)
@@ -113,6 +118,10 @@ export async function billing(request,env,sessionOwner){
   const trialKey=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
   const state=await balance(db,owner,data.batch,action==='unlock'?data.source:false,now(),trialKey)
   if(action==='unlock'&&!state.unlocked)return fail('empty',402)
+  if(action==='status'&&data.summary){
+   const summary=await statement(db,owner,'summary',data)
+   Object.assign(state,summary)
+  }
   if(action==='status'&&typeof data.order==='string'){
    const order=await q("SELECT state,EXISTS(SELECT 1 FROM pte_grants WHERE owner=? AND (origin=o.subscription OR id=o.session||':0') AND blocked=0) AS granted FROM pte_orders o WHERE owner=? AND id=?",owner,owner,data.order).first()
    state.order=order?.state

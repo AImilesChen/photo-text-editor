@@ -40,21 +40,27 @@ function choose(state){
   const clean=box.querySelector('.primary')
   if(state.credits)clean.textContent=state.trial?'Use 1 trial credit ('+state.trial+' left)':'Unlock for 1 credit'
   else clean.outerHTML='<a class="btn primary" href="/pricing" target="_blank" rel="noopener">View plans ↗</a>'
+  const check=e=>{
+   if(e.detail?.account===state.account&&e.detail.credits!==state.credits)box.close('refresh')
+  }
+  window.addEventListener('pte-balance',check)
   box.onclick=e=>{if(e.target.tagName==='BUTTON')box.close(e.target.value)}
-  box.onclose=()=>{box.remove();resolve(box.returnValue)}
+  box.onclose=()=>{window.removeEventListener('pte-balance',check);box.remove();resolve(box.returnValue)}
   box.showModal()
  })
 }
-export async function downloadAccess(batch){
- const state=await signedRequest('download',{batch},'Sign in to download')
+export async function downloadAccess(batch,owner){
+ const state=await signedRequest('download',{batch,account:owner},'Sign in to download')
  if(!state)return
  const option=state.unlocked?'clean':await choose(state)
+ if(option==='refresh')return downloadAccess(batch,state.account)
  if(!['clean','marked'].includes(option))return
  const marked=option==='marked'
  return {marked,async confirm(){
   // Recheck the owner after encoding. Never silently replace a free use with a paid one.
   const action=marked||state.unlocked?'download':'unlock'
   const result=await post(action,{batch,account:state.account,source:state.trial?'free':'paid'})
+  if(action==='unlock'&&result.unlocked)window.dispatchEvent(new Event('pte-spent'))
   return result.account===state.account&&(marked||result.unlocked)
  }}
 }

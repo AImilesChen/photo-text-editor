@@ -40,7 +40,7 @@ for(const d of ['ocr','assets/fonts','assets']){
 // Remove the previous build's generated callback asset before checking the allowlist.
 const obsolete=out+'assets/auth-result.mjs'
 if(fs.existsSync(obsolete))fs.unlinkSync(obsolete)
-for(const asset of ['google.mjs','google.css','billing-client.mjs'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+for(const asset of ['google.css','billing-client.mjs','member.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
@@ -50,6 +50,17 @@ put('assets/typography.mjs',get('assets/typography.mjs').replace("'./font-match.
 const engineModule="'./engine.mjs?v="+files['assets/engine.mjs'].slice(0,12)+"'"
 put('assets/repair-worker.mjs',get('assets/repair-worker.mjs').replace("'./engine.mjs'",engineModule))
 const versioned=s=>s.replace("'./billing-client.mjs'","'./billing-client.mjs?v="+files['assets/billing-client.mjs'].slice(0,12)+"'")
+const readSource=name=>fs.readFileSync('src/'+name,'utf8')
+const mod=name=>"'./"+name+".mjs?v="+files['assets/'+name+'.mjs'].slice(0,12)+"'"
+put('assets/library.mjs',readSource('library.mjs').replace("'./font-match.mjs'",fontModule).replace("'./typography.mjs'",mod('typography')))
+for(const name of ['google','member'])put('assets/'+name+'.mjs',versioned(readSource(name+'.mjs'))
+ .replace("'./library.mjs'",mod('library')).replace("'./results.mjs'",mod('results')))
+const pricing=readSource('pricing.html')
+const symbols=pricing.match(/<g id="clouds"[^]*?<\/g>/)[0]+['balloon','parcel','coin'].map(id=>pricing.match(new RegExp('<symbol id="'+id+'"[^]*?</symbol>'))[0]).join('')
+for(const [route,title] of [['account','My account'],['history','History & results']]){
+ const fields={title,symbols,css:files['assets/member.css'].slice(0,12),js:files['assets/member.mjs'].slice(0,12),login:accountDialog}
+ put(route+'.html',readSource('member.html').replace(/{{(\w+)}}/g,(_,key)=>fields[key]))
+}
 let app=versioned(get('assets/app.mjs'))
  .replace("'./engine.mjs'",engineModule)
  .replace("'./edit-state.mjs'","'./edit-state.mjs?v="+files['assets/edit-state.mjs'].slice(0,12)+"'")
@@ -62,7 +73,7 @@ let app=versioned(get('assets/app.mjs'))
  .replace("'./quick-lines.mjs'",`'./quick-lines.mjs?v=${files['assets/quick-lines.mjs'].slice(0,12)}'`)
  .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
  if(title==='Image privacy'||title==='Use your own images')id('dialogbody').insertAdjacentHTML('beforeend','<p class="notice-links">${legalLinks}</p>')`)
- .replace(/ privacy:\[.*\n/," privacy:['Image privacy','When the Google Cloud Vision notice is visible, uploading sends a copy to Google for text recognition. Choose Keep images local before uploading to scan on your device. Editing and export stay in your browser. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft.'],\n")
+ .replace(/ privacy:\[.*\n/," privacy:['Image privacy','When the Google Cloud Vision notice is visible, uploading sends a copy to Google for text recognition. Choose Keep images local before uploading to scan on your device. Editing and export stay in your browser. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft. If you enable device history, remove saved copies in History.'],\n")
  .replace(/ refund:\[.*\n/,'\n')
  .replace(/const capabilities=fetch[\s\S]*?(?=const message=)/,'')
  .replace(/if\(backend==='local'\)\{[\s\S]*?\}else\{\n if\(!window.Tesseract/,'{\n if(!window.Tesseract')

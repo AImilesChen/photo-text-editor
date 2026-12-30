@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{title}} | Photo Text Editor</title>
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/member.css?v={{css}}"><link rel="stylesheet" href="/assets/google.css">
+<link rel="stylesheet" href="/assets/lettering.css">
+<script type="module" src="/assets/member.mjs?v={{js}}"></script>
+<script type="module" src="/assets/google.mjs"></script>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>{{symbols}}</defs></svg>
+<header><div class="wrap head"><a href="/" class="brand row"><img alt="" src="/assets/icon.svg">Photo Text Editor</a>
+<nav><a href="/#features">Features</a><a href="/#examples">Examples</a><a href="/#how-it-works">How it works</a><a href="/pricing">Pricing</a></nav>
+<div><button id="login-open">Sign in</button></div></div></header>
+<main id="member" class="wrap"><p class="empty" role="status">Checking your account…</p></main>
+<dialog id="popup"></dialog><div id="notice" role="status"></div>{{login}}
+</body></html>

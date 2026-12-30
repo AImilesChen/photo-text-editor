@@ -126,7 +126,7 @@ export async function account(request,env,redeem=exchange){
   }
   if(action==='google/callback')return url.origin===root?await complete(request,env,url,digest,redeem):finish('failed')
   if(action==='session'){
-   const user=digest?await env.DB.prepare('SELECT u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?').bind(digest,seconds()).first():null
+   const user=digest?await env.DB.prepare('SELECT u.email,u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?').bind(digest,seconds()).first():null
    return json(user&&await visionAvailable(env)?{user,cloudScan:true}:{user})
   }
   if(action==='logout'){

@@ -93,7 +93,10 @@ if(typeof document!=='undefined'){
    summary.textContent=info.trial+' trial credits left · '+(info.credits-info.trial)+' paid credits'+(sub?' · '+sub.sku.replace('_',' ')+' ('+sub.state.replace('_',' ')+')':'')
    manage.hidden=!info.customer
    if(order){
-    if(['paid','active'].includes(info.order)&&info.granted)message('Payment confirmed. Your credits are ready.')
+    if(['paid','active'].includes(info.order)&&info.granted){
+     message('Payment confirmed. Your credits are ready.')
+     window.dispatchEvent(new Event('pte-spent'))
+    }
     else if(['failed','ended','expired'].includes(info.order))message('Payment was not completed. Check your billing details.')
     else{
      message('Waiting for payment confirmation. Check your balance before paying again.')
