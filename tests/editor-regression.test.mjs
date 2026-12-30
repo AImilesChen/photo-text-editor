@@ -16,3 +16,7 @@ test('built editor recovers missed labels and estimates the known fonts and size
   })
  }
 })
+
+test('connected script titles stay selectable next to small captions',{skip},async()=>{
+ await run(process.execPath,['tests/browser-place-card.mjs'],{timeout:120000})
+})

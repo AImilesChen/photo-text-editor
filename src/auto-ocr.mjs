@@ -97,7 +97,10 @@ function alignedLines({width:W,height:H,data:d},boxes){
   const left=Math.max(0,line.x-pad),top=Math.max(0,line.y-pad)
   const rect={x:left,y:top,w:Math.min(W,line.right+pad+1)-left,h:Math.min(H,line.bottom+pad+1)-top,angle}
   if(boxes.some(a=>overlaps(a,rect)))continue
-  found.push({rect,cx:ox+u*c-v*s,cy:oy+u*s+v*c,width,height})
+  // A large, sparse title sharing a caption's colour and axis can
+  // be a single connected stroke. Keep its location if OCR fails.
+  const title=height>=2*h&&width>=w&&density>=.07&&density<=.34
+  found.push({rect,cx:ox+u*c-v*s,cy:oy+u*s+v*c,width,height,title})
  }
  return found.sort((a,b)=>b.width-a.width).slice(0,3)
 }

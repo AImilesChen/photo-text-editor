@@ -216,8 +216,13 @@ async function deviceReader(lang,seq){
 // resend the image, and leave usable detections intact on failure or timeout.
 async function fillMissed(boxes,seq,existing){
  const candidates=missedLines(original,boxes)
- if(!candidates.length||!existing&&navigator.connection?.saveData)return []
+ if(!candidates.length)return []
  const extra=[]
+ // Preserve a strong location even if the local reader is unavailable,
+ // times out or cannot transcribe a connected script.
+ const located=()=>extra.concat(candidates.filter(c=>c.title&&!extra.some(b=>b.x===c.rect.x&&b.y===c.rect.y))
+  .map(({rect})=>({...rect,text:'',conf:0,unread:true,supplement:true})))
+ if(!existing&&navigator.connection?.saveData)return located()
  let worker=existing,timer,expired=false
  try{
   if(!worker){
@@ -239,7 +244,7 @@ async function fillMissed(boxes,seq,existing){
   clearTimeout(timer)
   if(!existing)worker?.terminate()
  }
- return extra
+ return located()
 
  async function read(){
   const source=layer()
@@ -256,6 +261,12 @@ async function fillMissed(boxes,seq,existing){
     pen.fillStyle='white';pen.fillRect(0,0,strip.width,strip.height)
     if(light)pen.filter='invert(1)'
     pen.translate(strip.width/2,strip.height/2)
+    // Pad with white, not adjacent labels. Clip in the deskewed
+    // frame before rotating the source so descenders survive.
+    if(!independent){
+     const dx=Math.ceil(width*scale/2)+1,dy=Math.ceil(height*scale/2)+1
+     pen.beginPath();pen.rect(-dx,-dy,2*dx,2*dy);pen.clip()
+    }
     pen.scale(scale,scale);pen.rotate(-rect.angle*Math.PI/180)
     pen.drawImage(source,-cx,-cy)
     const {data}=await worker.recognize(strip)
