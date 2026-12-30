@@ -58,6 +58,53 @@ function headingSpacing(b){
  if(extra>1&&extra<=30)b.tracking=Math.round(extra)
 }
 
+// Find the actual ink and the spaces between glyphs on short, flat labels.
+// OCR often drops gaps around numbers and punctuation. Only recover them
+// when each non-space character has its own visible column run.
+function readCaption(b,image){
+ const text=b.text.replace(/ /g,'')
+ if(b.angle||b.effect!=='plain'||b.h>48||b.w<3*b.h||b.h<10||
+    !/^[A-Z0-9.·&/:-]{5,36}$/.test(text)||!/[A-Z]/.test(text))return
+ const rgb=parseInt(b.color.slice(1),16),d=image.data
+ const delta=p=>Math.max(Math.abs(d[p]-(rgb>>16)),Math.abs(d[p+1]-(rgb>>8&255)),Math.abs(d[p+2]-(rgb&255)))
+ const border=[]
+ for(let x=b.x;x<b.x+b.w;x++){
+  for(const y of [b.y,b.y+b.h-1])border.push(delta(4*(y*image.width+x)))
+ }
+ const limit=border.sort((a,b)=>a-b)[b.w]*.48
+ if(limit<42)return
+ const runs=[]
+ let top=b.h,bottom=0,ink=0
+ for(let x=0;x<b.w;x++){
+  for(let y=0;y<b.h;y++){
+   const p=4*((b.y+y)*image.width+b.x+x)
+   if(d[p+3]<128||delta(p)>limit)continue
+   ink++
+   if(!runs.length||runs.at(-1).end<x-1)runs.push({start:x,end:x})
+   else runs.at(-1).end=x
+   top=Math.min(top,y);bottom=Math.max(bottom,y)
+  }
+ }
+ const h=bottom-top+1
+ if(runs.length!==text.length||h<10||h>34)return
+ const gaps=runs.slice(1).map((r,i)=>r.start-runs[i].end-1)
+ const typical=[...gaps].sort((a,b)=>a-b)[gaps.length>>1]
+ const breaks=gaps.map(gap=>gap>=typical+h*.19)
+ const sample=Array.from(text,(ch,i)=>(breaks[i-1]?' ':'')+ch).join('')
+ const w=runs.at(-1).end-runs[0].start+1
+ const density=ink/(h*runs.reduce((sum,r)=>sum+r.end-r.start+1,0))
+ return {sample,w,h,density,dx:runs[0].start+(w-b.w)/2,dy:top+(h-b.h)/2}
+}
+
+function captionText(sample,value){
+ const compact=value.replace(/ /g,'')
+ if(!/\d/.test(sample)||sample.replace(/ /g,'').replace(/\d/g,'#')!==compact.replace(/\d/g,'#'))return value
+ // Restore visual gaps only for number substitutions in the same pattern.
+ let i=0
+ const spaced=sample.replace(/[^ ]/g,()=>compact[i++])
+ return spaced.length>value.length?spaced:value
+}
+
 // Render local font candidates against a normalized sample of the detected lettering.
 // Only run for the line currently being edited.
 export function suggest(b,image,force=false){
@@ -71,15 +118,25 @@ export function suggest(b,image,force=false){
    return
   }
   delete b.display
-  b.sourceHeight=originalHeight(b,image)
+  b.caption=readCaption(b,image)
+  b.sourceHeight=b.caption?.h||originalHeight(b,image)
   if(b.sourceHeight&&!b.runs)b.inkHeight=b.sourceHeight
   if(!force&&b.sourceHeight&&b.runs)b.size=100
  }
- b.variants=matchFont(b,image)
+ const label=b.caption
+ b.variants=matchFont(label?{...b,x:b.x+b.w/2+label.dx-label.w/2,y:b.y+b.h/2+label.dy-label.h/2,
+  w:label.w,h:label.h,inkWidth:label.w,sourceHeight:label.h-1,text:label.sample}:b,image)
  if(!b.variants.length){headingSpacing(b);return}
  const {font,weight,tracking}=b.variants[0]
  Object.assign(b,{font,weight,tracking})
- if(b.sourceHeight<=30&&b.w>12*b.sourceHeight&&tracking>=15&&+weight>700&&/^[A-Z0-9 ·&./-]{6,}$/.test(b.text)){
+ if(label){
+  // Background texture in tiny counters can make a normal bold face
+  // score as black. Keep heavy weights for genuinely solid lettering.
+  if(label.density<.67&&+weight>=850)b.weight='700'
+  b.tracking=Math.max(0,tracking)
+  Object.assign(b.variants[0],{weight:b.weight,tracking:b.tracking})
+ }
+ if(!label&&b.sourceHeight<=30&&b.w>12*b.sourceHeight&&tracking>=15&&+weight>700&&/^[A-Z0-9 ·&./-]{6,}$/.test(b.text)){
   b.weight='700'
   headingSpacing(b)
  }
@@ -98,6 +155,9 @@ export function layout(ctx,b){
  let h=auto?Math.min(b.h,b.inkHeight||b.h):b.h
  const display=b.effect==='plain'&&b.display&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.display:null
  if(display){w=display.w;h=display.h}
+ const label=b.caption&&mode==='ltr'&&parts.length===1&&b.effect==='plain'&&
+  b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.caption:null
+ if(label){w=label.w;parts[0]=captionText(label.sample,parts[0])}
  ctx.save()
  ctx.direction=mode==='rtl'?'rtl':'ltr'
  ctx.font=font(100)
@@ -105,7 +165,7 @@ export function layout(ctx,b){
  ctx.textAlign='center'
  const cap=Math.max(1,ctx.measureText(/[A-Za-z]/.test(b.value)?'Hh':parts[0]).actualBoundingBoxAscent)
  const metrics=parts.map(s=>ctx.measureText(s))
- const inkW=Math.max(1,...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight))
+ let inkW=Math.max(1,...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight))
  const inkH=Math.max(68,...metrics.map(m=>m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
  const leading=Math.max(106,inkH+8)
  let heightFit=100*h/(inkH+leading*(parts.length-1))
@@ -118,17 +178,30 @@ export function layout(ctx,b){
   const reference=sourceInk>=45&&sourceInk<=140?sourceInk:inkH
   heightFit=Math.min(100*b.sourceHeight/reference,100*b.h/inkH)
  }
- const fit=Math.min((display?118:100)*w/inkW,heightFit)
+ if(label&&/^[A-Z0-9 .·/-]+$/.test(parts[0]))heightFit=100*label.h/inkH
+ let tracking=b.tracking||0
+ if(label&&tracking>0&&tracking===b.variants?.[0]?.tracking&&parts[0].length>1){
+  // Spend excess spacing before reducing the visible height of the letters.
+  const excess=inkW-(tracking>=15?106:100)*w/heightFit
+  if(excess>0){
+   tracking=Math.max(0,tracking-excess/(parts[0].length-1))
+   ctx.letterSpacing=tracking+'px'
+   const m=ctx.measureText(parts[0])
+   inkW=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
+  }
+ }
+ const fit=Math.min((display?118:label?106:100)*w/inkW,heightFit)
  const size=b.renderSize??Math.max(1,fit*b.size/100)
- const scaleX=b.renderSize||display?Math.min(1,w*b.size/size/inkW):1
+ const scaleX=b.renderSize||display||label?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()
- return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display}
+ return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display,label,tracking}
 }
 export function typeset(ctx,b){
- const {parts,font,line,size,w,mode,scaleX,display}=layout(ctx,b)
- ctx.save();ctx.font=font;ctx.letterSpacing=(b.tracking||0)*size/100+'px';ctx.fillStyle=b.color;ctx.textAlign='center';ctx.textBaseline='alphabetic'
+ const {parts,font,line,size,w,mode,scaleX,display,label,tracking}=layout(ctx,b)
+ ctx.save();ctx.font=font;ctx.letterSpacing=tracking*size/100+'px';ctx.fillStyle=b.color;ctx.textAlign='center';ctx.textBaseline='alphabetic'
  ctx.direction=mode==='rtl'?'rtl':'ltr'
- ctx.translate(b.x+b.w/2+b.dx+(display?.dx||0),b.y+b.h/2+b.dy+(display?.dy||0));ctx.rotate(b.angle*Math.PI/180)
+ const origin=display||label
+ ctx.translate(b.x+b.w/2+b.dx+(origin?.dx||0),b.y+b.h/2+b.dy+(origin?.dy||0));ctx.rotate(b.angle*Math.PI/180)
  ctx.scale(scaleX,1)
  parts.forEach((s,i)=>{
   const m=ctx.measureText(s),L=m.actualBoundingBoxLeft,R=m.actualBoundingBoxRight

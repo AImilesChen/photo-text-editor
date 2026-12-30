@@ -28,12 +28,20 @@ export function resultName(versions,i){
 export function layouts(changes,measure){
  if(changes.every(b=>b.erase))return [changes]
  const versions=[[],[],[],[]]
+ const hasTitle=changes.some(b=>b.display&&!b.erase)
  for(const b of changes){
   if(b.erase){for(const list of versions)list.push(b);continue}
   const {size,mode,cap,width,w}=measure(b)
   const base={...b,renderSize:size}
   versions[0].push(base)
   const value=matchCase(b.text,b.value)
+  // When varying a display title, keep its supporting labels consistent.
+  if(hasTitle&&b.caption){
+   versions[1].push(value===b.value?base:{...base,value})
+   versions[2].push(base)
+   versions[3].push(base)
+   continue
+  }
   const weight=+b.weight>=700?'600':'700'
   versions[1].push(value!==b.value?{...base,value}:{...base,weight})
   // Normalize visible letter height across families rather than assuming

@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 import {launch} from '../lab/fixtures.mjs'
 
 const base='http://localhost:8788'
+const poster='examples/home/vinyl-before.webp'
+function labels(data){
+ return [160,563].map(mid=>{
+  let left=1000,right=0,top=720,bottom=0,ink=0
+  const columns=[]
+  for(let x=330;x<670;x++){
+   for(let y=mid-17;y<=mid+17;y++){
+    const i=4*(y*1000+x)
+    if(data[i]<=145||data[i+1]<=130||data[i+2]<=110)continue
+    left=Math.min(left,x);right=Math.max(right,x)
+    top=Math.min(top,y);bottom=Math.max(bottom,y)
+    if(columns.at(-1)!==x)columns.push(x)
+    ink++
+   }
+  }
+  const gaps=columns.filter((x,i)=>i&&x-columns[i-1]>5).length
+  return {height:bottom-top+1,width:right-left+1,top,ink,gaps}
+ })
+}
+const original=labels(await sharp(poster).ensureAlpha().raw().toBuffer())
 const browser=await launch()
 try{
  for(const cloud of [false,true]){
@@ -27,13 +48,13 @@ try{
   await page.goto(base)
   if(cloud)await page.waitForSelector('#scan-notice-0')
   const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.zone').click()])
-  await picker.setFiles('examples/home/vinyl-before.webp')
+  await picker.setFiles(poster)
   await page.waitForSelector('#editor.editing #viewport')
   await page.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:90000})
   const areas=await page.locator('#areas option').allTextContents()
   console.log(cloud?'Mocked cloud':'Local',areas)
 
-  for(const [y,replacement] of [[.5,'Dance'],[.225,'happy everyday']]){
+  for(const [y,replacement] of [[.5,'Dance'],[.225,'HAPPY EVERYDAY'],[.78,'VOL.06/45 RPM']]){
    const area=page.locator('#overlay')
    await area.click({position:await area.evaluate((e,y)=>({x:e.clientWidth*.5,y:e.clientHeight*y}),y)})
    assert.equal(await page.inputValue('#font'),y===.5?'Lobster':'DM Sans')
@@ -62,6 +83,26 @@ try{
   console.log('Dark pixels left in the centre',residue)
   assert.ok(residue<50)
   assert.equal(await page.locator('.result-thumb').count(),4)
+  let first
+  for(let i=0;i<4;i++){
+   await page.locator('.result-thumb').nth(i).click()
+   await page.click('#after')
+   const [file]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
+   const result=labels(await sharp(await file.path()).ensureAlpha().raw().toBuffer())
+   if(!i){
+    first=result
+    console.log('Original, edited labels',original,result)
+    await file.saveAs('.cache/record-'+(cloud?'fixture':'local')+'-export.png')
+   }
+   assert.deepEqual(result,first)
+   for(const [k,label] of result.entries()){
+    assert.ok(Math.abs(label.height-original[k].height)<=1)
+    assert.ok(Math.abs(label.top-original[k].top)<=1)
+    assert.ok(Math.abs(label.width-original[k].width)<=5)
+   }
+   assert.equal(result[1].gaps,original[1].gaps)
+   await page.click('#all-results')
+  }
   assert.equal(calls,cloud?1:0)
   assert.deepEqual(errors,[])
   await page.close()
