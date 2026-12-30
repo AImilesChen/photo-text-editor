@@ -12,7 +12,7 @@ const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slic
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
- if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/google\.(mjs|css)"/g,(_,ext)=>'/assets/google.'+ext+'?v='+files['assets/google.'+ext].slice(0,12)+'"')
+ if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/(google|home)\.(mjs|css)"/g,(_,asset,ext)=>'/assets/'+asset+'.'+ext+'?v='+files['assets/'+asset+'.'+ext].slice(0,12)+'"')
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
  if(/\.(?:html|m?js|css|json)$/i.test(name)&&/\/api\/(?:local|repair|ocr|fal)\b|\bfal\.run\b|FAL_KEY|FAL_EDIT_ENABLED|offline-fixture/i.test(data.toString()))
   throw Error('Private integration in public asset '+name)
@@ -148,7 +148,6 @@ for(const [i,page] of pages.entries()){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
  }
- if(i===0)s=s.replace('Up to 8 MB</span></button>','Up to 8 MB</span><span id="trial-note">3 free credits on sign-up · No credit card required</span></button>')
  put(file,optimize(i===0?home(s,put):s,page.path))
 }
 pages.push(...additions)

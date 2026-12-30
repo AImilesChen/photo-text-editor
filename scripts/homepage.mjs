@@ -35,7 +35,7 @@ const faq=[
  ['Where does my photo go?','The editor works on your device. When signed in, check the upload notice. If cloud scanning is active, we send an image copy to Google Cloud Vision for text recognition. Choose Keep images local before uploading to stay on your device. The website can download resources such as fonts and language files. Save your result before clearing the image or closing the tab, as this discards the working copy.'],
  ['How do I edit text on my phone?','Tap Upload image and choose a photo. Zoom in if the words are small, then tap a line or draw a selection. Check the preview before downloading. A desktop screen may make precise selections and fine adjustments easier.']
 ]
-const end=`<section class="faq rowblock" id="faq"><div><h2>Frequently asked <em>questions</em></h2></div><div>${faq.map(([q,a])=>`<details><summary>${q}${icon('M5 12h14M12 5v14')}</summary><p>${a}</p></details>`).join('')}</div></section><section id="pv-end"><h2>Try it on <em>your photo.</em></h2><button class="btn primary upload">${icon('M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6')}Upload image</button></section>`
+const end=`<section class="faq rowblock" id="faq"><div><h2>Frequently asked <em>questions</em></h2></div><div>${faq.map(([q,a])=>`<details><summary>${q}${icon('M5 12h14M12 5v14')}</summary><p>${a}</p></details>`).join('')}</div></section><section id="pv-end"><h2>Try it on <em>your photo.</em></h2><button class="btn primary upload">${icon('M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6')}Upload image</button><span id="trial-note">3 free credits on sign-up · No credit card required</span></section>`
 
 const lines=[
  ['Disco','Groove',24],['Sunset','Golden',78],['Sat 18 · East Hall','Fri 24 · Riverside',18],['Good morning','Buenos días',14],
@@ -105,12 +105,38 @@ return `<section class="pv-block" id="features">${features.map(([tag,h,p,q,l,u],
 <section id="how-it-works" class="pv-block">${heading('How to edit text <em>in a photo</em>','Start with a single line in a JPG, PNG or WebP. You can work from a finished image even if you no longer have the original design file.')}
 <div class="pv-grid">${steps.map(([t,p],i)=>`<article><figure><img loading="lazy" decoding="async" width="${i?736:896}" height="${i?414:504}" src="/assets/home/step-${i+1}.png" alt="${t} in Photo Text Editor"></figure><h3><span>${i+1}</span>${t}</h3><p>${p}</p></article>`).join('')}</div></section>
 <section class="pv-block" id="pv-uses">${heading('What would you like <em>to edit?</em>','Drag across any example, or tap the words below it to see the full before and after designs.')}
-<div class="pv-grid">${scenes.map(([h,p,q,u],i)=>`<article>${split(i+4)}<h3><a href="/${u}">${h} ${icon('M5 19 19 5M6 5h13v13')}</a></h3>${paras(p,q)}</article>`).join('')}</div></section>
+<div class="pv-grid">${scenes.map(([h,p,q,u],i)=>`<article>${split(i+4)}<h3><a href="/${u}">${h} ${icon('M5 19 19 5M6 5h13v13')}</a></h3>${paras(p,q)}</article>`).join('')}</div>
+<div class="tool-links"><a href="/replace-text-in-image">Replace multiple words</a><a href="/remove-text-from-image">Remove text</a><a href="/translate-text-in-image">Add your translation</a></div></section>
 <section class="pv-block" id="pv-advice">${heading('How to fix <em>common text edits</em>','A finished photo stores letters as pixels. Look at the original, the repaired background and the replacement separately to find what needs adjusting.')}
 <div class="pv-advice-list">${advice.map(([h,p,q],i)=>`<article><h3>${icon(['M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 12h8','M2 6v12m20 0V6M5 12h14M8 9l-3 3 3 3m8-6 3 3-3 3','M3 17l12-13 6 6-10 11H7zM9 11l6 6m-5 4h11','M3 3h18v18H3zM6 17l6-7 6 7M8 7h1'][i])}${h}</h3>${paras(p,q)}</article>`).join('')}</div>
 ${link('how-to-edit-text-in-image','Read the full photo text editing guide')}</section>`
 }
 
+
+const uploadArt=`<span class="upload-tiles" aria-hidden="true">
+ <img class="print left" alt="" src="/assets/input-0.png">
+ <img class="print right" alt="" src="/assets/home/surf-before.webp">
+ <span class="type"><svg width="84" height="84" viewBox="0 0 84 84" fill="none">
+  <rect x="12" y="12" width="60" height="60" stroke="#6487fa" stroke-width="1.5" fill="#eff4ff"/>
+  <path d="M24 23h36v12h-3c-1-7-3-9-10-9v28c0 4 2 5 7 5v3H30v-3c5 0 7-1 7-5V26c-7 0-9 2-10 9h-3Z" fill="#244bec"/>
+  <path d="M9 9h6v6H9zM69 9h6v6h-6zM9 69h6v6H9zM69 69h6v6h-6z" stroke="#244bec" stroke-width="1.7" fill="white"/>
+ </svg></span>
+ <svg class="cursor" width="36" height="40" viewBox="0 0 36 40" fill="#101e40" stroke="white" stroke-width="2.5" stroke-linejoin="round"><path d="M4 3 32 21 20 23 14 35Z"/></svg>
+ <svg class="shine" width="28" height="28" viewBox="0 0 28 28" fill="#4872ff"><path d="M11 6Q12 16 22 17Q12 18 11 28Q10 18 0 17Q10 16 11 6M22 0Q23 5 28 6Q23 7 22 12Q21 7 16 6Q21 5 22 0"/></svg>
+</span>`
+const thumbs=[['night market poster','input-0.png'],['surf poster','surf'],['place card','place-card'],['record cover','vinyl']]
+const sampleBar=`<div class="demo-bar"><span>Try a sample</span>`+thumbs.map(([label,art],i)=>
+ `<button ${i?'data-sample data-artwork="'+art+'"':'id="try" data-scene="0"'} aria-label="Try the ${label}" title="Try the ${label}"><img alt="" src="/assets/${i?'home/'+art+'-before.webp':art}"></button>`).join('')+'</div>'
+function uploadSurface(html){
+ const surface=html.replace('<section id="editor"','<section id="editor" data-front')
+  .replace(/<button id="try"[\s\S]*?<\/button>/,sampleBar)
+  .replace(/<button class="zone upload">[\s\S]*?(<span class="btn primary">[\s\S]*?<\/span>)[\s\S]*?<\/button>/,
+   (_,cta)=>`<button class="zone upload" aria-label="Upload image">${uploadArt}${cta}<span class="gesture">Drag &amp; drop or paste an image</span><span class="formats">JPG, PNG, WebP &nbsp;·&nbsp; Up to 8 MB</span></button>`)
+  .replace(/<div class="strip">[\s\S]*?<\/div>/,'')
+  .replace('Change the words in a photo without rebuilding the design.','Change the text in a photo and keep the original style.')
+ if(!surface.includes(sampleBar)||!surface.includes(uploadArt))throw Error('Unexpected upload template')
+ return surface
+}
 
 export function home(html,put){
  const start=html.indexOf('<section class="example rowblock" id="examples">')
@@ -124,6 +150,6 @@ export function home(html,put){
  for(const i of [1,2,3])publish('home/step-'+i+'.png','examples/home/step-'+i+'.png')
  for(const file of ['home.css','home.mjs'])publish(file,'src/'+file)
  // Keep the editor markup and account controls shared with the other tools.
- const prefix=html.slice(0,start).replace('</head>','<link rel="stylesheet" href="/assets/home.css"><script type="module" src="/assets/home.mjs"></script></head>')
+ const prefix=uploadSurface(html.slice(0,start)).replace('</head>','<link rel="stylesheet" href="/assets/home.css"><script type="module" src="/assets/home.mjs"></script></head>')
  return prefix+'<div id="pv">'+gallery+content()+end+'</div>'+html.slice(endOfMain)
 }

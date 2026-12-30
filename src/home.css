@@ -164,3 +164,75 @@
 #pv .pv-pair figcaption{padding-top:7px}
 #pv .pv-advice-list h3{font-size:21px}
 }
+
+/* Homepage upload and example picker */
+#editor[data-front].empty {margin-top:clamp(28px,5svh,58px);max-width:1032px}
+#editor[data-front].empty>.caption {margin-bottom:28px}
+#editor[data-front].empty>.caption p{margin-top:10px;color:#50607c;font-size:17px}
+#editor[data-front]:not(.empty) .demo-bar,#editor[data-front].empty>.caption+.workspace .rail strong{display:none}
+#editor[data-front].empty .workspace{background:white;padding:12px 12px 0;border-radius:24px;box-shadow:0 14px 40px -19px #21366929;border:1px solid #dae0ef}
+#editor[data-front].empty .bench{display:grid;grid-template-columns:auto 1fr;align-items:center;background:transparent}
+#editor[data-front].empty .canvas{grid-area:1/1/2/-1;background:none;padding:0;margin:0;border:0;border-radius:15px}
+#editor[data-front].empty>.caption+.workspace .zone{min-height:clamp(324px,46svh,474px);padding:34px 8px;gap:0;border:1.5px dashed #92afff; border-radius:15px;background:radial-gradient(ellipse 52% 85% at 50% 49%,#f9fbff 35%,transparent 100%),radial-gradient(#c9d8ff .93px,transparent 1px) center/19px 19px,#f1f5ff;transition:background-color .2s,border-color .2s}
+#editor[data-front].empty :is(.zone:hover,.over .zone){border-color:var(--blue);background-color:#e9efff}
+#editor[data-front].empty .upload-tiles{display:block;width:205px;height:119px;position:relative;overflow:visible;margin:0 auto 27px;isolation:isolate}
+.upload-tiles .print,.upload-tiles .type {display:flex;align-items:center;justify-content:center;position:absolute;box-sizing:border-box;box-shadow:0 8px 18px -4px #253e7a38,0 1px 3px #162c551c;background:#fff}
+.upload-tiles .print{width:77px;height:91px;object-fit:cover;border:4px solid white;border-radius:12px;top:16px;transition:transform .22s}
+.upload-tiles .left{left:9px;transform:rotate(-14deg)}
+.upload-tiles .right{right:9px;transform:rotate(14deg)}
+.upload-tiles .type{left:55px;top:1px;width:95px;height:105px;border-radius:16px;transform:rotate(-3deg)}
+.upload-tiles .cursor{position:absolute;bottom:0;right:43px;filter:drop-shadow(0 2px 3px #253e7a42)}
+.upload-tiles .shine{position:absolute;left:-20px;top:-10px}
+#editor[data-front].empty .zone .btn{height:56px;min-width:232px;gap:12px;font-size:18px;letter-spacing:-.02em;margin:0 0 16px;box-shadow:0 6px 14px -4px #244ceb55;border-radius:13px;color:#fff;background:#244bec}
+#editor[data-front].empty .zone:hover .btn{background:#163bd6}
+#editor[data-front].empty .gesture{font-size:16px;color:#2a3854;font-weight:500;margin-bottom:6px}
+#editor[data-front].empty .formats{font-size:13px;color:#586982}
+#editor[data-front].empty .rail{grid-column:1;padding:0 14px;height:82px;min-height:0;width:auto}
+#editor[data-front].empty .demo-bar{display:flex;align-items:center;gap:9px}
+.demo-bar span{font-size:14px;font-weight:600;letter-spacing:-.015em;margin-right:5px;color:#344562}
+#editor[data-front].empty .demo-bar :is(#try,button){height:44px;width:48px;padding:0;font-size:0;border-radius:9px;border:0;overflow:hidden;display:block;min-height:0;transition:transform .2s}
+#editor[data-front].empty .demo-bar :is(#try,button):hover{transform:translateY(-2px);outline:2px solid #244bec;outline-offset:2px}
+#editor[data-front].empty .demo-bar :is(#try,button) img{width:100%;height:100%;object-fit:cover;max-width:none;border-radius:0;display:block}
+#editor[data-front].empty .demo-bar #try:after{content:none}
+#editor[data-front].empty .scan-notice:not([hidden]){margin-top:0;grid-column:2;display:flex;justify-content:flex-end;gap:3px 10px;padding:0 14px;font-size:13px;line-height:1.45;color:#54647e}
+#editor[data-front].empty .scan-notice span{display:inline-flex;align-items:center;gap:6px}
+#editor[data-front].empty .scan-notice button{text-decoration:none;font-size:13px;font-weight:600}
+#editor[data-front].empty .scan-notice button:hover{text-decoration:underline}
+#editor[data-front].empty .bench:not(:has(.scan-notice:not([hidden]))) .rail{grid-column:1/-1;justify-content:center}
+#editor[data-front].empty+#pv{margin-top:clamp(54px,8svh,96px)}
+@media(max-width:900px){
+ #editor[data-front].empty .bench{display:flex;flex-direction:column;align-items:stretch}
+ #editor[data-front].empty .canvas{order:-1}
+ #editor[data-front].empty .rail{justify-content:center;height:76px;padding:0}
+ #editor[data-front].empty .scan-notice:not([hidden]){justify-content:center;padding:0 0 14px;gap:2px 7px}
+}
+@media(max-width:600px){
+ #editor[data-front].empty{margin-top:30px}
+ #editor[data-front].empty>.caption{margin-bottom:22px}
+ #editor[data-front].empty>.caption p{font-size:15px;line-height:1.45;padding:0 10px}
+ #editor[data-front].empty .workspace{padding:8px 8px 0;border-radius:19px}
+ #editor[data-front].empty .canvas,#editor[data-front].empty .zone{border-radius:12px}
+ #editor[data-front].empty>.caption+.workspace .zone{min-height:clamp(285px,40svh,360px);padding:23px 0}
+ #editor[data-front].empty .zone .upload-tiles{transform:scale(.82);margin:0 auto 12px}
+ #editor[data-front].empty .zone .btn{height:50px;min-width:196px;font-size:16px}
+ #editor[data-front].empty .gesture{display:none}
+ #editor[data-front].empty .demo-bar{gap:6px}
+ #editor[data-front].empty .demo-bar :is(#try,button){width:clamp(36px,11vw,45px);height:42px}
+ .demo-bar span{font-size:13px;margin-right:2px}
+}
+#editor[data-front].empty .demo-bar #try{background:none;box-shadow:none}
+#editor[data-front].empty .demo-bar :is(button,#try){position:relative}
+#editor[data-front].empty .demo-bar :is(button,#try):before{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #1c284014}
+#editor[data-front].empty .upload-tiles .type svg{width:84px;height:84px}
+#editor[data-front].empty .upload-tiles .cursor{height:40px;width:36px}
+#editor[data-front].empty .upload-tiles .shine{height:28px;width:28px}
+@media(prefers-reduced-motion:no-preference){
+ .zone:hover .upload-tiles .left{transform:translateX(-6px) rotate(-19deg)}
+ .zone:hover .upload-tiles .right{transform:translateX(6px) rotate(19deg)}
+}
+@media(max-width:600px){
+ #editor[data-front].empty .scan-notice:not([hidden]){font-size:12px;row-gap:0;padding-inline:3px}
+ #editor[data-front].empty .scan-notice button{font-size:12px}
+}
+#pv-end #trial-note:not([hidden]){display:block;color:#50607c;font-size:14px;margin-top:14px}
+#pv-uses .tool-links{margin-top:32px}

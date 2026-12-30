@@ -19,8 +19,12 @@ try{
  assert.equal(await p.locator('#begin').count(),0)
  assert.equal(await p.locator('h1').count(),1)
  assert.equal(await p.innerText('#editor > .caption h1'),'Photo Text Editor')
- assert.equal(await p.innerText('#editor > .caption p'),'Change the words in a photo without rebuilding the design.')
+ assert.equal(await p.innerText('#editor > .caption p'),'Change the text in a photo and keep the original style.')
  assert.equal(await p.locator('#editor .rail #try').count(),1)
+ assert.equal(await p.locator('#editor .demo-bar button').count(),4)
+ assert.equal(await p.locator('#editor .strip,#editor #trial-note,#editor .tool-links').count(),0)
+ assert.equal(await p.locator('#pv-uses .tool-links a').count(),3)
+ assert.equal(await p.locator('#pv-end #trial-note').count(),1)
  const count=await p.evaluate(async()=>{
   await document.fonts.ready
   await Promise.all([...document.querySelectorAll('#pv img')].map(i=>{i.loading='eager';return i.decode()}))
@@ -40,11 +44,12 @@ try{
     const box=sel=>document.querySelector(sel).getBoundingClientRect()
     const title=box('#editor > .caption h1'),subtitle=box('#editor > .caption p')
     const gap=box('#editor .workspace').top-subtitle.bottom
-    return title.height>30 && subtitle.height>0 && title.top<=box('header').bottom+30 &&
-      title.bottom<=subtitle.top && gap>=0 && gap<=22 &&
+    return title.height>30 && subtitle.height>0 && title.top<=box('header').bottom+60 &&
+      title.bottom<=subtitle.top && gap>=0 && gap<=30 &&
       getComputedStyle(document.querySelector('h1')).textAlign==='center' &&
       box('#editor .zone').width>=box('#editor .workspace').width*.82 &&
       box('#editor .zone .btn').bottom<=innerHeight &&
+      !box('.rail strong').width && box('.rail').top>=box('#editor .zone').bottom-1 &&
       !box('#edit').width && !box('.rail .tools').width && box('#try').width>0
   }),'Single upload surface at '+width)
   if(width===1366||width===390)await p.screenshot({path:folder+'front-'+width+'.png'})

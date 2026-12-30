@@ -195,7 +195,8 @@ for(const button of all('.upload')){
 function updateScanNotice(){
  for(const {bar,text,toggle} of notices){
   bar.hidden=!cloudReady()
-  text.textContent=localOnly?'Images stay on this device.':'Uploads go to Google Cloud Vision for text recognition.'
+  text.textContent=localOnly?'Images stay on this device.':
+   bar===scanNote&&editor.hasAttribute('data-front')?'Images are sent to Google Cloud Vision.':'Uploads go to Google Cloud Vision for text recognition.'
   toggle.textContent=localOnly?'Use cloud scanning':'Keep images local'
   toggle.disabled=!!busy
  }
