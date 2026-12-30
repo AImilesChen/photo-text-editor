@@ -244,26 +244,29 @@ async function fillMissed(boxes,seq,existing){
  async function read(){
   const source=layer()
   await worker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300'})
-  for(const {rect,cx,cy,width,height} of candidates){
+  for(const {rect,cx,cy,width,height,light,independent} of candidates){
    const reads=[]
-   const scale=Math.min(height<36?2:1,1100/(width+height*.44))
+   const scale=Math.min(height<36?2:1,1100/(width+height*.44),200/height)
    for(const margin of [.18,.12,.22]){
     if(expired||seq!==job)return
     const strip=document.createElement('canvas')
     strip.width=Math.round((width+height*margin*2)*scale)
     strip.height=Math.round(height*(1+margin*2)*scale)
     const pen=strip.getContext('2d')
+    pen.fillStyle='white';pen.fillRect(0,0,strip.width,strip.height)
+    if(light)pen.filter='invert(1)'
     pen.translate(strip.width/2,strip.height/2)
     pen.scale(scale,scale);pen.rotate(-rect.angle*Math.PI/180)
     pen.drawImage(source,-cx,-cy)
     const {data}=await worker.recognize(strip)
     if(expired||seq!==job)return
     const text=data.text.trim().replace(/\s+/g,' ').replace(/(N[°º]\s*)O(?=\d+\b)/gi,(_,prefix)=>prefix+'0')
-    if(!/^[\p{Script=Latin}\d][\p{Script=Latin}\d °º&.,/'-]{2,60}$/u.test(text))continue
+    if(!/^[\p{Script=Latin}\d][\p{Script=Latin}\d °º&.,/'%:-]{2,60}$/u.test(text))continue
     reads.push({text,confidence:data.confidence})
     if(data.confidence>=90||reads.length>=2&&reads[0].text===text)break
    }
    const [best]=rankReadings(reads,'eng')
+   if(independent&&(!best||best.confidence<88&&(best.confidence<72||best.count<2)))continue
    if(best&&(best.confidence>=75||best.count>=2&&best.confidence>=40))
     extra.push({...rect,text:best.text,conf:best.confidence,supplement:true})
   }
@@ -668,7 +671,7 @@ function sync(){
  for(const key of ['wording','fit','type'])id(key).hidden=!!b.erase
  id('color').closest('.row').querySelectorAll('label').forEach(n=>n.hidden=!!b.erase)
  $('#selection label span').hidden=b.conf===undefined
- id('confidence').textContent=b.conf===undefined?'Manual':b.conf<80?'Check spelling':'Detected'
+ id('confidence').textContent=b.conf===undefined?'Manual':!b.text?'Enter original':b.conf<80?'Check spelling':'Detected'
  feedback()
  }else {preview();notice('')}
  paint()
@@ -720,7 +723,15 @@ for(const k of fields){
  if(['grow','solid','x','y','w','h'].includes(k)){paint();resetSuggestions()}
  if(k==='text')resetSuggestions()
  }
- el.onchange=()=>{el.dataset.edited='';if(el.type==='number'&&current())fields.filter(f=>field(f).type==='number').forEach(f=>field(f).value=current()[f])}
+ el.onchange=()=>{
+  el.dataset.edited=''
+  const b=current()
+  if(k==='text'&&b?.unread&&b.text.trim()){
+   b.unread=false
+   suggest(b,original,true);sync()
+  }
+  if(el.type==='number'&&b)fields.filter(f=>field(f).type==='number').forEach(f=>field(f).value=b[f])
+ }
 }
 const blob=(c,type='image/png',q)=>new Promise((resolve,reject)=>c.toBlob(v=>v?resolve(v):reject(Error('encode')),type,q))
 function layer(image=original){

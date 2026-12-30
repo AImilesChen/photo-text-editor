@@ -24,6 +24,23 @@ test('a complete line replaces fragments, retaining independent captions',()=>{
  assert.equal(combineScans(quick,[{...line,conf:50}]),quick)
  assert.deepEqual(combineScans([line],[left]),[line])
 })
+test('parallel rotated lines survive overlapping enclosing rectangles',()=>{
+ const a={x:180,y:130,w:400,h:340,angle:-35,conf:95,text:'UPPER'}
+ const b={...a,x:200,y:300,text:'LOWER'}
+ assert.equal(combineScans([],[a,b]).length,2)
+ assert.equal(combineScans([],[a,{...a,x:190,y:140}]).length,1)
+})
+test('a strong text mask with uncertain transcription stays editable without a guessed label',()=>{
+ const region={x:50,y:80,w:32,h:174,conf:21,text:'?',density:.22,
+  runs:Array.from({length:48},(_,i)=>i*3)}
+ const [blank]=combineScans([],[region])
+ assert.equal(blank.text,'')
+ assert.equal(blank.unread,true)
+ assert.equal(blank.runs,region.runs)
+ assert.deepEqual(combineScans([],[{...region,density:.04}]),[])
+ const read={...region,conf:95,text:'駅前通り'}
+ assert.deepEqual(combineScans([read],[region]),[read])
+})
 test('merge overlapping partial words before deciding a wider quick scan wins',()=>{
  const left={x:10,y:10,w:140,h:54,angle:-4,text:'Daily br',conf:97}
  const right={x:120,y:4,w:105,h:52,angle:-6,text:'bread',conf:99}

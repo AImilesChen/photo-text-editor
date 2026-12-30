@@ -1,4 +1,4 @@
-import {matchFont} from './font-match.mjs'
+import {matchFont,inkFrame} from './font-match.mjs'
 import {displayStyle} from './display-type.mjs'
 const east=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 const arabic=/[\p{Script=Arabic}\p{Script=Hebrew}]/u
@@ -119,7 +119,8 @@ export function suggest(b,image,force=false){
   }
   delete b.display
   b.caption=readCaption(b,image)
-  b.sourceHeight=b.caption?.h||originalHeight(b,image)
+  b.frame=inkFrame(b,image)
+  b.sourceHeight=b.caption?.h||b.frame?.h||originalHeight(b,image)
   if(b.sourceHeight&&!b.runs)b.inkHeight=b.sourceHeight
   if(!force&&b.sourceHeight&&b.runs)b.size=100
  }
@@ -155,6 +156,8 @@ export function layout(ctx,b){
  let h=auto?Math.min(b.h,b.inkHeight||b.h):b.h
  const display=b.effect==='plain'&&b.display&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.display:null
  if(display){w=display.w;h=display.h}
+ const frame=b.frame&&b.effect==='plain'&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.frame:null
+ if(frame)w=frame.w
  const label=b.caption&&mode==='ltr'&&parts.length===1&&b.effect==='plain'&&
   b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.caption:null
  if(label){w=label.w;parts[0]=captionText(label.sample,parts[0])}
@@ -190,17 +193,16 @@ export function layout(ctx,b){
    inkW=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
   }
  }
- const fit=Math.min((display?118:label?106:100)*w/inkW,heightFit)
+ const fit=Math.min((display?118:label||frame?106:100)*w/inkW,heightFit)
  const size=b.renderSize??Math.max(1,fit*b.size/100)
- const scaleX=b.renderSize||display||label?Math.min(1,w*b.size/size/inkW):1
+ const scaleX=b.renderSize||display||label||frame?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()
- return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display,label,tracking}
+ return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display,origin:display||label||frame,tracking}
 }
 export function typeset(ctx,b){
- const {parts,font,line,size,w,mode,scaleX,display,label,tracking}=layout(ctx,b)
+ const {parts,font,line,size,w,mode,scaleX,display,origin,tracking}=layout(ctx,b)
  ctx.save();ctx.font=font;ctx.letterSpacing=tracking*size/100+'px';ctx.fillStyle=b.color;ctx.textAlign='center';ctx.textBaseline='alphabetic'
  ctx.direction=mode==='rtl'?'rtl':'ltr'
- const origin=display||label
  ctx.translate(b.x+b.w/2+b.dx+(origin?.dx||0),b.y+b.h/2+b.dy+(origin?.dy||0));ctx.rotate(b.angle*Math.PI/180)
  ctx.scale(scaleX,1)
  parts.forEach((s,i)=>{

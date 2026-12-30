@@ -21,13 +21,42 @@ function cosine(a,b){
  }
  return ab/Math.sqrt(aa*bb||1)
 }
+// Compare glyphs in the coordinate system of their ink. OCR boxes
+// include varying amounts of paper and empty corners after rotation.
+export function inkFrame(b,image){
+ if(b.effect!=='plain'||b.caption||b.display||b.w<b.h||Math.abs(b.angle)>35||
+    !b.text||b.text.length>60||!/[A-Za-z0-9]/.test(b.text))return
+ const value=parseInt(b.color.slice(1),16),r=value>>16,g=value>>8&255,blue=value&255
+ const rad=b.angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),d=image.data
+ const step=Math.max(1,Math.ceil(Math.sqrt(b.w*b.h/160000)))
+ const us=[],vs=[]
+ for(let y=0;y<b.h;y+=step)for(let x=0;x<b.w;x+=step){
+  const i=4*((b.y+y)*image.width+b.x+x)
+  if(d[i+3]<128||Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-blue))>62)continue
+  const dx=x+.5-b.w/2,dy=y+.5-b.h/2
+  us.push(dx*c+dy*s);vs.push(dy*c-dx*s)
+ }
+ if(us.length<40||us.length*step*step>b.w*b.h*.72)return
+ const span=values=>{
+  values.sort((a,b)=>a-b)
+  const trim=Math.floor(values.length*.0015)
+  const l=values[trim],r=values[values.length-1-trim]
+  return [(l+r)/2,r-l+step]
+ }
+ const [u,w]=span(us),[v,h]=span(vs)
+ const fill=us.length*step*step/(w*h)
+ if(h<10||w<b.w*.5||h<b.h*.2||fill<.055||fill>.77)return
+ return {w,h,dx:u*c-v*s,dy:v*c+u*s}
+}
+
 function reference(b,image){
  // Sample across the actual baseline, even if the OCR rectangle contains
  // large empty corners. Supersampling preserves narrow strokes and holes.
  const angle=b.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
  const rgb=parseInt(b.color.slice(1),16),r=rgb>>16,g=(rgb>>8)&255,blue=rgb&255
  // sourceHeight excludes the partially covered outer edge on each side.
- const dx=b.inkWidth||b.w,dy=b.sourceHeight?Math.min(b.h,b.sourceHeight+1):b.inkHeight||b.h
+ const dx=b.frame?.w||b.inkWidth||b.w,dy=b.frame?.h||(b.sourceHeight?Math.min(b.h,b.sourceHeight+1):b.inkHeight||b.h)
+ const cx=b.x+b.w/2+(b.frame?.dx||0),cy=b.y+b.h/2+(b.frame?.dy||0)
  const values=new Float32Array(W*H),d=image.data
  // Estimate the local contrast rather than counting every antialiased
  // edge pixel as either solid ink or empty background.
@@ -40,7 +69,7 @@ function reference(b,image){
  const contrast=Math.max(70,distances.sort((a,b)=>a-b)[39])
  for(let y=0;y<H*2;y++)for(let x=0;x<W*2;x++){
   const u=((x+.5)/(2*W)-.5)*dx,v=((y+.5)/(2*H)-.5)*dy
-  const col=Math.floor(b.x+b.w/2+u*c-v*s),row=Math.floor(b.y+b.h/2+u*s+v*c)
+  const col=Math.floor(cx+u*c-v*s),row=Math.floor(cy+u*s+v*c)
   if(col<0||row<0||col>=image.width||row>=image.height)continue
   const i=4*(row*image.width+col)
   if(d[i+3]>=128)values[(y>>1)*W+(x>>1)]+=.25*Math.min(1,Math.max(0,(.95-distance(i)/contrast)/.9))
@@ -78,7 +107,7 @@ export function matchFont(b,image){
  if(/\p{Script=Hangul}/u.test(text))return pick(['Malgun Gothic','Yu Gothic'],b.density>.26?'700':'400')
  if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return pick(['Yu Gothic','KaiTi'],'600')
  if(/\p{Script=Han}/u.test(text))return pick(['KaiTi','Yu Gothic'],'600')
- if(b.script)return pick(['Great Vibes','Segoe Script','Caveat'])
+ if(b.script&&!b.frame)return pick(['Great Vibes','Segoe Script','Caveat'])
  if(b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
  if(b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
  if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\p{S}\s]+$/u.test(text)||b.w<b.h)return []
@@ -91,7 +120,7 @@ export function matchFont(b,image){
  const trials=[]
  const sample=text.replace(/\s+/gu,' ')
  for(const family of ['DM Sans','Barlow','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
-  if(caps&&Math.abs(b.angle)<20&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
+  if(caps&&!b.frame&&Math.abs(b.angle)<20&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
   if(!caps&&family==='Bebas Neue'||family==='Amiri')continue
   const weights=family==='DM Sans'?['400','500','600','700','750','800','850','900','950']:
    family==='Barlow'?['800']:extra.includes(family)?['400']:['400','700']

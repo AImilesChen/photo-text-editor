@@ -20,7 +20,7 @@ const area=b=>b.w*b.h
 // Look for missed lines sharing a centred label's ink and writing angle.
 // Project matching pixels along the baseline, keeping the bounds in original
 // image coordinates for editing and a rotated rectangle for the local reader.
-export function missedLines({width:W,height:H,data:d},boxes){
+function alignedLines({width:W,height:H,data:d},boxes){
  if(!boxes.length||boxes.length>3||W*H<40000)return []
  const anchor=boxes.find(b=>b.w>=.09*W&&b.w<=.52*W&&b.w>=3*b.h&&b.h>=10&&
   Math.abs(b.x+b.w/2-W/2)<.13*W&&Math.abs(b.angle||0)<=15&&/[A-Za-z]{3}/.test(b.text))
@@ -102,6 +102,94 @@ export function missedLines({width:W,height:H,data:d},boxes){
  return found.sort((a,b)=>b.width-a.width).slice(0,3)
 }
 
+// Independent of OCR words and their colour. Use local contrast at a
+// bounded resolution; both polarities can be present on the same page.
+function componentLines({width:W,height:H,data},known){
+ const k=Math.max(1,Math.max(W,H)/960)
+ const w=Math.floor(W/k),h=Math.floor(H/k),stride=w+1
+ const gray=new Uint8Array(w*h),sum=new Uint32Array(stride*(h+1))
+ for(let y=0;y<h;y++){
+  let row=0
+  for(let x=0;x<w;x++){
+   const i=4*(Math.floor((y+.5)*k)*W+Math.floor((x+.5)*k))
+   const v=data[i+3]<128?255:(data[i]*77+data[i+1]*150+data[i+2]*29)>>8
+   gray[y*w+x]=v
+   row+=v;sum[(y+1)*stride+x+1]=row+sum[y*stride+x+1]
+  }
+ }
+ const bits=new Uint8Array(w*h),radius=Math.min(24,Math.max(9,Math.round(Math.min(w,h)/24)))
+ for(let y=1;y<h-1;y++){
+  const t=Math.max(0,y-radius),b=Math.min(h,y+radius+1)
+  for(let x=1;x<w-1;x++){
+   const l=Math.max(0,x-radius),r=Math.min(w,x+radius+1)
+   const mean=(sum[b*stride+r]-sum[t*stride+r]-sum[b*stride+l]+sum[t*stride+l])/((r-l)*(b-t))
+   const diff=gray[y*w+x]-mean
+   bits[y*w+x]=diff>45?1:diff< -45?2:0
+  }
+ }
+ const queue=new Int32Array(w*h),glyphs=[]
+ for(let p=0;p<bits.length;p++){
+  const sign=bits[p]
+  if(!sign)continue
+  let l=w,r=0,t=h,b=0,n=1,total=0
+  bits[p]=0;queue[0]=p
+  for(let j=0;j<n;j++){
+   const i=queue[j],x=i%w,y=(i/w)|0
+   total+=gray[i]
+   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   for(let m=i-w;m<=i+w;m+=w)for(let q=m-1;q<=m+1;q++){
+    if(bits[q]===sign){bits[q]=0;queue[n++]=q}
+   }
+  }
+  const gw=r-l+1,gh=b-t+1
+  if(n<13||gh<9||gw<2||gh>h*.52||gw>w*.9||gw>gh*7||n<gw*gh*.07||n>gw*gh*.93)continue
+  if(known.some(a=>l*k>=a.x-2&&t*k>=a.y-2&&r*k<=a.x+a.w+2&&b*k<=a.y+a.h+2))continue
+  glyphs.push({l,r,t,b,h:gh,x:(l+r)/2,y:(t+b)/2,n,sign,tone:total/n})
+  if(glyphs.length>1000)return []
+ }
+ // Join neighbours with similar height and ink. Use the fitted baseline
+ // to separate adjacent rows, including sloping and off-centre headings.
+ glyphs.sort((a,b)=>a.l-b.l)
+ const used=new Set(),lines=[]
+ for(const a of glyphs){
+  if(used.has(a))continue
+  const group=[a]
+  let last=a,slope=0
+  for(const g of glyphs){
+   if(g.l>last.r+1.12*a.h)break
+   if(g.l<=last.l||g.l<last.r-.18*a.h||used.has(g)||g.sign!==a.sign||
+      Math.abs(g.tone-a.tone)>54||g.h<a.h*.54||g.h>a.h*1.68)continue
+   const dx=g.x-a.x,dy=g.y-a.y
+   if(Math.abs(dy-slope*dx)>(last===a ? .44 : .36)*a.h||Math.abs(dy)>.32*dx+.18*a.h)continue
+   group.push(g);last=g;slope=Math.max(-.32,Math.min(.32,dy/dx))
+  }
+  if(group.length<3&&!(a.r-a.l>a.h*1.7&&a.h>=23&&a.n<(a.r-a.l)*a.h*.38))continue
+  const x=a.l,r=last.r,t=Math.min(...group.map(g=>g.t)),b=Math.max(...group.map(g=>g.b))
+  const width=r-x+1,angle=Math.round(Math.atan(slope)*180/Math.PI)
+  const mid=(x+r)/2
+  const top=Math.min(...group.map(g=>g.t-slope*(g.x-mid)))
+  const base=Math.max(...group.map(g=>g.b-slope*(g.x-mid)))
+  const height=base-top+1,density=group.reduce((v,g)=>v+g.n,0)/(width*height)
+  if(width<height*1.55||width<37||density<.09||density>.65)continue
+  const pad=Math.max(2,Math.ceil(height*.06))
+  const left=Math.max(0,Math.floor((x-pad)*k)),y=Math.max(0,Math.floor((t-pad)*k))
+  const rect={x:left,y,w:Math.min(W,Math.ceil((r+pad+1)*k))-left,
+   h:Math.min(H,Math.ceil((b+pad+1)*k))-y,angle}
+  if(known.some(v=>overlaps(v,rect))||lines.some(v=>overlaps(v.rect,rect)))continue
+  for(const g of group)used.add(g)
+  lines.push({rect,width:width*k,height:height*k,cx:(mid+.5)*k,cy:(top+base+1)*k/2,
+   independent:true,light:a.sign===1,priority:width*height*Math.min(group.length,6)})
+ }
+ return lines.sort((a,b)=>b.priority-a.priority)
+}
+
+export function missedLines(image,boxes){
+ if(image.width*image.height<40000||boxes.length>=96)return []
+ const aligned=alignedLines(image,boxes)
+ const more=componentLines(image,[...boxes,...aligned.map(a=>a.rect)])
+ return [...aligned,...more].slice(0,Math.min(5,96-boxes.length))
+}
+
 // Two overlapping detections can own the same few letters. Require both
 // a partial word at a space and matching geometry before removing that overlap.
 function continuation(a,b){
@@ -173,11 +261,28 @@ export function joinFragments(boxes){
 function overlaps(a,b){
  const span=(x,w,y,h)=>Math.max(0,Math.min(x+w,y+h)-Math.max(x,y))
  const intersection=span(a.x,a.w,b.x,b.w)*span(a.y,a.h,b.y,b.h)
- return intersection>.48*Math.min(area(a),area(b))
+ if(intersection<=.48*Math.min(area(a),area(b)))return false
+ // Parallel slanted rows can have overlapping axis-aligned bounds.
+ // Compare centres perpendicular to their common reading direction.
+ if(Math.abs(a.angle-b.angle)<=6&&Math.abs(a.angle)>=12&&a.w>=a.h&&b.w>=b.h){
+  const angle=(a.angle+b.angle)*Math.PI/360
+  const dx=a.x+a.w/2-b.x-b.w/2,dy=a.y+a.h/2-b.y-b.h/2
+  const distance=Math.abs(dy*Math.cos(angle)-dx*Math.sin(angle))
+  if(distance>.38*Math.min(a.h,b.h))return false
+ }
+ return true
+}
+
+// Localisation and transcription have different failure modes. A clear
+// multi-character stroke mask can still be edited when its spelling is
+// uncertain. Never prefill a guess as the original text for these lines.
+function reviewable(b){
+ const long=Math.max(b.w,b.h),short=Math.min(b.w,b.h)
+ return b.conf<75&&b.runs?.length>=32&&long>=120&&short>=20&&
+  long>=short*2.25&&b.density>.13&&b.density<.43
 }
 export function combineScans(quick,photo){
  const strong=joinFragments(photo).filter(b=>b.text?.trim()&&b.conf>=75)
- if(!strong.length)return quick
  const picked=[]
  for(const line of strong.sort((a,b)=>b.conf-a.conf)){
   if(picked.some(b=>overlaps(line,b)))continue
@@ -185,7 +290,13 @@ export function combineScans(quick,photo){
   if(quick.some(b=>b.conf>=80&&overlaps(line,b)&&b.w>line.w*1.8&&b.text.length>line.text.length*1.6))continue
   picked.push({...line,text:line.text.replace(/(\d%)(?=[A-Z]{2})/g,'$1 ').replace(/ \/([A-Z])/g,' / $1')})
  }
- if(!picked.length)return quick
+ const uncertain=[]
+ for(const b of photo.filter(reviewable).sort((a,b)=>area(b)-area(a))){
+  if([...picked,...quick,...uncertain].some(other=>overlaps(b,other)))continue
+  uncertain.push({...b,conf:0,text:'',readings:[],unread:true})
+  if(uncertain.length===3)break
+ }
+ if(!picked.length&&!uncertain.length)return quick
  const extra=quick.filter(b=>!picked.some(p=>overlaps(p,b)))
- return [...picked,...extra].sort((a,b)=>area(b)-area(a))
+ return [...picked,...extra].sort((a,b)=>area(b)-area(a)).concat(uncertain)
 }
