@@ -137,7 +137,7 @@ for(const [i,page] of pages.entries()){
  if(i===1){
   shell=s
   for(const ext of ['css','mjs'])put('assets/pricing.'+ext,versioned(fs.readFileSync('src/pricing.'+ext,'utf8')))
-  const data={...planView(1),accountDialog,css:files['assets/pricing.css'].slice(0,12),js:files['assets/pricing.mjs'].slice(0,12)}
+  const data={...planView(1),packs:planView(0).cards,accountDialog,css:files['assets/pricing.css'].slice(0,12),js:files['assets/pricing.mjs'].slice(0,12)}
   s=fs.readFileSync('src/pricing.html','utf8').replace(/{{(\w+)}}/g,(_,key)=>{
    if(!Object.hasOwn(data,key))throw Error('Unexpected pricing field '+key)
    return data[key]
@@ -148,6 +148,7 @@ for(const [i,page] of pages.entries()){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
  }
+ if(i===0)s=s.replace('Up to 8 MB</span></button>','Up to 8 MB</span><span id="trial-note">3 free credits on sign-up · No credit card required</span></button>')
  put(file,optimize(i===0?home(s,put):s,page.path))
 }
 pages.push(...additions)

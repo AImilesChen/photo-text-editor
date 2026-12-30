@@ -3,13 +3,13 @@
 
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Photo Text Editor Pricing | Free Editing &amp; Credit Plans</title>
-<meta name="description" content="Sign in for three free watermark-free downloads. Compare credit packs, monthly plans and annual pricing for Photo Text Editor.">
+<meta name="description" content="Get 3 free trial credits to download edits without a watermark. Compare credit packs, monthly plans and annual pricing for Photo Text Editor.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://phototexteditor.net/pricing">
 <link rel="icon" href="/assets/icon.svg"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta property="og:type" content="website"><meta property="og:image" content="https://phototexteditor.net/og-image.png">
 <meta property="og:title" content="Photo Text Editor Pricing | Free Editing &amp; Credit Plans">
-<meta property="og:description" content="Get 3 free unlocks when you sign in. Compare plans and see what one credit covers.">
+<meta property="og:description" content="Get 3 free trial credits when you sign in. Compare plans and see what one credit covers.">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://phototexteditor.net/og-image.png">
 <script type="application/ld+json">{}</script>
 <link rel="stylesheet" href="/assets/pricing.css?v={{css}}">
@@ -27,6 +27,19 @@
 <symbol id="shine" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9 2Q10 11 18 12Q10 13 9 22Q8 13 0 12Q8 11 9 2M19 0Q19 5 24 5Q19 6 19 10Q18 6 14 5Q18 5 19 0M19 15Q19 19 23 19Q19 20 19 23Q18 20 15 19Q18 19 19 15"/></symbol>
 <path id="glint" d="M0-6Q.8-.7 5 0Q.8.7 0 6Q-.8.7-5 0Q-.8-.7 0-6" fill="#f9ba32" stroke="none"/>
 <g id="clouds" fill="#e2ebff" stroke="none"><path d="M5 27q1-4 7-4c-1-9 12-12 14-2q9-1 11 6zM83 59q0-5 7-5c2-13 18-10 17 0q6-1 9 5Z"/><path fill="#b9cfff" d="M11 30h15v1H11zM94 62h14v1H94z"/></g>
+<symbol id="parcel" viewBox="0 0 120 90">
+ <use href="#clouds"/>
+ <g transform="rotate(-10 64 46)" stroke="#234ee8" stroke-width="1.75" stroke-linejoin="round">
+  <path fill="#91acff" d="M61 34C29 32 35 9 48 15Q56 18 61 34M61 34Q63 9 78 13C92 20 78 33 61 34Z"/>
+  <path fill="#fff" d="M61 33Q38 31 43 23Q50 20 61 33M62 33Q73 16 79 21Q83 30 62 33"/>
+  <path fill="#ecf3ff" d="M34 40H88V74H34Z"/>
+  <path fill="#8aaaff" d="M77 40H88V74H77Z"/>
+  <path fill="#d5e3ff" d="M30 32H92V44H30Z"/>
+  <path fill="#517bff" d="M55 32H67V74H55Z"/>
+  <path fill="#ffd467" d="M54 32Q54 25 61 25T68 32Z"/>
+ </g>
+ <use href="#glint" x="26" y="49"/><use href="#glint" x="96" y="17"/><use href="#glint" x="99" y="72"/>
+</symbol>
 <symbol id="plane" viewBox="0 0 120 90">
 <use href="#clouds"/><g fill="none" stroke="#234ee8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
 <path stroke-dasharray="3 4" stroke-width="1.4" d="M6 59C17 83 46 73 36 64C26 56 25 91 59 62"/>
@@ -60,13 +73,45 @@
 <div class="account"><a class="privacy" href="/privacy-policy">Image privacy</a><button class="btn dark" id="login-open" aria-haspopup="dialog">Sign in</button><button class="hamb" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button></div>
 </div></header>
 <main><div class="intro" id="plans"><h1>Choose your <em>plan<svg viewBox="0 0 32 32" fill="none" stroke="#244ee9" stroke-linecap="round" stroke-width="3"><path d="M4 14 7 3M12 18 23 8M16 26 28 24"/></svg></em></h1>
-<p><strong>Preview for free.</strong> Sign in for 3 free unlocks without a watermark. <a href="/#editor">Open editor</a></p>
+<p><strong>1 credit</strong> unlocks up to 4 versions of one edit without a watermark.</p>
 <div role="status" id="billing-message" hidden></div>
 <div class="balance"><span id="billing-summary"></span> <button class="textlink" id="manage-plan" hidden>Manage billing ↗</button></div>
-<div class="switch" role="radiogroup" aria-label="Billing options"><button role="radio" aria-checked="false">Pay as you go</button><button role="radio" aria-checked="true">Monthly</button><button role="radio" aria-checked="false">Annual <span class="save">Save 17%</span></button></div></div>
-<div class="grid" id="cards" aria-live="polite">{{cards}}</div>
-<div class="free"><div class="gift"><span><svg class="icon"><use href="#present"/></svg></span><div><h3>Free browser edition</h3><p>Sign in to download. Each account gets 3 free unlocks in total. Downloads with a watermark stay free.</p></div></div><a class="textlink" href="/">Open editor <svg class="icon"><use href="#arrow"/></svg></a></div>
-<div class="terms"><svg class="icon"><use href="#lock"/></svg>Prices in USD. <span id="renew">{{renew}}</span><a href="#credits">How credits work ↓</a></div>
+</div>
+<section id="packs" aria-labelledby="packs-title">
+ <div class="plan-head">
+  <h2 id="packs-title">Free &amp; pay as you go</h2>
+  <a class="textlink" href="#subscriptions">See subscriptions ↓</a>
+ </div>
+ <div class="grid one-time">
+  <article class="card trial">
+   <svg class="art" aria-hidden="true" viewBox="0 0 120 90"><use href="#parcel"/></svg>
+   <h3>Free</h3><p class="blurb">Try the editor</p>
+   <div class="amount"><strong class="price"><span class="currency">$</span>0</strong></div>
+   <p class="bill">No credit card required</p>
+   <div class="rate"><span class="credit"><svg aria-hidden="true" class="icon"><use href="#coin"/></svg><span id="trial-count">3 free trial credits</span></span></div>
+   <button class="btn dark" id="trial-login" aria-haspopup="dialog">Get 3 free credits <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+   <a class="btn dark" id="trial-editor" hidden href="/#editor">Open editor <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+   <ul class="checks">
+    <li><svg class="icon" aria-hidden="true"><use href="#tick"/></svg>3 edits without a watermark</li>
+    <li><svg class="icon" aria-hidden="true"><use href="#tick"/></svg>Full-size PNG and JPG</li>
+    <li><svg class="icon" aria-hidden="true"><use href="#tick"/></svg>One trial per account</li>
+   </ul>
+  </article>
+  {{packs}}
+ </div>
+ <p class="terms">Watermarked downloads stay free after sign-in. <a href="#credits">How credits work ↓</a></p>
+</section>
+<section id="subscriptions" aria-labelledby="subscriptions-title">
+ <div class="plan-head">
+  <h2 id="subscriptions-title">Subscription plans</h2>
+  <div class="switch" role="radiogroup" aria-label="Subscription billing">
+   <button role="radio" aria-checked="true">Monthly</button>
+   <button role="radio" aria-checked="false" tabindex="-1">Annual <span class="save">Save 17%</span></button>
+  </div>
+ </div>
+ <div class="grid" id="cards" aria-live="polite">{{cards}}</div>
+ <div class="terms"><svg class="icon"><use href="#lock"/></svg>Prices in USD. <span id="renew">{{renew}}</span></div>
+</section>
 
 <section class="section story" id="credits" aria-labelledby="story-title">
  <div class="explain">
@@ -90,7 +135,7 @@
 </section>
 
 <section class="section" id="compare"><h2>Compare <em>plans</em></h2><p class="sub" id="caption">{{caption}}</p>
-<div class="matrix"><table aria-label="Compare plan features"><thead><tr><th>Features</th><th>Free</th><th>Lite</th><th>Standard</th><th>Pro</th></tr></thead><tbody id="matrix">{{matrix}}</tbody></table></div><p style="font-size:13px;margin:12px 0">¹ Approximate cost when all credits are used. Free unlocks are used first and do not reset each month.</p>
+<div class="matrix"><table aria-label="Compare plan features"><thead><tr><th>Features</th><th>Free</th><th>Lite</th><th>Standard</th><th>Pro</th></tr></thead><tbody id="matrix">{{matrix}}</tbody></table></div><p style="font-size:13px;margin:12px 0">¹ Based on using every credit in a one-time pack. The 3 free trial credits do not reset each month.</p>
 </section>
 
 <section class="section guide" id="choose" aria-labelledby="guide-title">
@@ -140,7 +185,7 @@
 
 <details open><summary>How many credits do I need to edit several lines?</summary><p>One unlock covers all the changes you submit together. Select the first line, enter its replacement and choose Add. Repeat for each line, then generate once. Check the list of pending changes before you generate so that a missed line won’t require a second unlock.</p></details>
 
-<details><summary>Can I use Photo Text Editor for free?</summary><p>You can upload a photo, scan for text, correct the wording and preview your changes without buying credits. Sign in to download. Your first three watermark-free sets are free, once per account. After that, use one credit per set or download with a watermark for free.</p></details>
+<details><summary>Can I use Photo Text Editor for free?</summary><p>You can upload a photo, scan for text, correct the wording and preview your changes without buying credits. Sign in to download. Each account gets 3 free trial credits for 3 edits without a watermark. This is a one-time offer. After that, use one credit per set or download with a watermark for free.</p></details>
 
 <details><summary>What if I only need to remove text from an image?</summary><p>You can <a href="/remove-text-from-image">remove unwanted text</a> without typing a replacement. Check the repaired area against the original, especially around shadows and patterns. The same download rules apply to erasing and replacing text.</p></details>
 

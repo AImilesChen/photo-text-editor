@@ -8,8 +8,8 @@ button{padding:0;border:0;background:none}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1254da;outline-offset:4px}
 h1,h2,h3,p,ul{margin:0}p{color:var(--muted)}svg{flex:none}
 .icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
-.row,.brand,nav,.account,.btn,.rate,.amount,.switch,.credit,.gift,.free,.checks li,.tag,.line,.terms{display:flex;align-items:center}
-.row,.free,.line{justify-content:space-between}
+.row,.brand,nav,.account,.btn,.rate,.amount,.switch,.credit,.checks li,.tag,.line,.terms{display:flex;align-items:center}
+.row,.line{justify-content:space-between}
 header{border-bottom:1px solid var(--rule);position:relative;z-index:5}
 .wrap{width:min(1200px,90%);margin:auto}
 header .wrap{height:70px}
@@ -38,7 +38,7 @@ em svg{position:absolute;width:.5em;height:.5em;right:-.54em;top:.04em}
 .tag{position:absolute;top:0;left:50%;transform:translate(-50%,-51%);gap:6px;color:white;border-radius:20px;background:var(--blue);font-size:13px;font-weight:670;padding:5px 14px}
 .tag svg{width:15px;height:15px}
 .art{position:absolute;top:13px;right:16px;width:32%;max-width:119px;pointer-events:none}
-.card h2{font-weight:740;font-size:27px;letter-spacing:-.045em;line-height:1.22}
+
 .blurb,.bill{font-size:14px;line-height:21px;margin-top:5px}
 .amount{gap:7px;align-items:baseline;margin-top:23px}
 .price{font-size:46px;letter-spacing:-.061em;font-weight:720;line-height:1.05;font-variant-numeric:lining-nums}
@@ -55,10 +55,6 @@ em svg{position:absolute;width:.5em;height:.5em;right:-.54em;top:.04em}
 .checks{padding:20px 0 0;border-top:1px solid #e1e5ee;margin-top:23px;display:grid;gap:11px;font-size:14.5px;font-weight:490}
 .checks li{gap:10px}
 .checks .icon{color:var(--blue);width:17px;height:17px;stroke-width:2.4}
-.free{margin-top:23px;border:1px solid var(--rule);border-radius:17px;background:white;padding:20px 28px;gap:14px}
-.gift{gap:16px}.gift>span{display:grid;place-items:center;width:45px;height:45px;border-radius:13px;color:var(--blue);background:var(--pale);flex:none}
-.gift svg{width:24px;height:24px}
-.free h3{font-size:18px;letter-spacing:-.035em;font-weight:720}.free p{font-size:14px;margin-top:2px}
 .textlink{display:inline-flex;gap:7px;align-items:center;color:var(--blue);font-weight:650;white-space:nowrap;font-size:15px}
 .textlink:hover{ text-decoration:underline}
 .terms{justify-content:center;gap:7px;color:var(--muted);font-size:13px;margin:18px 0 0}
@@ -110,14 +106,14 @@ main{width:min(92%,500px)}.intro{padding:35px 0 33px}h1{font-size:clamp(31px,9.7
 .grid{grid-template-columns:1fr;gap:20px}.choice{order:-1}
 .card{padding:23px 24px}.art{width:31%;top:8px;right:16px}.blurb,.bill,.checks{font-size:14px}.checks{padding-top:16px;margin-top:18px;gap:8px}
 .amount{margin-top:20px}.price{font-size:41px}.rate{flex-direction:row;align-items:center;margin:16px 0}.credit{font-size:16px}.each{font-size:13px}
-.free{align-items:flex-start;flex-direction:column;padding:21px;margin-top:20px}.gift{align-items:flex-start;gap:12px}.free .textlink{margin-left:57px}.terms{align-items:flex-start;text-align:center}.terms svg{display:none}
+.terms{align-items:flex-start;text-align:center}.terms svg{display:none}
 .section{margin:60px auto}.matrix{border-radius:12px}table{font-size:12px}th:first-child{width:32%;padding-left:8px}td,th,thead th{padding:13px 1px}thead th,thead th:first-child{font-size:clamp(10px,3.1vw,13px);letter-spacing:-.045em}td{font-size:11px}td .icon{width:15px;height:15px}
 summary{font-size:16px;padding:17px 0}details p{font-size:15px}.faq h2{margin-bottom:17px}footer .row{flex-direction:column;gap:9px}
 }
 @media(max-width:370px){.card{padding:22px 16px}.each{font-size:12px}.art{width:27%}.credit{font-size:15px}.switch button{font-size:12px;padding:0 3px}.brand{font-size:16px}.account{gap:9px}.save{font-size:10px}.tag{font-size:12px}}
 @media(min-width:801px) and (max-width:1080px){.rate{flex-direction:column;align-items:flex-start}.art{width:26%}}
 @media(min-width:1081px) and (max-width:1190px){.card{padding-inline:21px}.each{font-size:12.5px}.credit{font-size:15px}}
-@media(min-width:801px) and (max-height:810px){.intro{padding:30px 0 34px}.intro p{margin:10px auto 18px}h1{font-size:51px}.card{padding-block:23px}.amount{margin-top:19px}.rate{margin:17px 0}.checks{margin-top:18px;padding-top:16px;gap:9px}.art{top:9px}.free{margin-top:19px}}
+@media(min-width:801px) and (max-height:810px){.intro{padding:30px 0 34px}.intro p{margin:10px auto 18px}h1{font-size:51px}.card{padding-block:23px}.amount{margin-top:19px}.rate{margin:17px 0}.checks{margin-top:18px;padding-top:16px;gap:9px}.art{top:9px}}
 @media(max-width:370px){.rate{flex-wrap:nowrap}.credit{gap:4px;font-size:14px}.each{font-size:11px}.art{width:25%;top:12px}}
 
 main{scroll-margin-top:16px}
@@ -177,7 +173,61 @@ main{scroll-margin-top:16px}
 .intro p strong{font-weight:660;color:var(--navy)}
 #login-delete{margin-top:1em}
 #panel .textlink{justify-content:center;display:flex;margin-top:15px}
-.free .textlink{flex-shrink:0}
-@media(max-width:800px){.intro p{max-width:430px}.free .textlink{margin-left:0}.gift{gap:12px}}
+
+@media(max-width:800px){.intro p{max-width:430px}}
 
 #billing-message,.balance{font-size:15px;line-height:1.7;color:#23419b}.balance #manage-plan[hidden]{display:none}.balance button{font-size:inherit;margin-left:8px}#billing-message:not([hidden]){padding:10px;background:#eff4ff;border-radius:10px}
+
+/* One-time offers remain visible when the subscription period changes. */
+.intro{padding:36px 0 31px}
+.intro p{margin:12px auto 0}
+.balance:not(:empty){line-height:1.6}
+#billing-summary:not(:empty),#billing-message:not([hidden]){display:inline-block;margin-top:12px}
+#packs,#subscriptions{scroll-margin-top:24px}
+.plan-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:31px}
+.plan-head h2{font-size:clamp(25px,2.2vw,32px);line-height:1.18;letter-spacing:-.045em}
+#subscriptions{padding-top:38px;margin-top:38px;border-top:1px solid var(--rule)}
+#subscriptions .switch{margin:0}
+.card h3{font-size:26px;letter-spacing:-.045em;line-height:1.22}
+.card .btn[hidden]{display:none}
+.card .dark{height:46px;font-size:16px}
+.card .btn:disabled{cursor:wait;opacity:.7}
+.trial .rate{color:#153fc8}
+.one-time .choice{order:initial}
+@media(min-width:801px){
+ .one-time{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+ .one-time .card{padding:25px 20px 23px}
+ .one-time .art{width:30%;right:8px;top:11px}
+ .one-time .bill,.one-time .blurb,.one-time .checks{font-size:13.5px}
+ .one-time .checks{gap:9px;margin-top:20px;padding-top:18px}
+ .one-time .checks li{gap:7px}
+ .one-time .credit{font-size:15px;gap:5px}
+ .one-time .each{font-size:12px}
+ .one-time .amount{margin-top:21px}
+ .one-time .price{font-size:42px}
+ .one-time .rate{margin:18px 0 16px;flex-direction:row;align-items:center;gap:3px}
+ .one-time .btn{padding:0 10px}
+}
+@media(min-width:801px) and (max-width:1119px){
+ .one-time{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}
+ .one-time .art{max-width:103px}
+ .one-time .card{padding-inline:26px}
+}
+@media(max-width:800px){
+ .intro{padding:28px 0 26px}
+ .plan-head{flex-wrap:wrap;gap:12px;margin-bottom:22px}
+ .plan-head h2{font-size:23px}
+ .plan-head .textlink{font-size:13px}
+ #subscriptions{margin-top:30px;padding-top:28px}
+ #subscriptions .plan-head{margin-bottom:32px}
+ .card .checks{font-size:14px}
+ #packs .terms{font-size:13px}
+}
+@media(max-width:420px){
+ .intro p{font-size:14px;max-width:340px}
+ .plan-head{gap:6px}
+ .plan-head h2{font-size:21px}
+ .plan-head .textlink{font-size:12px}
+ #subscriptions .plan-head{gap:17px}
+ .card .art{width:28%;max-width:95px}
+}

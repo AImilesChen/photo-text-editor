@@ -14,32 +14,33 @@ function allowance(mode){
 }
 
 export function planView(mode){
- const {count,units,per}=allowance(mode)
+ const {count,per}=allowance(mode)
  const cards=tiers.map((t,i)=>{
   const amt=t.cost[mode], monthly=mode===2?amt/12:amt
-  const facts=['All versions for 1 credit','Full resolution, no watermark',mode?'Roll over credits for one month':'Use credits at your own pace']
+  const facts=['All versions for 1 credit','Full-size PNG and JPG',mode?'Roll over credits for one month':'Credits never expire']
   return '<article class="card '+(i===1?'choice':'')+'">'+(i===1?'<div class="tag">'+icon('shine')+'Recommended</div>':'')+
   '<svg class="art" aria-hidden="true" viewBox="0 0 120 90"><use href="#'+t.icon+'"/></svg>'+
-  '<h2>'+t.name+'</h2><p class="blurb">'+t.use+'</p>'+
+  '<h3>'+t.name+'</h3><p class="blurb">'+t.use+'</p>'+
   '<div class="amount"><strong class="price"><span class="currency">$</span>'+monthly.toFixed(2)+'</strong><span class="period">'+(mode?' / month':'one time')+'</span></div>'+
   '<p class="bill">'+['One payment, no renewal','Billed monthly · Cancel anytime',dollars(amt)+' billed annually'][mode]+'</p>'+
   '<div class="rate"><span class="credit">'+icon('coin')+count(t)+' credits'+(mode?' / month':'')+'</span><span class="each">≈ '+per(t)+' / image</span></div>'+
-  '<button class="btn '+(i===1?'solid':'outline')+'" aria-haspopup="dialog" data-tier="'+i+'">'+('View '+t.name+' details')+' '+icon('arrow')+'</button>'+
+  '<button class="btn '+(i===1?'solid':'outline')+'" aria-haspopup="dialog" data-mode="'+mode+'" data-tier="'+i+'">'+(mode?'Choose '+t.name:'Buy credits')+' '+icon('arrow')+'</button>'+
   '<ul class="checks">'+facts.map(f=>'<li>'+icon('tick')+f+'</li>').join('')+'</ul></article>'
  }).join('')
  const renew=mode?'Subscriptions renew '+(mode===1?'monthly':'yearly')+' until canceled.':'Credit packs do not renew.'
- const caption=mode===2?'Annual plans include 12 monthly credit grants.':mode?'Monthly plans give you a new credit allowance each month.':'A one-time pack covers multiple projects without a subscription.'
+ const caption='Each credit unlocks all versions of one edit. Trial credits are used before paid credits.'
  const yes='<span aria-label="Included" role="img">'+icon('tick')+'</span>',rows=[
-  [mode?'Credits per month':'Credits per pack','—',...tiers.map(count)],
-  ...(mode===2?[['Credits per year','—',...tiers.map(t=>units(t).toLocaleString('en-US'))]]:[]),
-  ['Cost per image¹','—',...tiers.map(per)],
+  ['One-time credits','3',...tiers.map(t=>t.pack)],
+  ['Price per pack','$0',...tiers.map(t=>dollars(t.cost[0]))],
+  ['Cost per image¹','$0',...tiers.map(allowance(0).per)],
+  ['Subscription credits per month','—',...tiers.map(t=>t.grant)],
+  ['Monthly price','—',...tiers.map(t=>dollars(t.cost[1]))],
+  ['Annual price','—',...tiers.map(t=>dollars(t.cost[2]))],
   ['Text recognition',yes,yes,yes,yes],
   ['Multiple text areas',yes,yes,yes,yes],
   ['Font and size controls',yes,yes,yes,yes],
   ['Compare versions',yes,yes,yes,yes],
-  ['PNG and JPG export',yes,yes,yes,yes],
-  ['Watermark-free files','3 sets',yes,yes,yes],
-  ['Unlock all versions','Per set','1 credit','1 credit','1 credit']
+  ['Full-size PNG and JPG',yes,yes,yes,yes]
  ]
  const matrix=rows.map(([h,...cells])=>'<tr><th scope="row">'+h+'</th>'+cells.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')
  return {cards,caption,renew,matrix}
@@ -48,24 +49,29 @@ export function planView(mode){
 if(typeof document!=='undefined'){
  const $=s=>document.querySelector(s)
  const tabs=[...document.querySelectorAll('.switch button')],panel=$('#panel')
- let mode=1
- function render(key){
-  mode=key
-  tabs.forEach((b,i)=>{b.setAttribute('aria-checked',i===key);b.tabIndex=i===key?0:-1})
+ function render(mode){
+  tabs.forEach((b,i)=>{b.setAttribute('aria-checked',i+1===mode);b.tabIndex=i+1===mode?0:-1})
   const view=planView(mode)
   $('#cards').innerHTML=view.cards
-  $('#matrix').innerHTML=view.matrix
-  $('#caption').textContent=view.caption
   $('#renew').textContent=view.renew
  }
- $('#cards').addEventListener('click',event=>{
+ for(const group of document.querySelectorAll('.grid'))group.addEventListener('click',event=>{
   const btn=event.target.closest('[data-tier]')
-  if(btn)review(Number(btn.dataset.tier))
+  if(btn)review(Number(btn.dataset.tier),Number(btn.dataset.mode))
  })
  for(const btn of panel.querySelectorAll('[data-close]'))btn.addEventListener('click',()=>panel.close())
- tabs.forEach((b,i)=>{b.onclick=()=>render(i);b.onkeydown=e=>{const k=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.key);if(k<0)return;e.preventDefault();render((i+(k%2?1:2))%3);tabs[mode].focus()}})
+ tabs.forEach((b,i)=>{
+  b.onclick=()=>render(i+1)
+  b.onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+   e.preventDefault()
+   render(2-i)
+   tabs[1-i].focus()
+  }
+ })
+ $('#trial-login').onclick=()=>$('#login-open').click()
  function show(title,content){$('#body').innerHTML='<h2 id="dlgTitle">'+title+'</h2>'+content;panel.showModal()}
- function review(i){
+ function review(i,mode){
   const t=tiers[i],price=t.cost[mode],{count,units}=allowance(mode)
   $('#pay').dataset.sku=['pack','monthly','annual'][mode]+'_'+t.name.toLowerCase()
   show(t.name+' · '+period[mode],'<p>'+[count(t)+' credits added once. No subscription.',count(t)+' credits each month. Cancel before the next renewal to stop future charges.',units(t).toLocaleString('en-US')+' credits per year, delivered in 12 monthly batches of '+count(t)+'.'][mode]+'</p>'+
@@ -82,7 +88,8 @@ if(typeof document!=='undefined'){
    const info=await post('status',{order})
    if(seq!==revision)return
    const sub=info.subscription
-   summary.textContent=info.trial+' free unlocks left · '+(info.credits-info.trial)+' paid credits'+(sub?' · '+sub.sku.replace('_',' ')+' ('+sub.state.replace('_',' ')+')':'')
+   $('#trial-count').textContent=info.trial+' of 3 trial credits left'
+   summary.textContent=info.trial+' trial credits left · '+(info.credits-info.trial)+' paid credits'+(sub?' · '+sub.sku.replace('_',' ')+' ('+sub.state.replace('_',' ')+')':'')
    manage.hidden=!info.customer
    if(order){
     if(['paid','active'].includes(info.order)&&info.granted)message('Payment confirmed. Your credits are ready.')
@@ -92,9 +99,12 @@ if(typeof document!=='undefined'){
      if(attempt<12)timer=setTimeout(()=>refresh(attempt+1),3000)
     }
    }
-  }catch(e){if(seq===revision)message(e.status===401?'Sign in to see your balance.':'Couldn’t check your balance. Refresh this page to retry.')}
+  }catch(e){if(seq!==revision)return;$('#trial-count').textContent='Trial balance unavailable';message(e.status===401?'Sign in to see your balance.':'Couldn’t check your balance. Refresh this page to retry.')}
  }
  window.addEventListener('pte-session',e=>{
+  $('#trial-login').hidden=e.detail.signedIn
+  $('#trial-editor').hidden=!e.detail.signedIn
+  $('#trial-count').textContent=e.detail.signedIn?'Checking balance…':'3 free trial credits'
   if(e.detail.signedIn)refresh()
   else{revision++;clearTimeout(timer);summary.textContent='';manage.hidden=true;if(order)message('Sign in to check your payment.')}
  })
@@ -125,9 +135,11 @@ if(typeof document!=='undefined'){
 
  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{
   const i=+btn.dataset.view
-  render(i)
-  tabs[i].focus({preventScroll:true})
-  $('#plans').scrollIntoView()
+  if(i)render(i)
+  const area=i?$('#subscriptions'):$('#packs')
+  const focus=i?tabs[i-1]:area.querySelector('[data-tier]')
+  focus.focus({preventScroll:true})
+  area.scrollIntoView()
  }))
  const slider=$('.reveal input'),splitButtons=[...document.querySelectorAll('[data-split]')]
  function splitState(){

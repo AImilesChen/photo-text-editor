@@ -51,19 +51,31 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&Array.from(document.images).every(i=>i.naturalWidth>0)))
   if(width!==320)await page.screenshot({path:out+'/'+width+'.png'})
   if(width===390){await click('.hamb');assert.ok(await page.isVisible('#nav'));await click('.hamb')}
-  for(const i of [0,2,1]){
-   await page.locator('.switch button').nth(i).click()
-   const lines=await page.locator('.credit').allTextContents()
+  await click('#trial-login')
+  assert.ok(await page.isVisible('#login-box'))
+  assert.match(await page.innerText('#login-guest'),/3 free trial credits/)
+  await click('#login-close')
+  assert.equal(await page.locator('#packs .card').count(),4)
+  assert.equal(await page.innerText('#trial-count'),'3 free trial credits')
+  assert.deepEqual(await page.locator('#packs [data-tier]').allTextContents().then(a=>a.map(t=>t.trim())),['Buy credits','Buy credits','Buy credits'])
+  for(const i of [2,0,1]){
+   if(i)await page.locator('.switch button').nth(i-1).click()
+   const group=i?'#subscriptions':'#packs'
+   const lines=await page.locator(group+' [data-tier]').evaluateAll(btns=>btns.map(b=>b.closest('article').querySelector('.credit').innerText))
    assert.deepEqual(lines.map(s=>parseInt(s)),i?[60,150,400]:[30,70,180])
-   if(width===1366||width===390)for(let j=0;j<3;j++){
-    await click('[data-tier="'+j+'"]')
+   for(let j=0;j<3;j++){
+    await click(group+' [data-tier="'+j+'"]')
     assert.ok(await page.isVisible('#panel'))
     const expected=[[8.99,13.99,27.99],[9.99,14.99,29.99],[99.99,149.99,299.99]][i][j]
     assert.equal(await page.innerText('#panel .line:last-child span:last-child'),'$'+expected)
+    assert.equal(await page.getAttribute('#pay','data-sku'),['pack','monthly','annual'][i]+'_'+['lite','standard','pro'][j])
+    assert.equal(await page.innerText('#panel .line:nth-child(2) span:last-child'),i?'$'+expected+' / '+(i===2?'year':'month'):'None')
     assert.equal(await page.innerText('#pay'),'Continue to Stripe')
     await click('#panel [data-close]')
    }
   }
+  if(width===390)await page.locator('#subscriptions').screenshot({path:out+'/subscriptions.png'})
+
  }
  await click('#login-open')
  assert.ok(await page.isVisible('#login-box'))
@@ -76,8 +88,16 @@ try{
  assert.equal(await page.locator('.faq details[open]').count(),2)
  await click('[data-view="2"]')
  assert.equal(await page.locator('.switch [aria-checked=true]').innerText().then(t=>t.startsWith('Annual')),true)
+ await click('[data-view="0"]')
+ assert.ok(await page.locator('#packs').evaluate(el=>el.getBoundingClientRect().top<60))
+ await page.route('**/api/billing/status',route=>route.fulfill({json:{trial:1,credits:1,customer:false}}))
+ await page.route('**/api/account/session',route=>route.fulfill({json:{user:{email:'test@example.invalid'}}}))
+ await page.evaluate(()=>new BroadcastChannel('pte-account').postMessage('success'))
+ await page.waitForFunction(()=>document.getElementById('trial-count').textContent==='1 of 3 trial credits left')
+ assert.ok(await page.isVisible('#trial-editor'))
+ assert.ok(await page.isHidden('#trial-login'))
  assert.deepEqual(errors,[])
- for(const name of ['robots.txt','sitemap.xml','assets/pricing.mjs','assets/pricing.css']){
+ for(const name of ['robots.txt','sitemap.xml','assets/pricing.mjs','assets/pricing.css','assets/google.css','assets/google.mjs','assets/billing-client.mjs']){
   if(live){
    const url=base+'/'+name+(name.startsWith('assets/')?'?v='+manifest[name].slice(0,12):'')
    const r=await fetch(url)

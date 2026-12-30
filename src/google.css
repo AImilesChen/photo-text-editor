@@ -29,3 +29,7 @@ dialog.pte-download{width:min(92vw,425px);padding:28px;border:1px solid #d6deef;
 .pte-download .btn.primary{background:#244af3;color:white}
 .pte-download [value=marked]{color:#203560;background:#eff3ff}
 .pte-download [value=cancel]{background:white;color:#495771}
+
+#editor.empty #trial-note:not([hidden]){display:block;color:#23419b;font:600 14px/1.5 DM,"DM Sans",sans-serif;margin-top:10px;white-space:normal;text-wrap:balance}
+@media(max-width:800px){#editor.empty #trial-note:not([hidden]){font-size:12px;max-width:100%}}
+#login-guest p strong{display:block;color:#141a2a;margin-bottom:5px}

@@ -5,6 +5,8 @@ let email='',waiting=false,busy=false,generation=0
 let focusTimer,refreshing=false,lastRead=0
 function render(user){
  email=user?.email||''
+ const trialNote=document.getElementById('trial-note')
+ if(trialNote)trialNote.hidden=!!email
  el('email').textContent=email
  el('guest').hidden=!!email
  el('member').hidden=!email

@@ -78,6 +78,7 @@ try{
   await p.click('#login-close')
  }
  await p.setViewportSize({width:1366,height:870})
+ assert.match(await p.innerText('#trial-note'),/3 free credits on sign-up/)
  await p.click('header [data-info=privacy]')
  await p.waitForSelector('#dialogbody .notice-links')
  await p.click('dialog .close')

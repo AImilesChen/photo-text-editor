@@ -35,10 +35,10 @@ function choose(state){
   box.setAttribute('aria-labelledby','pte-download-title')
   document.body.append(box)
   box.innerHTML='<h2 id="pte-download-title">Download your edit</h2><p></p><button class="btn primary" value="clean"></button><button class="btn" value="marked">Free download with watermark</button><button class="btn" value="cancel">Cancel</button>'
-  box.querySelector('p').textContent=state.trial?'One free unlock covers every version in this set.':state.credits?
-   'One credit unlocks every version in this set. You have '+state.credits+' credits.':'You’ve used your free unlocks. Get credits to save without a watermark, then return here and click Download again.'
+  box.querySelector('p').textContent=state.trial?'One trial credit unlocks all versions without a watermark.':state.credits?
+   'One credit unlocks every version in this set. You have '+state.credits+' credits.':'You’ve used your 3 trial credits. Get credits to save without a watermark, then return here and click Download again.'
   const clean=box.querySelector('.primary')
-  if(state.credits)clean.textContent=state.trial?'Use 1 free unlock ('+state.trial+' left)':'Unlock for 1 credit'
+  if(state.credits)clean.textContent=state.trial?'Use 1 trial credit ('+state.trial+' left)':'Unlock for 1 credit'
   else clean.outerHTML='<a class="btn primary" href="/pricing" target="_blank" rel="noopener">View plans ↗</a>'
   box.onclick=e=>{if(e.target.tagName==='BUTTON')box.close(e.target.value)}
   box.onclose=()=>{box.remove();resolve(box.returnValue)}
