@@ -421,9 +421,11 @@ body:has(#editor[data-results]) footer,
  #render-task{padding:16px}
  #editor #all-results{font-size:13px}
 }
-#editor #canvasbar #cloud-scan{color:var(--blue);background:#eff3ff;border:1px solid #c7d4ff;border-radius:8px;padding:6px 12px;white-space:nowrap;font-weight:650}
-#editor #canvasbar #cloud-scan:hover{background:#e1e9ff}
-@media(max-width:600px){
- #editor #canvasbar:has(#cloud-scan:not([hidden])) #message{flex-basis:100%;text-align:center}
- #editor #canvasbar #cloud-scan{font-size:12px;padding:6px 9px}
-}
+.scan-notice:not([hidden]){display:flex;justify-content:center;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;padding:2px 14px 12px;text-align:center;font-size:13px;line-height:1.45;color:#485873}
+.scan-notice button{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:3px 0}
+.scan-notice button:disabled{opacity:.65}
+#editor .bench>.scan-notice{margin-top:-7px}
+#editor:not(.empty) .bench>.scan-notice{padding-bottom:9px}
+#editor[data-results] .scan-notice{display:none}
+#pv-end .scan-notice{margin-top:10px}
+@media(max-width:600px){.scan-notice:not([hidden]){font-size:12px;line-height:1.35;padding-inline:10px}}

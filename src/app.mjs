@@ -168,57 +168,74 @@ recent.onclick=()=>{
  }
 }
 
-const cloud=document.createElement('button')
-cloud.id='cloud-scan';cloud.textContent='Scan with Google';cloud.hidden=true
-id('scan-options').before(cloud)
 const cloudReady=()=>document.documentElement.dataset.cloudScan==='true'
-function offerCloud(){
- cloud.hidden=!cloudReady()||!!(busy&&!busy.quick)||editor.className!=='editing'||!!current()||items.some(changed)
-}
-window.addEventListener('pte-scan-availability',offerCloud)
-cloud.onclick=()=>{
- if(!original||(busy&&!busy.quick)||!cloudReady())return
- // A slow first model download must not block the opt-in scan. Aborting
- // enhancement leaves the quick results available if consent is declined.
- if(busy?.quick)busy.abort()
- const source=original
- say('Scan with Google?', 'Send a JPEG copy of this image through Photo Text Editor to Google Cloud Vision to find text. Only send images you have permission to share. This replaces the detected areas. You can undo the change.')
- const cancel=document.createElement('button'),confirm=document.createElement('button')
- cancel.textContent='Keep editing locally'
- confirm.textContent='Send and scan';confirm.className='btn primary'
- cancel.onclick=()=>dialog.close()
- confirm.onclick=()=>{
-  dialog.close()
-  if(source===original&&cloudReady()&&!busy&&!current()&&!items.some(changed))cloudScan()
+let localOnly=false,pickerCloud=false
+try{localOnly=sessionStorage.getItem('pte-local-only')==='1'}catch{}
+const cloudAllowed=()=>cloudReady()&&!localOnly
+const notices=[]
+function addScanNotice(after){
+ const bar=document.createElement('div'),text=document.createElement('span'),toggle=document.createElement('button')
+ bar.className='scan-notice';toggle.type='button'
+ bar.id='scan-notice-'+notices.length
+ bar.append(text,toggle);after.after(bar)
+ notices.push({bar,text,toggle})
+ toggle.onclick=()=>{
+  localOnly=!localOnly
+  try{sessionStorage.setItem('pte-local-only',localOnly?'1':'0')}catch{}
+  updateScanNotice()
  }
- id('dialogbody').append(cancel,confirm)
- cancel.focus()
+ return bar
 }
-async function cloudScan(){
+const scanNote=addScanNotice(rail)
+for(const button of all('.upload')){
+ const bar=editor.contains(button)?scanNote:addScanNotice(button)
+ button.setAttribute('aria-describedby',bar.id)
+}
+function updateScanNotice(){
+ for(const {bar,text,toggle} of notices){
+  bar.hidden=!cloudReady()
+  text.textContent=localOnly?'Images stay on this device.':'Uploads go to Google Cloud Vision for text recognition.'
+  toggle.textContent=localOnly?'Use cloud scanning':'Keep images local'
+  toggle.disabled=!!busy
+ }
+}
+window.addEventListener('pte-scan-availability',updateScanNotice)
+updateScanNotice()
+function disclosed(bar){
+ const rect=bar?.getBoundingClientRect()
+ return cloudAllowed()&&!!rect?.height&&rect.top>=0&&rect.bottom<=innerHeight
+}
+
+// Only new images supplied from the disclosed upload interface may leave
+// this device. Samples, edits, language changes and rescans stay local.
+async function initialScan(allowCloud){
+ if(!allowCloud||!cloudAllowed())return scan()
  const seq=++job,controller=new AbortController()
  scanning=true
  controller.cloud=true
  setBusy(controller)
- $('#scan-state b').textContent='Scanning with Google…'
- message('Stopping here cannot recall a sent image.')
- const timeout=setTimeout(()=>controller.abort(),25000)
+ message('Scanning text…')
+ const timeout=setTimeout(()=>controller.abort(),22000)
+ let next
  try{
   const {status,boxes}=await scanWithGoogle(layer(),controller.signal)
-  if(job!==seq)return
-  if(!boxes?.length){
-   if([401,429,503].includes(status))delete document.documentElement.dataset.cloudScan
-   message(({200:'No new text found.',401:'Sign in again to use cloud scanning.',413:'Image too large for cloud scanning.',429:'Cloud scan limit reached.'}[status]||'Cloud scan unavailable.')+' Keep editing locally.')
-   return
+  if(seq!==job)return
+  if([401,429,503].includes(status)){
+   delete document.documentElement.dataset.cloudScan
+   updateScanNotice()
   }
-  const next=boxes.map(item)
-  record();items=next;otherLines=[];active=-1;setMode('select')
-  message('Google scan · Select a line to edit.')
+  if(boxes?.length)next=boxes.map(item)
  }catch{
-  if(job===seq)message('Cloud scan unavailable. Keep editing locally.')
+  // Do not replay an ambiguous request. The local scan uses no quota.
  }finally{
   clearTimeout(timeout)
-  if(job===seq){setBusy(null);sync();showScan(!items.length)}
+  if(seq===job)setBusy(null)
  }
+ if(seq!==job)return
+ if(!next)return scan()
+ items=next
+ active=-1;setMode('select');sync();showScan(false)
+ message('Select a line to edit.')
 }
 const photoScan=null
 let otherLines=[]
@@ -235,7 +252,7 @@ function revert(from,to){
 }
 action('undo',()=>revert(history,future));action('redo',()=>revert(future,history))
 function phase(name){
- editor.className=name;offerCloud()
+ editor.className=name
  id('edit').hidden=false
  if(name==='empty')$('.tools').append(manual)
  else{
@@ -257,7 +274,7 @@ function phase(name){
 }
 function setBusy(task){
  if(!task)scanning=false
- busy=task;offerCloud();positionHandles()
+ busy=task;updateScanNotice();positionHandles()
  editor.toggleAttribute('data-scanning',scanning)
  const processing=!!task&&!scanning&&!current()&&items.some(b=>b.queued)
  editor.toggleAttribute('data-processing',processing)
@@ -544,7 +561,6 @@ function resetSuggestions(){
  id('reading').textContent='Runs on this device. Check the spelling before applying.'
 }
 function sync(){
- offerCloud()
  const b=current()
  resetSuggestions()
  id('selection').hidden=id('area-settings').hidden=!b
@@ -682,7 +698,7 @@ function paintResult(v,clean=false){
  message(clean?'Check for leftover strokes. Downloads use the After view.':'Drag the divider on the image to compare. Downloads use the After view.')
  id('before').classList.toggle('chosen',!clean&&v===0);id('after').classList.toggle('chosen',v===100)
 }
-const useImage=async file=>{
+const useImage=async (file,allowCloud=false)=>{
  if(!file||busy||editor.dataset.results)return
  if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>8388608){say('Choose another image','Choose a JPG, PNG or WebP file up to 8 MB.');return}
  prepareFonts()
@@ -704,20 +720,33 @@ const useImage=async file=>{
  id('lang').selectedIndex=0
  zoom=1;phase('editing');setMode('select');fit()
  $('.workspace').scrollIntoView({block:'start'})
- scan()
+ await initialScan(allowCloud)
  }catch{say('Unable to open this image','Export a new JPG, PNG or WebP and try again.')}
 }
-function choose(files){
+function choose(files,allowCloud){
  if(!files.length)return
  if(files.length!==1)return say('Choose one image','You can edit several areas in the same image.')
- useImage(files[0])
+ useImage(files[0],allowCloud)
 }
-id('file').onchange=e=>{choose(e.target.files);e.target.value=''}
-on('.upload',()=>{if(!busy)id('file').click()})
-document.addEventListener('paste',e=>{if(!$('dialog[open]')&&e.clipboardData.files.length){e.preventDefault();choose(e.clipboardData.files)}})
+id('file').onchange=e=>{
+ const allowCloud=pickerCloud
+ pickerCloud=false
+ choose(e.target.files,allowCloud);e.target.value=''
+}
+id('file').oncancel=()=>{pickerCloud=false}
+on('.upload',button=>{
+ if(busy)return
+ pickerCloud=disclosed(id(button.getAttribute('aria-describedby')))
+ id('file').click()
+})
+document.addEventListener('paste',e=>{
+ if($('dialog[open]')||!e.clipboardData.files.length||e.target.closest?.('input,textarea,[contenteditable]'))return
+ e.preventDefault()
+ choose(e.clipboardData.files,disclosed(scanNote))
+})
 document.addEventListener('dragover',e=>{e.preventDefault();$('.uploader').classList.add('over')})
 document.addEventListener('dragleave',()=>$('.uploader').classList.remove('over'))
-document.addEventListener('drop',e=>{e.preventDefault();$('.uploader').classList.remove('over');if(!$('dialog[open]'))choose(e.dataTransfer.files)})
+document.addEventListener('drop',e=>{e.preventDefault();$('.uploader').classList.remove('over');if(!$('dialog[open]'))choose(e.dataTransfer.files,editor.contains(e.target)&&disclosed(scanNote))})
 on('#try,[data-sample]',async button=>{
  if(busy||button.disabled)return
  const name=button.dataset.artwork
@@ -742,7 +771,6 @@ async function scan(){
  active=-1;drag=null;setMode('select');paint()
  scanning=true
  const seq=++job,controller=new AbortController()
- let scanLabel=backend==='photo'?'Enhanced local scan':'Local scan'
  setBusy(controller);message('Finding text on this computer…')
  const timer=setTimeout(()=>{if(job===seq){stop();sync();message('Scan timed out. Rescan or draw a box.')}},60000)
  try{
@@ -833,9 +861,7 @@ async function scan(){
     message(status)
    },true)
    if(seq!==job)return
-   const combined=combineScans(boxes,photo)
-   if(combined!==boxes)scanLabel='Enhanced local scan'
-   boxes=combined
+   boxes=combineScans(boxes,photo)
   }catch{
    // Interrupted, offline or low-memory devices retain the first pass.
   }finally{clearTimeout(deadline);clearTimeout(limit)}
@@ -845,7 +871,7 @@ async function scan(){
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))
- message(items.length?scanLabel+' · Select a line to edit.':'No text found. Use Edit scan results to draw a box or rescan.')
+ message(items.length?'Select a line to edit.':'No text found. Use Edit scan results to draw a box or rescan.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync();showScan(!items.length)}}
 }

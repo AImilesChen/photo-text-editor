@@ -1,4 +1,4 @@
-// Only an explicit confirmation for this image may enter this function.
+// Only the disclosed new-image flow may enter this function.
 export async function scanWithGoogle(source,signal){
  const scale=Math.min(1,2048/Math.max(source.width,source.height))
  const proxy=document.createElement('canvas')
