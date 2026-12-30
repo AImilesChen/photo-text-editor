@@ -50,11 +50,34 @@ export function sample(image,b){
  }
  return {color:'#'+fg.map(v=>v.toString(16).padStart(2,'0')).join(''),threshold:clamp(max*.23,10,54),dist}
 }
+// OCR masks often include only the face. Expand from the original fill
+// across the measured outlines and in the direction of the drop shadow.
+function includeLayers(image,b,{x,y,w,h,m},style){
+ const rgb=parseInt(style.fill.slice(1),16),stride=w+1
+ const sums=new Uint32Array(stride*(h+1))
+ for(let j=0;j<h;j++){
+  let n=0
+  for(let i=0;i<w;i++){
+   const p=4*((y+j)*image.width+x+i),d=image.data
+   if(x+i>=b.x&&x+i<b.x+b.w&&y+j>=b.y&&y+j<b.y+b.h&&
+    Math.max(Math.abs(d[p]-(rgb>>16)),Math.abs(d[p+1]-(rgb>>8&255)),Math.abs(d[p+2]-(rgb&255)))<60)n++
+   sums[(j+1)*stride+i+1]=sums[j*stride+i+1]+n
+  }
+ }
+ const pad=style.outer+style.inner+2
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const l=Math.max(0,i-pad-Math.max(0,style.sx)),r=Math.min(w,i+pad+1-Math.min(0,style.sx))
+  const t=stride*Math.max(0,j-pad-Math.max(0,style.sy)),u=stride*Math.min(h,j+pad+1-Math.min(0,style.sy))
+  if(sums[u+r]-sums[u+l]-sums[t+r]+sums[t+l]>0)m[j*w+i]=1
+ }
+}
 export function maskFor(image,b){
- const W=image.width,H=image.height,margin=12
+ const style=b.display&&b.solid!==1&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.display:null
+ const W=image.width,H=image.height,margin=style?style.outer+style.inner+Math.max(Math.abs(style.sx),Math.abs(style.sy))+12:12
  const x=Math.max(0,b.x-margin),y=Math.max(0,b.y-margin),w=Math.min(W,b.x+b.w+margin)-x,h=Math.min(H,b.y+b.h+margin)-y
  const m=new Uint8Array(w*h)
- if(b.solid===2&&detected(b)){
+ if(style)includeLayers(image,b,{x,y,w,h,m},style)
+ else if(b.solid===2&&detected(b)){
   for(let q=0;q<b.runs.length;q+=2){
    for(let k=b.runs[q];k<b.runs[q+1];k++)m[(b.y-y+Math.floor(k/b.w))*w+b.x-x+k%b.w]=1
   }

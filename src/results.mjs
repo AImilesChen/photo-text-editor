@@ -39,11 +39,13 @@ export function layouts(changes,measure){
   // Normalize visible letter height across families rather than assuming
   // one CSS font size gives equal cap heights in two different faces.
   const other={...b,...alternate(b)}
-  const ratio=cap/measure(other).cap
+  const ratio=b.display?measure(other).size/size:cap/measure(other).cap
   versions[2].push({...other,renderSize:size*ratio})
   // Tighten a full line or open up a short one. Avoid breaking cursive joins.
   const fixed=mode==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
-  if(fixed){
+  if(b.display){
+   versions[3].push({...base,tracking:-1})
+  }else if(fixed){
    versions[3].push({...base,edge:b.outline?b.edge:b.color,outline:(b.outline||0)+Math.max(.5,size*.018)})
   }else{
    const fill=width/w
