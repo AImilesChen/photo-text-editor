@@ -1,3 +1,4 @@
+import {directory,specialty} from '../scripts/tool-catalog.mjs'
 import {launch} from '../lab/fixtures.mjs'
 import edge from '../scripts/edge.mjs'
 import fs from 'node:fs'
@@ -8,7 +9,7 @@ const live=url.startsWith('https:')
 const canonical='https://phototexteditor.net'
 const routes=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,11)
 const legal=['/privacy-policy','/terms-of-service']
-routes.push(...legal.map(path=>({path})))
+routes.push(directory,...specialty,...legal.map(path=>({path})))
 const folder='evidence/public/'+new URL(url).hostname+'/'
 fs.mkdirSync(folder,{recursive:true})
 const ret=await edge.fetch(new Request('https://www.phototexteditor.net/edit-text-in-image?from=home'))

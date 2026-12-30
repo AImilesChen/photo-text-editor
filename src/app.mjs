@@ -59,7 +59,7 @@ if(example&&example.tagName==='IMG'&&id('try')){
  frame.className='sample-frame'
  example.replaceWith(frame);frame.append(example)
  const before=new Image()
- before.alt='';before.src='/assets/input-'+id('try').dataset.scene+'.png'
+ before.alt='';before.src=id('try').dataset.sampleSrc||'/assets/input-'+id('try').dataset.scene+'.png'
  frame.append(before)
  const display=n=>{
   before.style.clipPath='inset(0 '+(100-n)+'% 0 0)'
@@ -684,8 +684,14 @@ function resetSuggestions(){
  id('choices').replaceChildren();delete id('accept').dataset.words
  id('reading').textContent='Runs on this device. Check the spelling before applying.'
 }
+let lastSelection
 function sync(){
  const b=current()
+ if(b&&b!==lastSelection&&editor.dataset.focus==='font'){
+  settings(true)
+  id('type').open=true
+ }
+ lastSelection=b
  resetSuggestions()
  id('selection').hidden=id('area-settings').hidden=!b
  if(!b){
@@ -886,7 +892,7 @@ on('#try,[data-sample]',async button=>{
  const name=button.dataset.artwork
  if(name&&!/^[a-z-]+$/.test(name))return
  if(original&&!confirm('Replace the image in the editor with this sample?'))return
- const src=name?'/assets/home/'+name+'-before.webp':'/assets/input-'+button.dataset.scene+'.png'
+ const src=button.dataset.sampleSrc||(name?'/assets/home/'+name+'-before.webp':'/assets/input-'+button.dataset.scene+'.png')
  const version=epoch
  button.disabled=true
  try{
@@ -1282,7 +1288,7 @@ function addCard(i){
  card.append(open,save);cards.append(card)
 }
 action('download-all',()=>exportCards(versions.map((_,i)=>i),id('download-all')))
-async function exportCards(indices,button,jpeg=false){
+async function exportCards(indices,button,jpeg=editor.dataset.export==='jpeg'){
  if(exporting||!versions.length)return
  const target=versions
  exporting=true
@@ -1421,6 +1427,10 @@ action('again',()=>{leaveResults();setPair(false);ctx.putImageData(original,0,0)
 action('before',()=>paintResult(0));action('after',()=>paintResult(100))
 id('compare').oninput=e=>paintResult(+e.target.value)
 id('format').onchange=e=>{id('quality-row').hidden=e.target.value!=='jpeg';id('download').textContent=e.target.value==='jpeg'?'Download JPG':'Download PNG'}
+if(editor.dataset.export==='jpeg'){
+ id('format').value='jpeg'
+ id('format').dispatchEvent(new Event('change'))
+}
 action('download',()=>output&&exportCards([selectedVersion],id('download'),id('format').value==='jpeg'))
 phase('empty')
 if(location.hash==='#sample')id('try').click()

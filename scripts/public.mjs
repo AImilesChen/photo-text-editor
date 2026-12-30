@@ -4,7 +4,8 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
-import {additions,toolPage,optimize} from './tool-pages.mjs'
+import {directory,specialty} from './tool-catalog.mjs'
+import {additions,toolPage,optimize,directoryPage,thumbnails} from './tool-pages.mjs'
 import {planView} from '../src/pricing.mjs'
 import {home} from './homepage.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
@@ -12,6 +13,7 @@ const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slic
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
+ if(name.endsWith('.html')&&data.includes('href="/tools"'))data=data.replace('</head>','<link rel="stylesheet" href="/assets/tool-directory.css?v='+files['assets/tool-directory.css'].slice(0,12)+'"></head>')
  if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/(google|home)\.(mjs|css)"/g,(_,asset,ext)=>'/assets/'+asset+'.'+ext+'?v='+files['assets/'+asset+'.'+ext].slice(0,12)+'"')
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
  if(/\.(?:html|m?js|css|json)$/i.test(name)&&/\/api\/(?:local|repair|ocr|fal)\b|\bfal\.run\b|FAL_KEY|FAL_EDIT_ENABLED|offline-fixture/i.test(data.toString()))
@@ -40,7 +42,7 @@ for(const d of ['ocr','assets/fonts','assets']){
 // Remove the previous build's generated callback asset before checking the allowlist.
 const obsolete=out+'assets/auth-result.mjs'
 if(fs.existsSync(obsolete))fs.unlinkSync(obsolete)
-for(const asset of ['google.css','billing-client.mjs','member.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+for(const asset of ['google.css','billing-client.mjs','member.css','tool-directory.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
@@ -155,13 +157,15 @@ for(const [i,page] of pages.entries()){
   })
   if(/noindex| on\w+=|data:image|{{/.test(s)||!s.includes('id="login-box"'))throw Error('Invalid public pricing page')
  }
- if(i===2)for(const extra of additions){
+ if(i===2)put('tools.html',optimize(directoryPage(s),directory.path))
+ if(i===2)for(const extra of [...additions,...specialty]){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
  }
  put(file,optimize(i===0?home(s,put):s,page.path))
 }
-pages.push(...additions)
+await thumbnails(put)
+pages.push(...additions,...specialty,directory)
 for(const page of policies)put(page.path.slice(1)+'.html',legalPage(page,shell,root))
 put('robots.txt','User-agent: *\nAllow: /\nSitemap: '+root+'/sitemap.xml\n')
 put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages,...policies].map(p=>'<url><loc>'+root+p.path+'</loc></url>').join('')+'</urlset>')
