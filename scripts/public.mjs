@@ -4,7 +4,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
-import {directory,specialty} from './tool-catalog.mjs'
+import {directory,specialty,tools} from './tool-catalog.mjs'
 import {additions,toolPage,optimize,directoryPage,thumbnails} from './tool-pages.mjs'
 import {navigation} from './navigation.mjs'
 import {planView} from '../src/pricing.mjs'
@@ -163,10 +163,10 @@ for(const [i,page] of pages.entries()){
  if(i===2)put('tools.html',optimize(directoryPage(s),directory.path))
  if(i===2)for(const extra of [...additions,...specialty]){
   const scene=await toolPage(s,extra,put)
-  put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
+  put(extra.path.slice(1)+'.html',editImagePage(optimize(scene,extra.path),put,files,true))
  }
  const html=optimize(i===0?home(s,put):s,page.path)
- put(file,page.path==='/edit-text-in-image'?editImagePage(html,put,files):html)
+ put(file,tools.some(t=>t.path===page.path)?editImagePage(html,put,files,page.path!=='/edit-text-in-image'):html)
 }
 await thumbnails(put)
 pages.push(...additions,...specialty,directory)
