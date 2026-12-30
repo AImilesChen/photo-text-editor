@@ -179,13 +179,20 @@ export function maskFor(image,b){
  const n=j*w+i,l=i?old[n-1]:0,t=j?old[n-w]:0,u=i+1<w?old[n+1]:0,v=j+1<h?old[n+w]:0
  m[n]=r>0?(old[n]|l|t|u|v):(old[n]&l&t&u&v)
  }}
+ // Keep stroke completion and mask dilation on their own line. A
+ // manually resized selection or painted brush still takes precedence.
+ const rowClip=b.rowClip&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.rowClip:null
+ if(rowClip){
+  if(rowClip.top!=null)m.fill(0,0,(rowClip.top-y)*w)
+  if(rowClip.bottom!=null)m.fill(0,(rowClip.bottom-y)*w)
+ }
  for(const {px,py,radius,erase} of b.brush||[]){
  const cx=px-x,cy=py-y
  for(let j=Math.max(0,cy-radius);j<=Math.min(h-1,cy+radius);j++)
  for(let i=Math.max(0,cx-radius);i<=Math.min(w-1,cx+radius);i++)
  if((i-cx)**2+(j-cy)**2<=radius**2)m[j*w+i]=erase?0:1
  }
- return {x,y,w,h,m,photo:b.solid===2&&detected(b),surface:b.surface,texture:b.texture}
+ return {x,y,w,h,m,rowClip,photo:b.solid===2&&detected(b),surface:b.surface,texture:b.texture}
 }
 // Interpolate the nearest unmasked boundary along each axis. No changes outside the mask.
 export function restore(image,patch){
@@ -310,6 +317,23 @@ export function restore(image,patch){
     const p=pos(i)
     for(let k=0;k<3;k++)data[p+k]=temp[i*4+k]
    }
+  }
+ }
+ // At a shared boundary, the nearest vertical donor may be the other
+ // line's ink. Prefer matching samples on both sides of the same row.
+ if(patch.rowClip){
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   if(!m[j*w+i])continue
+   const k=4*(j*w+i),a=edge[k],b=edge[k+1]
+   if(a<0||b>=w)continue
+   const p=off(i,j),l=off(a,j),r=off(b,j)
+   let delta=0,error=0
+   for(let t=0;t<3;t++){
+    delta=Math.max(delta,Math.abs(data[l+t]-data[r+t]))
+    error=Math.max(error,Math.abs((data[l+t]+data[r+t])/2-data[p+t]))
+   }
+   if(delta>36||error<22)continue
+   for(let t=0;t<3;t++)data[p+t]=(data[l+t]*(b-i)+data[r+t]*(i-a))/(b-a)
   }
  }
  if(grainMap){

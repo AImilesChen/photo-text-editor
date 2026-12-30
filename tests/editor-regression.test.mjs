@@ -20,3 +20,7 @@ test('built editor recovers missed labels and estimates the known fonts and size
 test('connected script titles stay selectable next to small captions',{skip},async()=>{
  await run(process.execPath,['tests/browser-place-card.mjs'],{timeout:120000})
 })
+
+test('replacing a crowded headline leaves the line above intact in all results',{skip},async()=>{
+ await run(process.execPath,['tests/browser-adjacent.mjs'],{timeout:150000})
+})

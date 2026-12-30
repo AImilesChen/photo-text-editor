@@ -421,3 +421,75 @@ export function refineRow(image,b){
   reviewRegion:compact||b.conf<50&&rect.score>.8&&w>h*2&&density>.13,
   localScript:compact&&density>.22&&parts<=8?'ara':!b.text&&rect.score>.8&&density>.17&&w>2.6*h&&w<8*h?'kor':null}
 }
+
+// A connected descender can pull the next OCR mask into the previous
+// line. Split only at a sustained dip in ink between two distinct rows.
+// Work in image coordinates before creating editable bounds or fitting type.
+export function separateRows({data,width},boxes){
+ const limits=new Map()
+ const eligible=b=>b.color&&b.w>=b.h&&b.h>=16&&Math.abs(b.angle||0)<=3&&
+  !b.tube&&!b.surface&&!b.display&&(!b.effect||b.effect==='plain')
+ const rows=boxes.filter(eligible).sort((a,b)=>a.y-b.y)
+ const rgb=b=>{
+  const n=parseInt(b.color.slice(1),16)
+  return [n>>16,n>>8&255,n&255]
+ }
+ let budget=2000000
+ for(let i=0;i<rows.length&&budget>0;i++)for(let j=i+1;j<rows.length;j++){
+  const a=rows[i],b=rows[j],overlap=a.y+a.h-b.y
+  if(overlap<=0)break
+  const left=Math.max(a.x,b.x),right=Math.min(a.x+a.w,b.x+b.w)
+  if(overlap>.46*Math.min(a.h,b.h)||right-left<.5*Math.min(a.w,b.w))continue
+  const start=Math.floor(a.y+a.h/2),end=Math.floor(b.y+b.h/2)
+  const n=end-start,step=Math.max(1,Math.ceil((right-left)/512))
+  if((budget-=n*Math.ceil((right-left)/step))<0)break
+  const colors=[rgb(a),rgb(b)],profile=new Uint16Array(n)
+  for(let y=0;y<n;y++)for(let x=left;x<right;x+=step){
+   const p=((start+y)*width+x)*4
+   if(data[p+3]>=180&&colors.some(([r,g,b])=>
+    Math.max(Math.abs(data[p]-r),Math.abs(data[p+1]-g),Math.abs(data[p+2]-b))<48))profile[y]++
+  }
+  const lo=Math.max(1,Math.floor(a.h*.13)),hi=n-Math.max(1,Math.floor(b.h*.13))
+  const upper=Math.max(...profile.subarray(0,lo)),lower=Math.max(...profile.subarray(hi))
+  const peak=Math.min(upper,lower)
+  if(peak<Math.max(5,(right-left)/step*.07))continue
+  let split=lo
+  for(let k=lo;k<hi;k++)if(profile[k]<profile[split])split=k
+  if(profile[split]>.15*peak)continue
+  let top=split,bottom=split
+  while(top>lo&&profile[top-1]<upper*.25)top--
+  while(bottom<hi&&profile[bottom]<lower*.25)bottom++
+  if(bottom-top<Math.max(2,.04*Math.min(a.h,b.h)))continue
+  // A hard step identifies a new line even when a thin connecting
+  // stroke crosses the gap. Leave soft, ambiguous transitions alone.
+  if(top>lo&&profile[top-1]-profile[top]>=upper*.22&&start+bottom<=a.y+a.h){
+   const bound=limits.get(a)||{}
+   bound.bottom=Math.min(bound.bottom??Infinity,start+top)
+   limits.set(a,bound)
+  }
+  if(bottom<hi&&profile[bottom]-profile[bottom-1]>=lower*.22&&start+top>=b.y){
+   const bound=limits.get(b)||{}
+   bound.top=Math.max(bound.top??0,start+bottom)
+   limits.set(b,bound)
+  }
+ }
+ return boxes.map(b=>{
+  const clip=limits.get(b)
+  if(!clip)return b
+  const y=clip.top??b.y,h=(clip.bottom??b.y+b.h)-y
+  if(h<b.h*.5)return b
+  const row={...b,y,h,rowClip:clip,inkHeight:Math.min(b.inkHeight||h,h)}
+  if(b.runs){
+   const offset=(y-b.y)*b.w,runs=[]
+   let mass=0
+   for(let k=0;k<b.runs.length;k+=2){
+    const from=Math.max(0,b.runs[k]-offset),to=Math.min(h*b.w,b.runs[k+1]-offset)
+    if(to>from){runs.push(from,to);mass+=to-from}
+   }
+   if(!mass)return b
+   row.runs=runs
+   row.density=mass/(h*b.w)
+  }
+  return row
+ })
+}

@@ -1,6 +1,6 @@
 import {downloadAccess,stamp} from './billing-client.mjs'
 import {scanWithGoogle} from './cloud-ocr.mjs'
-import {needsPhoto,combineScans,joinFragments,missedLines,refineRow} from './auto-ocr.mjs'
+import {needsPhoto,combineScans,joinFragments,missedLines,refineRow,separateRows} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile,rasterKey,alternateInk,resultName as versionName} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
@@ -314,9 +314,8 @@ async function initialScan(allowCloud){
     const refined=refineRow(original,{...b,detector})
     return refined.refined&&refined.w>=b.w*.75&&refined.h>=b.h*.65?refined:b
    })
-   next=lines.map(item)
    const extra=await fillMissed(lines,seq)
-   if(seq===job)next.push(...extra.map(item))
+   if(seq===job)next=scannedItems([...lines,...extra])
   }
  }catch{
   // Do not replay an ambiguous request. The local scan uses no quota.
@@ -560,6 +559,10 @@ function paint(){
  }
  items.forEach((b,i)=>box(resize?.box&&i===active?resize.box:b,i===active))
  if(drag?.end){const r=rectangle(drag.start,drag.end,canvas.width,canvas.height);if(r)box(r,true)}
+}
+function scannedItems(rows){
+ const colored=rows.map(b=>b.color?b:{...b,color:sample(original,b).color})
+ return separateRows(original,colored).map(item)
 }
 function item(b){
  if(b.runs)b.sourceColor=b.color
@@ -1008,7 +1011,7 @@ async function scan(){
  if(backend==='photo')boxes=joinFragments(boxes.map(b=>refineRow(original,b)))
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
- items.push(...added.map(item))
+ items.push(...scannedItems(added))
  message(items.length?'Select a line to edit.':'No text found. Use Edit scan results to draw a box or rescan.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync();showScan(!items.length)}}

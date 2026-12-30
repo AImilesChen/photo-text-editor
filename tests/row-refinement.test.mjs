@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {refineRow} from '../src/auto-ocr.mjs'
+import {maskFor} from '../src/engine.mjs'
+import {refineRow,separateRows} from '../src/auto-ocr.mjs'
 import {rasterKey,alternateInk,resultName} from '../src/results.mjs'
 
 const detector={cx:240,cy:100,w:384,h:76,angle:0,score:.9}
@@ -52,4 +53,40 @@ test('compare rendered pixels including the last partial strip and preserve vari
  b.label='Fine spacing'
  assert.equal(resultName([a,b],1),'B · Fine spacing')
  assert.equal(resultName([a],0),'Result')
+})
+
+test('separate crowded lines in either order, keeping the neighbouring ink out of expanded masks',()=>{
+ for(const flip of [true,false]){
+  const width=160,height=118,data=new Uint8ClampedArray(width*height*4)
+  const color=flip?'#ffffff':'#000000'
+  const band=(y,h)=>flip?height-y-h:y
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const p=(band(y,1)*width+x)*4
+   const ink=x>=20&&x<140&&((x%24<14&&(y>=12&&y<44||y>=54&&y<96))||(x===75&&y>=44&&y<54))
+   data.fill(ink===flip?255:0,p,p+3)
+   data[p+3]=255
+  }
+  const image={width,height,data}
+  const a={x:20,y:band(12,32),w:120,h:32,color,text:'上一行'}
+  const b={x:20,y:band(36,62),w:120,h:62,color,text:'TEST',inkHeight:60,runs:[0,62*120]}
+  const [row,other]=separateRows(image,[b,a])
+  assert.equal(other,a)
+  assert.equal(row.y,band(54,44))
+  assert.equal(row.h,44)
+  assert.equal(row.inkHeight,44)
+  assert.deepEqual(row.runs,[0,44*120])
+  assert.deepEqual(b.runs,[0,62*120])
+  const edit={...row,bounds:[row.x,row.y,row.w,row.h],grow:3,solid:2}
+  const at=(patch,y)=>patch.m[(band(y,1)-patch.y)*patch.w+75-patch.x]
+  const mask=maskFor(image,edit)
+  assert.equal(at(mask,53),0)
+  assert.equal(at(mask,54),1)
+  const brush=[{px:75,py:band(53,1),radius:1,erase:false}]
+  assert.equal(at(maskFor(image,{...edit,brush}),53),1)
+  assert.equal(at(maskFor(image,{...edit,w:119,solid:1}),53),1)
+  assert.equal(separateRows(image,[b,{...a,angle:15}])[0],b)
+  assert.equal(separateRows(image,[b])[0],b)
+  data.fill(255)
+  assert.equal(separateRows(image,[a,b])[1],b)
+ }
 })

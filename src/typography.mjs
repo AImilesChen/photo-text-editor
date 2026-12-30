@@ -135,6 +135,10 @@ export function suggest(b,image,force=false){
  b.variants=matchFont(label?{...b,x:b.x+b.w/2+label.dx-label.w/2,y:b.y+b.h/2+label.dy-label.h/2,
   w:label.w,h:label.h,inkWidth:label.w,sourceHeight:label.h-1,text:label.sample}:b,image)
  if(!b.variants.length){headingSpacing(b);return}
+ // Connected rows can bias the spacing estimate. Keep adjacent
+ // capitals distinct even when the original face could not be matched.
+ if(b.rowClip&&/^[A-Z0-9 ]+$/.test(b.text))
+  for(const face of b.variants)face.tracking=Math.max(3,face.tracking)
  const {font,weight,tracking}=b.variants[0]
  Object.assign(b,{font,weight,tracking})
  if(label){
@@ -215,16 +219,26 @@ export function layout(ctx,b){
  }
  const widthLimit=matched?120:display?118:label||frame?106:100
  const fit=Math.min(widthLimit*w/inkW,heightFit)
- const size=b.renderSize??Math.max(1,fit*b.size/100)
+ let size=b.renderSize??Math.max(1,fit*b.size/100)
+ let shiftY=0
+ // A different font or a heavier alternative can close the last few
+ // pixels of clearance. Reserve the stroke width on the crowded side.
+ if(b.rowClip&&!display&&!label&&parts.length===1&&b.size<=100&&
+    b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
+  const pad=Math.max(2,Math.round(b.h*.045))
+  const top=b.rowClip.top!=null?pad:0,bottom=b.rowClip.bottom!=null?pad:0
+  size=Math.min(size,100*Math.max(1,b.h-top-bottom-2*(b.outline||0))/inkH)
+  shiftY=(top-bottom)/2-(frame?.dy||0)
+ }
  const scaleX=b.renderSize||display||label||frame?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()
- return {parts,cap,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display,origin:display||label||frame,tracking}
+ return {parts,cap,shiftY,width:inkW*size/100,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX,display,origin:display||label||frame,tracking}
 }
 export function typeset(ctx,b){
- const {parts,font,line,size,w,mode,scaleX,display,origin,tracking}=layout(ctx,b)
+ const {parts,font,line,size,w,mode,scaleX,display,origin,tracking,shiftY}=layout(ctx,b)
  ctx.save();ctx.font=font;ctx.letterSpacing=tracking*size/100+'px';ctx.fillStyle=b.color;ctx.textAlign='center';ctx.textBaseline='alphabetic'
  ctx.direction=mode==='rtl'?'rtl':'ltr'
- ctx.translate(b.x+b.w/2+b.dx+(origin?.dx||0),b.y+b.h/2+b.dy+(origin?.dy||0));ctx.rotate(b.angle*Math.PI/180)
+ ctx.translate(b.x+b.w/2+b.dx+(origin?.dx||0),b.y+b.h/2+b.dy+shiftY+(origin?.dy||0));ctx.rotate(b.angle*Math.PI/180)
  ctx.scale(scaleX,1)
  parts.forEach((s,i)=>{
   const m=ctx.measureText(s),L=m.actualBoundingBoxLeft,R=m.actualBoundingBoxRight
