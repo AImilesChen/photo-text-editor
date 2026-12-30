@@ -31,7 +31,24 @@ try{
   return [...document.querySelectorAll('#pv p')].map(e=>e.textContent).join(' ').match(/[A-Za-z]+(?:['’\-][a-zA-Z]+)*/g).length
  })
  assert.ok(count>=1900,count+' words')
- assert.equal(await p.locator('#faq details').count(),12)
+ const questions=await p.locator('#faq summary').allTextContents()
+ assert.equal(questions.length,16)
+ assert.equal(new Set(questions).size,questions.length)
+ const copy=await p.evaluate(()=>{
+  const text=root=>{
+   const nodes=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),parts=[]
+   while(nodes.nextNode())parts.push(nodes.currentNode.nodeValue)
+   return parts.join(' ')
+  }
+  const body=text(document.body)
+  const words=body.match(/[A-Za-z]+(?:['’\-][a-zA-Z]+)*/g).length
+  const mentions=body.match(/\bphoto\s+text\s+editor\b/gi)?.length||0
+  const sections=['examples','features','how-it-works','pv-uses','pv-advice','faq']
+  return {words,mentions,density:(100*mentions/words).toFixed(2)+'%',
+   missing:sections.filter(id=>!text(document.getElementById(id)).includes('Photo Text Editor'))}
+ })
+ assert.deepEqual(copy.missing,[])
+ console.log('Homepage copy including collapsed sections',copy)
  assert.equal(await p.locator('#pv input[type=range]').count(),11)
  assert.equal(await p.locator('[data-case]').count(),6)
  assert.equal(await p.locator('#pv img').count(),25)
