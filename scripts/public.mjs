@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {policies,legalPage,footerLinks} from './legal-pages.mjs'
 import {browserModels} from './browser-models.mjs'
 import {additions,toolPage,optimize} from './tool-pages.mjs'
+import {planView} from '../src/pricing.mjs'
 import {home} from './homepage.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
@@ -123,14 +124,24 @@ for(const [i,page] of pages.entries()){
  .replace('Check the download preview, including any watermark.','Check the preview before downloading.')
  .replaceAll('A standard edit covers both changes','You can make both changes together')
  .replaceAll('one standard edit','one edit')
- if(i===1)s=s.replace(/<main[\s\S]*?<\/main>/,`<main class="shell"><section class="pricing"><p class="eyebrow">Browser edition</p><h1>Photo Text Editor <em>Pricing</em></h1><p>Edit and download images for free in your browser. No sign-up or payment required.</p><a class="btn primary" href="/#editor">Open editor</a></section><section class="blockpad"><h2>What’s included?</h2><details open><summary>Text recognition and manual editing</summary><p>Choose a language, select one or more lines and adjust the font, size and color. For tricky lettering, draw a box by hand.</p></details><details><summary>Image formats and limits</summary><p>Open JPG, PNG or WebP files up to 8 MB and 12 megapixels. Download a PNG or JPG at the original dimensions.</p></details><details><summary>Where are my images stored?</summary><p>Editing runs in your browser. Signed-in uploads may use Google Cloud Vision as indicated in the editor. Select Keep images local before uploading to scan locally. Download your result before closing the tab. We do not offer cloud storage or paid plans in this edition.</p></details></section></main>`)
+ // The policies still use the editor's shared navigation and footer.
+ if(i===1)s=s.replace(/<main[\s\S]*?<\/main>/,'<main></main>')
  .replace(/Photo Text Editor Pricing \| Credit Packs (?:&amp;|&) Subscriptions/g,'Photo Text Editor Pricing | Free Browser Edition')
  .replaceAll('Compare one-time credit packs, monthly plans, and annual subscriptions. See what one edit costs, when credits arrive, and how renewal works.','Edit text in images for free with browser-based recognition, font controls and PNG or JPG downloads.')
  if(/\/api\/|account\.mjs|Local development|noindex|data-plan|LaMa · this computer|id="identity"|Local test|credit packs|the cost|one credit/i.test(s))throw Error('Unresolved local copy '+file)
  if(!s.includes(footerLinks))throw Error('Missing policies in '+file)
  s=s.replace('</head>','<link rel="stylesheet" href="/assets/google.css"><script type="module" src="/assets/google.mjs"></script></head>').replace('</body>',accountDialog+'</body>')
  if(!s.includes('id="login-open"')||!s.includes('id="login-box"'))throw Error('Missing login')
- if(i===1)shell=s
+ if(i===1){
+  shell=s
+  for(const ext of ['css','mjs'])put('assets/pricing.'+ext,fs.readFileSync('src/pricing.'+ext))
+  const data={...planView(1),accountDialog,css:files['assets/pricing.css'].slice(0,12),js:files['assets/pricing.mjs'].slice(0,12)}
+  s=fs.readFileSync('src/pricing.html','utf8').replace(/{{(\w+)}}/g,(_,key)=>{
+   if(!Object.hasOwn(data,key))throw Error('Unexpected pricing field '+key)
+   return data[key]
+  })
+  if(/noindex| on\w+=|data:image|{{/.test(s)||!s.includes('id="login-box"'))throw Error('Invalid public pricing page')
+ }
  if(i===2)for(const extra of additions){
   const scene=await toolPage(s,extra,put)
   put(extra.path.slice(1)+'.html',optimize(scene,extra.path))
