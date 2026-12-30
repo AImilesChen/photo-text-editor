@@ -36,6 +36,11 @@ function render(user){
   nav.innerHTML='<a href="/history" class="pn-history"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</a><a id="login-credits" href="/pricing"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="10" cy="6" rx="8" ry="3.5"/><path d="M2 6v9q1 4 9 4M2 11q2 4 10 3m6-8v4"/><circle cx="17" cy="16" r="5"/></svg><b>…</b><span>credits</span></a><button id="login-avatar" aria-label="Account menu" aria-controls="login-menu" aria-expanded="false"></button><div id="login-menu" hidden><div><small>Signed in as</small><strong></strong></div><a href="/account"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>My account</a><a href="/history" class="pn-mobile">History</a><button id="login-signout"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true"><path d="M10 3H4v18h6m-1-9h12l-4-4m4 4-4 4"/></svg>Sign out</button></div>'
   el('avatar').textContent=Array.from(email)[0].toUpperCase()
   nav.querySelector('strong').textContent=email
+  if(user.admin){
+   const admin=document.createElement('a')
+   admin.href='/admin';admin.textContent='管理后台'
+   el('menu').insertBefore(admin,el('signout'))
+  }
   el('avatar').onclick=()=>{el('menu').hidden=!el('menu').hidden;el('avatar').setAttribute('aria-expanded',String(!el('menu').hidden))}
   el('signout').onclick=()=>{hideMenu();update('logout')}
   if(document.getElementById('editor'))for(const a of nav.querySelectorAll('a'))a.onclick=()=>{
@@ -86,7 +91,8 @@ async function update(action='session',message=''){
   if(res.status===409){failure();note.textContent='Manage your subscription in Plans and billing first. For help deleting a billing account, email support@phototexteditor.net.';return}
   if(res.status===401){failure();note.textContent='For your security, sign out and sign in again before deleting your account.';return}
   if(!res.ok)throw Error()
-  const {user,cloudScan}=await res.json()
+  const {user,cloudScan,suspended}=await res.json()
+  if(suspended)message='Account access paused. Contact support@phototexteditor.net.'
   if(request!==generation)return
   document.documentElement.dataset.cloudScan=String(!!user&&cloudScan===true)
   window.dispatchEvent(new Event('pte-scan-availability'))

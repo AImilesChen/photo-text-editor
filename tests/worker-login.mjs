@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {generateKeyPair,exportJWK,SignJWT} from 'jose'
 import {Miniflare,Response,convertV4MiniflareOptions} from 'miniflare'
+import {createHash} from 'node:crypto'
+import {checkAdmin} from './operations.mjs'
 
 // Run the actual Worker bundle against local D1 and a synthetic OpenID provider.
 const {privateKey,publicKey}=await generateKeyPair('RS256')
@@ -12,7 +14,7 @@ const config=JSON.parse(fs.readFileSync('wrangler.jsonc'))
 const mf=new Miniflare(convertV4MiniflareOptions({
  modules:true,compatibilityDate:config.compatibility_date,
  script:fs.readFileSync('.cache/checked-worker/edge.js','utf8'),
- d1Databases:['DB'],bindings:{PTE_STRIPE_CONFIG:JSON.stringify({site:'phototexteditor.net',live:false,secret:'sk_test_'+'0'.repeat(24),signing:'fixture-only'}),GOOGLE_CLIENT_ID:id,GOOGLE_CLIENT_SECRET:'fixture-only'},
+ d1Databases:['DB'],bindings:{PTE_OPERATOR_SHA256:createHash('sha256').update('example@example.invalid').digest('hex'),PTE_STRIPE_CONFIG:JSON.stringify({site:'phototexteditor.net',live:false,secret:'sk_test_'+'0'.repeat(24),signing:'fixture-only'}),GOOGLE_CLIENT_ID:id,GOOGLE_CLIENT_SECRET:'fixture-only'},
  outboundService:async req=>{
   const u=new URL(req.url)
   if(u.hostname==='www.googleapis.com')return Response.json({keys:[pub]})
@@ -29,6 +31,7 @@ const mf=new Miniflare(convertV4MiniflareOptions({
 }))
 try{
  const DB=await mf.getD1Database('DB')
+ for(const sql of fs.readFileSync('db/migrations/003_vision.sql','utf8').replace(/--.*$/gm,'').split(';').filter(s=>s.trim()))await DB.prepare(sql).run()
  for(const sql of fs.readFileSync('db/migrations/001_accounts.sql','utf8').replace(/--.*$/gm,'').split(';').filter(s=>s.trim()))await DB.prepare(sql).run()
  const request=(url,headers)=>mf.dispatchFetch(root+url,{headers,redirect:'manual'})
  const attempt=async()=>{
@@ -59,6 +62,7 @@ try{
  assert.deepEqual(codes.sort(),[200,200,402])
  assert.equal((await (await bill('download',{batch})).json()).unlocked,true)
  console.log('Worker D1 guest block, per-account free unlocks and concurrency passed.')
+ await checkAdmin(mf,DB,cookie,info.account)
  redirect=true
  assert.match(await (await attempt()).text(),/Sign-in failed \(exchange\)/)
  assert.equal((await DB.prepare('SELECT count(*) as n FROM sessions').first()).n,1)

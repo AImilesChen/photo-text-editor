@@ -18,7 +18,7 @@ export function planView(mode){
   const sku=['pack','monthly','annual'][mode]+'_'+t.name.toLowerCase()
   const recommended=mode!==0&&i===1
   const amt=t.cost[mode], monthly=mode===2?amt/12:amt
-  const facts=['All versions for 1 credit','Full-size PNG and JPG',mode?'Roll over credits for one month':'Credits never expire']
+  const facts=['All versions for 1 credit','Full-size PNG and JPG',mode?'Roll over credits for one month':'No expiry while account is open']
   return '<article class="card '+(recommended?'choice':'')+'">'+(recommended?'<div class="tag">'+icon('shine')+'Recommended</div>':'')+
   '<svg class="art" aria-hidden="true" viewBox="0 0 120 90"><use href="#'+t.icon+'"/></svg>'+
   '<h3>'+t.name+'</h3><p class="blurb">'+t.use+'</p>'+

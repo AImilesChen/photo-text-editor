@@ -15,8 +15,9 @@ try{
   await p.route('**/*',async route=>{
    const r=route.request(),u=new URL(r.url())
    if(u.origin!==root)return route.abort()
+   if(u.pathname==='/api/billing/status')return route.fulfill({json:{credits:3}})
    if(u.pathname==='/api/account/session')return route.fulfill({json:upload?
-    {user:{email:'sample@example.invalid'},cloudScan:true}:{user:null}})
+    {user:{id:'mock-user',email:'sample@example.invalid'},cloudScan:true}:{user:null}})
    if(upload&&u.pathname==='/api/vision'){
     calls++
     return route.fulfill({json:{width:381,height:473,words:[
@@ -36,6 +37,10 @@ try{
    await p.waitForSelector('#scan-notice-0')
    const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.locator('.zone').click()])
    await picker.setFiles('.release/web/assets/input-0.png')
+   await p.waitForSelector('dialog.scan-choice[open]')
+   assert.equal(calls,0)
+   await p.click('dialog.scan-choice .primary')
+   await p.waitForSelector('dialog.scan-choice',{state:'detached'})
   }else await p.click('#try')
   await p.waitForSelector('#editor.editing #viewport')
   await p.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:90000})

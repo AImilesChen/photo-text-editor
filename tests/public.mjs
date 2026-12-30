@@ -8,7 +8,7 @@ const url=process.argv[2]||'http://127.0.0.1:8793'
 const live=url.startsWith('https:')
 const canonical='https://phototexteditor.net'
 const routes=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,11)
-const legal=['/privacy-policy','/terms-of-service']
+const legal=['/privacy-policy','/refund-policy','/terms-of-service']
 routes.push(directory,...specialty,...legal.map(path=>({path})))
 const folder='evidence/public/'+new URL(url).hostname+'/'
 fs.mkdirSync(folder,{recursive:true})
@@ -43,7 +43,7 @@ try{
   for(const link of outbound)assert.ok(['https://stripe.com/privacy','https://cloud.google.com/vision/docs/data-usage','https://myaccount.google.com/connections','https://policies.google.com/privacy','https://www.cloudflare.com/privacypolicy/','mailto:support@phototexteditor.net'].includes(link),link)
   links.push(...await p.evaluate(()=>Array.from(document.links).filter(a=>a.origin===location.origin).map(a=>[a.pathname,a.hash])))
   await p.evaluate(()=>document.fonts.ready)
-  if(path==='/')await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('img[loading=lazy]'),img=>{img.loading='eager';return img.decode()})))
+  await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('img[loading=lazy]'),img=>{img.loading='eager';return img.decode()})))
   for(const width of [1366,390,320]){
    await p.setViewportSize({width,height:850})
    const bad=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth||Array.from(document.images).some(i=>!i.naturalWidth))
@@ -59,13 +59,14 @@ try{
  await p.click('footer a[href="/privacy-policy"]')
  await p.waitForURL(url+'/privacy-policy')
  assert.equal(await p.innerText('h1'),'Privacy Policy')
- for(const path of ['/account','/history']){
+ for(const path of ['/account','/history','/admin']){
   const response=await p.request.get(url+path)
   assert.equal(response.status(),200)
   assert.match(response.headers()['cache-control'],/no-store/)
   assert.match(response.headers()['x-robots-tag'],/noindex/)
   assert.match(await response.text(),/name="robots" content="noindex,nofollow"/)
-  ids[path]=[]
+  // The signed-in member app resolves billing via location.hash.
+  ids[path]=path==='/account'?['billing']:[]
  }
  for(const [path,hash] of links)if(path!=='/api/account/google/start'&&(!ids[path]||(hash&&!ids[path].includes(hash.slice(1)))))issues.push([path,hash])
  console.log(checks.length,'layout checks',issues.slice(0,4))

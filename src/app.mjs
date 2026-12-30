@@ -175,6 +175,35 @@ const cloudReady=()=>document.documentElement.dataset.cloudScan==='true'
 let localOnly=false,pickerCloud=false
 try{localOnly=sessionStorage.getItem('pte-local-only')==='1'}catch{}
 const cloudAllowed=()=>cloudReady()&&!localOnly
+let scanConsent=null
+function chooseScanPrivacy(){
+ const owner=window.pteUser?.id
+ if(!owner||!cloudReady())return Promise.resolve(false)
+ if(scanConsent===owner)return Promise.resolve(true)
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog')
+  dialog.className='scan-choice'
+  dialog.setAttribute('aria-labelledby','scan-choice-title')
+  dialog.innerHTML='<h2 id="scan-choice-title">Where should we read the text?</h2>'+
+   '<p>Cloud scanning sends a JPEG of the whole image, including any personal details, through Cloudflare to Google Cloud Vision. Processing may happen outside your country. Use local scanning for sensitive images.</p>'+
+   '<p>This choice applies to new uploads on this page. You can change it before the next upload. <a href="/privacy-policy#images" target="_blank" rel="noopener">Image privacy</a></p>'+
+   '<button type="button" class="btn primary">Allow cloud scanning</button><button type="button" class="btn outlinebtn" autofocus>Keep images local</button>'
+  const [cloud,local]=dialog.querySelectorAll('button')
+  cloud.onclick=()=>dialog.close('cloud')
+  local.onclick=()=>dialog.close('local')
+  dialog.onclose=()=>{
+   const allowed=dialog.returnValue==='cloud'&&owner===window.pteUser?.id&&cloudReady()
+   scanConsent=allowed?owner:null
+   localOnly=!allowed
+   try{sessionStorage.setItem('pte-local-only',allowed?'0':'1')}catch{}
+   dialog.remove()
+   updateScanNotice()
+   resolve(allowed)
+  }
+  document.body.append(dialog)
+  dialog.showModal()
+ })
+}
 const notices=[]
 function addScanNotice(after){
  const bar=document.createElement('div'),text=document.createElement('span'),toggle=document.createElement('button')
@@ -182,9 +211,11 @@ function addScanNotice(after){
  bar.id='scan-notice-'+notices.length
  bar.append(text,toggle);after.after(bar)
  notices.push({bar,text,toggle})
- toggle.onclick=()=>{
-  localOnly=!localOnly
-  try{sessionStorage.setItem('pte-local-only',localOnly?'1':'0')}catch{}
+ toggle.onclick=async()=>{
+  if(localOnly)return chooseScanPrivacy()
+  localOnly=true
+  scanConsent=null
+  try{sessionStorage.setItem('pte-local-only','1')}catch{}
   updateScanNotice()
  }
  return bar
@@ -198,12 +229,16 @@ function updateScanNotice(){
  for(const {bar,text,toggle} of notices){
   bar.hidden=!cloudReady()
   text.textContent=localOnly?'Images stay on this device.':
-   bar===scanNote&&editor.hasAttribute('data-front')?'Images are sent to Google Cloud Vision.':'Uploads go to Google Cloud Vision for text recognition.'
+   scanConsent&&scanConsent===window.pteUser?.id?'Uploads go to Google Cloud Vision for text recognition.':'Cloud scanning asks first.'
   toggle.textContent=localOnly?'Use cloud scanning':'Keep images local'
   toggle.disabled=!!busy
  }
 }
 window.addEventListener('pte-scan-availability',updateScanNotice)
+window.addEventListener('pte-session',()=>{
+ if(scanConsent!==window.pteUser?.id)scanConsent=null
+ updateScanNotice()
+})
 updateScanNotice()
 function disclosed(bar){
  const rect=bar?.getBoundingClientRect()
@@ -565,6 +600,7 @@ function paint(){
  if(drag?.end){const r=rectangle(drag.start,drag.end,canvas.width,canvas.height);if(r)box(r,true)}
 }
 function scannedItems(rows){
+ if(rows.length)window.pteVisit?.('scan')
  const colored=rows.map(b=>b.color?b:{...b,color:sample(original,b).color})
  return separateRows(original,colored).map(item)
 }
@@ -862,12 +898,15 @@ const useImage=async (file,allowCloud=false)=>{
  id('lang').selectedIndex=0
  zoom=1;phase('editing');setMode('select');fit()
  $('.workspace').scrollIntoView({block:'start'})
- await initialScan(allowCloud)
+ const opened=epoch
+ const consent=allowCloud&&cloudAllowed()&&await chooseScanPrivacy()
+ if(opened===epoch)await initialScan(consent&&!!scanConsent&&scanConsent===window.pteUser?.id)
  }catch{say('Unable to open this image','Export a new JPG, PNG or WebP and try again.')}
 }
 function choose(files,allowCloud){
  if(!files.length)return
  if(files.length!==1)return say('Choose one image','You can edit several areas in the same image.')
+ window.pteVisit?.('upload')
  useImage(files[0],allowCloud)
 }
 id('file').onchange=e=>{
@@ -1409,6 +1448,7 @@ async function generate(confirmed){
  phase('finished');paint();paintResult(50)
  id('dimensions').textContent=canvas.width+' × '+canvas.height+' px'
  const hint=reviewRepair(changes,original,repaired,id('repair').value)
+ window.pteVisit?.('generate')
  savedDraft={original,image:repaired,batch:resultBatch,versions,repair:id('repair').value,selection:snapshot(),created:Date.now(),owner:window.pteUser?.id}
  persist()
  message(hint?'Result ready. '+hint:cached?'Background reused.':'Result ready.')

@@ -15,7 +15,7 @@ const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slic
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
- if(name.endsWith('.html'))data=navigation(data,files,name)
+ if(name.endsWith('.html')&&name!=='admin.html')data=navigation(data,files,name)
  if(name.endsWith('.html')&&data.includes('href="/tools"'))data=data.replace('</head>','<link rel="stylesheet" href="/assets/tool-directory.css?v='+files['assets/tool-directory.css'].slice(0,12)+'"></head>')
  if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/(google|home)\.(mjs|css)"/g,(_,asset,ext)=>'/assets/'+asset+'.'+ext+'?v='+files['assets/'+asset+'.'+ext].slice(0,12)+'"')
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
@@ -78,7 +78,7 @@ let app=versioned(get('assets/app.mjs'))
  .replace("'./quick-lines.mjs'",`'./quick-lines.mjs?v=${files['assets/quick-lines.mjs'].slice(0,12)}'`)
  .replace("id('dialogbody').append(p)",`id('dialogbody').append(p)
  if(title==='Image privacy'||title==='Use your own images')id('dialogbody').insertAdjacentHTML('beforeend','<p class="notice-links">${legalLinks}</p>')`)
- .replace(/ privacy:\[.*\n/," privacy:['Image privacy','When the Google Cloud Vision notice is visible, uploading sends a copy to Google for text recognition. Choose Keep images local before uploading to scan on your device. Editing and export stay in your browser. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft. If you enable device history, remove saved copies in History.'],\n")
+ .replace(/ privacy:\[.*\n/," privacy:['Image privacy','Cloud scanning asks first. If allowed, uploads on this page send a copy to Google Cloud Vision for text recognition. Choose Keep images local to scan on your device instead. Editing and export stay in your browser. Your browser requests the website and language files from Cloudflare. Clear the image or close this tab to discard the draft. If you enable device history, remove saved copies in History.'],\n")
  .replace(/ refund:\[.*\n/,'\n')
  .replace(/const capabilities=fetch[\s\S]*?(?=const message=)/,'')
  .replace(/if\(backend==='local'\)\{[\s\S]*?\}else\{\n if\(!window.Tesseract/,'{\n if(!window.Tesseract')
@@ -169,6 +169,8 @@ for(const [i,page] of pages.entries()){
  put(file,tools.some(t=>t.path===page.path)?editImagePage(html,put,files,page.path!=='/edit-text-in-image'):html)
 }
 await thumbnails(put)
+for(const ext of ['css','mjs'])put('assets/admin.'+ext,readSource('admin.'+ext))
+put('admin.html',readSource('admin.html').replace(/admin\.(css|mjs)"/g,(_,ext)=>'admin.'+ext+'?v='+files['assets/admin.'+ext].slice(0,12)+'"'))
 pages.push(...additions,...specialty,directory)
 for(const page of policies)put(page.path.slice(1)+'.html',legalPage(page,shell,root))
 put('robots.txt','User-agent: *\nAllow: /\nSitemap: '+root+'/sitemap.xml\n')

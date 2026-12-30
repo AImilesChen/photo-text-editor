@@ -109,12 +109,39 @@ function recent(){
 }
 const retry=()=>notice('Could not load the latest balance. '+btn('retry','Retry','blue'))
 const ledger='<div id="ledger" aria-live="polite">Loading…</div>'
+const helpLinks='<div class="billing-help">'+link('/refund-policy','Refund policy')+link('/refund-policy#cancel','Cancel subscription')+link('mailto:support@phototexteditor.net','Contact support')+'</div>'
+const reasons={refund:'Request a refund',withdrawal:'Withdraw from contract',duplicate:'Duplicate charge',missing:'Missing credits',technical:'Technical error'}
+const when=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' UTC'
+let currentReceipt=''
+function receipt(order,r){
+ const statement=r.kind==='withdrawal'?'I withdraw from the contract for this order.':reasons[r.kind]
+ currentReceipt=['Photo Text Editor',statement,'Order '+order,'Billing period '+when(r.period),
+  'Received '+when(r.created),'Reference '+r.id,'Status '+r.state,'support@phototexteditor.net'].join('\n')
+ modal('Request receipt','<p class="notice">Save this acknowledgment for your records. It confirms receipt only. A refund request does not stop automatic renewal.</p><pre class="receipt">'+safe(currentReceipt)+'</pre>'+
+  btn('receipt','Save receipt','primary full')+btn('close','Done','outline full'))
+}
+async function requestOptions(owner,order,withdraw){
+ const {periods,requests}=await post('periods',{account:owner,order})
+ if(user?.id!==owner)return
+ const fields='<label class="request-field">Billing period<select id="request-period">'+periods.map(p=>
+  '<option value="'+p.period+'">'+day(p.period)+(p.reason==='refunded'?' · Refunded':p.held?' · On hold':p.refunded?' · Partly refunded':'')+'</option>').join('')+'</select></label>'
+ const prior=requests.map((r,i)=>btn('prior:'+i,reasons[r.kind]+' · '+day(r.created)+' · '+safe(r.state),'outline full')).join('')
+ const reason=withdraw?'withdrawal':'refund'
+ modal(withdraw?'Withdraw from contract':'Request a refund',notice('Order '+safe(order.slice(-8))+' · We use the email on your account to identify you and reply.')+
+  fields+(withdraw?notice('I withdraw from the contract for this order. You can save the acknowledgment immediately after confirming.'):
+   '<label class="request-field">Reason<select id="request-kind">'+Object.entries(reasons).filter(([k])=>k!=='withdrawal').map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>'+
+   notice('We review requests individually. To stop the next renewal, use Manage billing.'))+
+  link('/refund-policy','Read the refund policy')+'<p role="alert" id="request-error"></p>'+
+  btn('submitrequest:'+order+':'+reason,withdraw?'Confirm withdrawal':'Submit request','primary full')+
+  btn('close','Go back','outline full')+(prior?'<h3>Previous receipts</h3>'+prior:''))
+ popup.querySelectorAll('[data-a^="prior:"]').forEach((b,i)=>b.onclick=e=>{e.stopPropagation();receipt(order,requests[i])})
+}
 function accountPage(){
  const key=section()
  if(key==='settings')return heading('Settings')+'<section class="box preferences">'+identity()+'<div class="row notice">'+btn('logout','Sign out','outline')+btn('forget','Clear history and sign out','outline')+'</div></section>'+
  '<section class="box preferences">'+sub('Save on this device',btn('toggle','<i></i>','toggle '+(local.auto?'yes':''),'Local history '+(local.auto?'on':'off')))+'<p>Keep up to 20 edits for 7 days here. Other browsers won’t see them. Turning off saving keeps existing edits. Avoid saving on shared devices.</p><small>'+(local.error?'Storage unavailable':local.items.length+' of 20 edits · '+size()+' · 100 MB shared browser limit')+'</small>'+link('/history','View history')+(local.items.length?btn('clear','Clear local history','outline full red'):'')+'</section>'+
  '<section class="box preferences">'+sub('Delete account')+'<p>Other browsers may retain local copies until you clear them.</p>'+btn('delete','Delete account','outline red')+'</section>'
- if(key==='billing')return heading('Plans & billing',state?.customer&&!state.subscription?portal():'')+(state?plan(true):retry())+sub('Order history')+ledger+notice('For receipts, amounts and subscription dates, open Manage billing.')
+ if(key==='billing')return heading('Plans & billing',state?.customer&&!state.subscription?portal():'')+(state?plan(true):retry())+helpLinks+sub('Order history')+ledger+notice('For invoices and cancellations, open Manage billing. To see a request receipt again, select Request a refund on that order.')
  if(key==='credits')return heading('Credits & usage',link('/pricing#packs',ic('plus')+'Get credits','primary'))+
  (state?'<section class="box totals"><div><span class="sidecaption">Available credits</span>'+credits()+'</div><div class="sources">'+[['trial','Trial'],['subscription','Subscription'],['pack','One-time']].map(([k,t])=>{
  const g=source(k);return '<div class="source"><span>'+t+'</span><b>'+g.amount+'</b><small>'+(g.expiry?'Next expiry '+day(g.expiry):k==='subscription'?'—':'No expiry')+'</small></div>'
@@ -131,9 +158,10 @@ async function loadRows(){
  try{
   const data=await post(orders?'orders':'activity',{account:user.id,filter,offset})
   if(!container.isConnected)return
-  const labels={trial:'Free trial',pack:'Credit purchase',subscription:'Subscription grant',unlock:'Image unlocked',expired:'Credits expired',hold:'Credits on hold'}
+  const labels={trial:'Free trial',pack:'Credit purchase',subscription:'Subscription grant',unlock:'Image unlocked',expired:'Credits expired',hold:'Credits on hold',refund:'Refund adjustment',bonus:'Support credit',adjust:'Support adjustment'}
   const rows=data.rows.slice(0,full?20:3).map(r=>{
-   if(orders)return '<div class="entry"><div><b>'+planName(r.sku)+'</b><small>Order '+safe(r.reference)+(r.payments?' · '+r.payments+' payment'+(r.payments===1?'':'s'):'')+'</small></div><span>'+day(r.created)+'</span>'+tag(r.held?'On hold':safe(r.state.replace('_',' ')),!r.held&&['paid','active'].includes(r.state))+'</div>'
+   if(orders)return '<div class="entry"><div><b>'+planName(r.sku)+'</b><small>Order '+safe(r.reference)+(r.payments?' · '+r.payments+' payment'+(r.payments===1?'':'s'):'')+'</small></div><span>'+day(r.created)+'</span>'+tag(r.adjusted?'Refund activity':r.held?'On hold':safe(r.state.replace('_',' ')),!r.held&&!r.adjusted&&['paid','active'].includes(r.state))+
+    (r.state==='open'?'':'<div class="billing-help">'+btn('request:'+safe(r.id),'Request a refund','blue')+btn('withdraw:'+safe(r.id),'Withdraw from contract','blue')+'</div>')+'</div>'
    const g=find(r.batch)
    return '<div class="entry"><div class="row name">'+(g?link(url(g),thumb(g),'mini'):'<span class="glyph '+(r.delta>0?'added':'')+'">'+ic(r.delta>0?'plus':'photo')+'</span>')+'<div><b>'+(g?nameOf(g):labels[r.kind])+'</b><small>'+(g?labels[r.kind]:r.batch?'Edit '+safe(r.batch.slice(0,8)):'')+'</small></div></div><span class="date">'+(r.stamp?day(r.stamp):'')+'</span><b class="'+(r.delta>0?'green':'')+'">'+(r.delta>0?'+':'')+r.delta+'</b></div>'
   }).join('')
@@ -286,6 +314,25 @@ document.addEventListener('click',async e=>{
   if(a==='retry')return location.reload()
   if(a==='close')return popup.close()
   if(!owner)return
+  if(a==='request'||a==='withdraw'){b.disabled=true;await requestOptions(owner,v,a==='withdraw');return}
+  if(a==='submitrequest'){
+   b.disabled=true
+   const dialogButton=b
+   try{
+    const {receipt:r}=await post('request',{account:owner,order:v,period:Number($('#request-period').value),
+     kind:n==='withdrawal'?n:$('#request-kind').value,confirm:true})
+    if(user?.id===owner&&popup.open&&dialogButton.isConnected)receipt(v,r)
+   }catch{
+    if(dialogButton.isConnected)$('#request-error').textContent='Receipt unavailable. Retry or email support@phototexteditor.net. Retrying the same request is safe.'
+   }
+   return
+  }
+  if(a==='receipt'){
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([currentReceipt],{type:'text/plain;charset=utf-8'}))
+   a.download='photo-text-editor-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+   return
+  }
   if(a==='logout'||a==='delete')return window.dispatchEvent(new Event('pte-'+(a==='logout'?'signout':a)))
   if(a==='portal'){
    b.disabled=true

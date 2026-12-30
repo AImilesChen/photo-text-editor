@@ -71,12 +71,52 @@ const summary=await (await send('status',{summary:true})).json()
 assert.equal(summary.sources.find(s=>s.kind==='pack').amount,29)
 assert.equal(summary.unlocks.length,4)
 assert.equal((await (await send('orders')).json()).rows[0].payments,1)
+const lookup={account:owner,order:id}
+const firstPeriod=(await (await send('periods',lookup)).json()).periods[0].period
+const request={...lookup,period:firstPeriod,kind:'withdrawal',confirm:true}
+assert.equal((await send('request',request,null)).status,401)
+assert.equal((await send('request',{...request,account:'other'},'other')).status,400)
+assert.equal((await send('request',{...request,period:0})).status,400)
+assert.equal((await send('request',{...request,confirm:false})).status,400)
+assert.equal((await send('request',{...request,kind:'charge'})).status,400)
+const receipts=await Promise.all([1,2].map(async()=> (await (await send('request',request)).json()).receipt))
+assert.ok(receipts[0]?.id)
+assert.deepEqual(receipts[0],receipts[1])
+assert.deepEqual((await (await send('periods',lookup)).json()).requests,[receipts[0]])
+assert.equal((await send('request',{...request,kind:'refund'})).status,200)
+assert.equal((await (await send('status')).json()).credits,29)
 assert.equal((await (await send('activity',{filter:'used'})).json()).rows.length,4)
 assert.equal((await (await send('activity',{filter:'added'})).json()).rows.length,2)
 assert.equal((await send('activity',{account:'someone-else'})).status,409)
 assert.deepEqual((await (await send('activity',{},'other')).json()).rows.map(x=>x.kind),['trial'])
 assert.equal((await (await send('orders',{},'other')).json()).rows.length,0)
-await emit('charge.refunded',{payment_intent:'pi_test'})
+let refunds=[],disputes=[]
+mock.refunds={list:()=>({data:refunds})}
+mock.disputes={list:()=>({data:disputes})}
+const readPi=mock.paymentIntents.retrieve
+mock.paymentIntents.retrieve=id=>({id,...readPi()})
+const adjustment={payment_intent:'pi_test'}
+const status=async()=> (await (await send('status')).json()).credits
+refunds=[{...adjustment,status:'succeeded',currency:'usd',amount:300}]
+await emit('charge.refunded',{payment_intent:'pi_unrelated'})
+assert.equal(await status(),29)
+await emit('charge.refunded',adjustment)
+assert.equal(await status(),19)
+await emit('refund.updated',adjustment)
+assert.equal(await status(),19)
+assert.equal((await (await send('status',{summary:true})).json()).sources.find(g=>g.kind==='pack').amount,19)
+assert.equal((await (await send('activity')).json()).rows.find(r=>r.kind==='refund').delta,-10)
+disputes=[{...adjustment,status:'needs_response'}]
+await emit('charge.dispute.created',adjustment)
+assert.equal(await status(),0)
+disputes[0].status='won'
+await emit('charge.dispute.closed',adjustment)
+assert.equal(await status(),19)
+refunds[0].status='failed'
+await emit('refund.failed',adjustment)
+assert.equal(await status(),29)
+refunds=[{...adjustment,status:'succeeded',currency:'usd',amount:899}]
+await emit('charge.refunded',adjustment)
 assert.equal((await (await send('status')).json()).credits,0)
 const start=Date.UTC(2028,0,31)/1000,end=month(start,12)
 assert.equal(month(start,1),Date.UTC(2028,1,29)/1000)
@@ -93,6 +133,16 @@ const at=async n=>(await balance(db,owner,'',false,month(start,n),q("SELECT subs
 assert.equal(await at(0),60)
 assert.equal(await at(1),120)
 assert.equal(await at(7),120)
+const annualRead=mock.paymentIntents.retrieve
+mock.paymentIntents.retrieve=id=>({id,...annualRead()})
+disputes=[]
+refunds=[{payment_intent:'pi2',status:'succeeded',currency:'usd',amount:5000}]
+await emit('charge.refunded',refunds[0])
+assert.equal(await at(0),60)
+assert.equal(await at(7),0)
+assert.equal(q('SELECT sum(removed) AS n FROM pte_reductions').first().n,360)
+assert.equal((await (await send('periods',{account:owner,order:'annual'})).json()).periods.length,1)
+assert.equal((await (await send('periods',lookup)).json()).periods[0].reason,'refunded')
 sub.status='canceled';sub.ended_at=end
 await emit('customer.subscription.deleted',sub)
 assert.equal(await at(12),0)

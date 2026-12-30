@@ -15,7 +15,8 @@ try{
    const req=route.request(),u=new URL(req.url())
    if(u.origin!==base){errors.push('external');return route.abort()}
    if(u.pathname.startsWith('/models/'))models++
-   if(u.pathname==='/api/account/session')return route.fulfill({json:{user:{email:'test@example.invalid'},cloudScan:true}})
+   if(u.pathname==='/api/billing/status')return route.fulfill({json:{credits:3}})
+   if(u.pathname==='/api/account/session')return route.fulfill({json:{user:{id:'mock-user',email:'test@example.invalid'},cloudScan:true}})
    if(u.pathname==='/api/vision'){
     calls++
     assert.equal(req.method(),'POST')
@@ -47,6 +48,12 @@ try{
     Object.defineProperty(event,kind==='drop'?'dataTransfer':'clipboardData',{value:files})
     document.querySelector('.zone').dispatchEvent(event)
    },{kind,bytes:[...fs.readFileSync(path)]})
+   if(calls===0){
+    await page.waitForSelector('dialog.scan-choice[open]')
+    assert.equal(calls,0)
+    await page.click('dialog.scan-choice .primary')
+    await page.waitForSelector('dialog.scan-choice',{state:'detached'})
+   }
    await page.waitForSelector('#editor.editing #viewport')
    await page.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:60000})
    assert.equal(await page.locator('dialog[open]').count(),0)
@@ -108,6 +115,8 @@ try{
   assert.equal(calls,4)
   await page.click('#clear')
   await page.locator('#scan-notice-0 button').click()
+  await page.click('dialog.scan-choice .primary')
+  await page.waitForSelector('dialog.scan-choice',{state:'detached'})
   limit=true
   assert.match(await upload(),/Save draft/)
   assert.equal(calls,5)
@@ -127,7 +136,7 @@ try{
    assert.equal(calls,5)
   }
   assert.deepEqual(errors,[])
-  console.log(width,'automatic picker/drop/paste, no dialog or model downloads on success, local retry and opt-out, quota fallback passed')
+  console.log(width,'automatic picker/drop/paste, first upload consent, no repeated prompts or model downloads on success, local retry and opt-out, quota fallback passed')
   await page.close()
  }
 }finally{await browser.close()}

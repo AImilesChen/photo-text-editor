@@ -80,8 +80,8 @@ function footer(description){
  return '<div class="sn-column">'+control('sn-foot'+n,title)+'<div id="sn-foot'+n+'">'+rows.map(link).join('')+'</div></div>'
  }).join('')
  return `<footer id="site-foot"><div class="sn-wrap"><div class="sn-footgrid">
- <div class="sn-id">${brand}<p>${description}</p><a href="mailto:support@phototexteditor.net">${i('mail',16)}support@phototexteditor.net</a></div>
- ${columns}</div><div class="sn-legal"><span>© ${new Date().getUTCFullYear()} Photo Text Editor</span><div><a href="/privacy-policy">Privacy Policy</a><a href="/terms-of-service">Terms of Service</a><a href="/terms-of-service#acceptable-use">Permitted use</a></div><button id="sn-top" aria-label="Back to top">${i('up',18)}</button></div></div></footer>`
+ <div class="sn-id">${brand}<p>${description}</p><a href="mailto:support@phototexteditor.net">${i('mail',16)}support@phototexteditor.net</a><div style="display:flex;gap:14px;margin-top:12px;font-size:13px"><button id="sn-feedback" type="button">Feedback</button><button id="sn-stats" type="button">Analytics choices</button></div></div>
+ ${columns}</div><div class="sn-legal"><span>© ${new Date().getUTCFullYear()} Photo Text Editor</span><div role="navigation" aria-label="Legal"><a href="/privacy-policy">Privacy Policy</a><a href="/terms-of-service">Terms of Service</a><a href="/refund-policy">Refund Policy</a><a href="/refund-policy#cancel">Cancellation</a><a href="/terms-of-service#acceptable-use">Permitted use</a></div><button id="sn-top" aria-label="Back to top">${i('up',18)}</button></div></div></footer>`
 }
 export function navigation(html,files,name){
  const current=slugs.includes('/'+name.slice(0,-5))

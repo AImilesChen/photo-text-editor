@@ -424,6 +424,12 @@ body:has(#editor[data-results]) footer,
 .scan-notice:not([hidden]){display:flex;justify-content:center;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;padding:2px 14px 12px;text-align:center;font-size:13px;line-height:1.45;color:#485873}
 .scan-notice button{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:3px 0}
 .scan-notice button:disabled{opacity:.65}
+dialog.scan-choice{width:min(430px,92vw);margin:auto;padding:24px;border:1px solid #d7def1;border-radius:18px;color:#161d32;max-height:90svh;overflow:auto;background:white}
+.scan-choice::backdrop{background:#111b395c}
+.scan-choice h2{font-size:22px;line-height:1.25}
+.scan-choice p{margin:14px 0;color:#42506a;line-height:1.55;font-size:15px}
+.scan-choice a{color:#244aec;text-decoration:underline}
+.scan-choice button.btn{width:100%;min-height:44px;justify-content:center;margin-top:10px}
 #editor .bench>.scan-notice{margin-top:-7px}
 #editor:not(.empty) .bench>.scan-notice{padding-bottom:9px}
 #editor[data-results] .scan-notice{display:none}

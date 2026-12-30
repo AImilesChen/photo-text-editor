@@ -1,8 +1,11 @@
 import {query,now,month,forever} from './stripe-ledger.mjs'
+import {reconcile} from './payment-review.mjs'
 export const events=['checkout.session.completed','checkout.session.async_payment_succeeded',
  'checkout.session.async_payment_failed','checkout.session.expired','invoice.paid','invoice.payment_failed',
  'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted',
- 'charge.refunded','charge.dispute.created','radar.early_fraud_warning.created']
+ 'charge.refunded','refund.created','refund.updated','refund.failed',
+ 'charge.dispute.created','charge.dispute.updated','charge.dispute.closed','charge.dispute.funds_reinstated',
+ 'radar.early_fraud_warning.created']
 const site='phototexteditor.net'
 const ref=o=>typeof o==='string'?o:o?.id
 function check(x){if(!x)throw Error('Unverified Stripe resource')}
@@ -10,10 +13,9 @@ export async function receive(db,client,event,plans){
  const type=event.type,o=event.data.object,q=query(db),at=now()
  if(!events.includes(type)||await q('SELECT 1 FROM pte_events WHERE id=?',event.id).first())return
  const receipt=id=>q('INSERT OR IGNORE INTO pte_events VALUES (?,?,?,?)',event.id,type,at,id)
- if(type.startsWith('charge.')||type.startsWith('radar.')){
+ if(/^(charge|refund|radar)\./.test(type)){
   const pi=ref(o.payment_intent)
-  if(!pi||!await q('SELECT 1 FROM pte_grants WHERE payment=?',pi).first())return
-  await db.batch([q('INSERT OR IGNORE INTO pte_holds VALUES(?,?,?)',pi,type,at),q('UPDATE pte_grants SET blocked=1 WHERE payment=?',pi),receipt(pi)])
+  if(pi)await reconcile(db,client,pi,event,at)
   return
  }
  // Shared Stripe account. Never match an order by email, and ignore other customers.
@@ -39,7 +41,7 @@ export async function receive(db,client,event,plans){
  if(!order)return
  const plan=plans[order.sku],ops=[]
  check(plan)
- let payment,source,start=at,end=forever
+ let payment,source,start=at,end=forever,review=false
  if(checkout){
   check(o.id===order.session&&o.metadata.order===order.id&&o.metadata.sku===order.sku&&o.mode===(plan.interval?'subscription':'payment'))
   if(type==='checkout.session.expired'||type==='checkout.session.async_payment_failed'){
@@ -62,6 +64,7 @@ export async function receive(db,client,event,plans){
   const item=sub.items.data[0]
   check(sub.items.data.length===1&&item?.price?.id===order.price&&item.quantity===1)
   const ended=['canceled','incomplete_expired'].includes(sub.status)
+  ops.push(q('INSERT OR REPLACE INTO pte_renewals VALUES(?,?,?)',sub.id,sub.cancel_at_period_end||sub.cancel_at?1:0,sub.cancel_at||item.current_period_end||null))
   const state=ended?'ended':sub.status==='active'?'active':sub.status==='incomplete'?'processing':'past_due'
   ops.push(q('UPDATE pte_orders SET subscription=?,state=? WHERE id=? AND state NOT IN (\'ended\',\'expired\')',sub.id,state,order.id))
   if(ended)ops.push(q('UPDATE pte_grants SET expires=min(expires,?) WHERE origin=?',Math.min(at,sub.ended_at||at),sub.id))
@@ -83,8 +86,9 @@ export async function receive(db,client,event,plans){
   check(ref(pi.customer)===customer&&pi.status==='succeeded'&&pi.currency==='usd'&&pi.amount_received===plan.amount)
   const charge=pi.latest_charge
   check(charge?.id)
-  if(charge.amount_refunded||charge.disputed||charge.fraud_details?.stripe_report==='fraudulent')
-   ops.push(q('INSERT OR IGNORE INTO pte_holds VALUES(?,?,?)',payment,'refund_or_risk',at))
+  review=!!(charge.amount_refunded||charge.disputed||charge.fraud_details?.stripe_report==='fraudulent')
+  if(review)ops.push(q(`INSERT OR IGNORE INTO pte_holds SELECT ?,'checking',?
+    WHERE NOT EXISTS(SELECT 1 FROM pte_grants WHERE payment=?)`,payment,at,payment))
   const batches=plan.interval==='year'?12:1
   for(let i=0;i<batches;i++){
    // Availability is date-gated in D1. Annual purchases never grant all credits up front.
@@ -96,5 +100,8 @@ export async function receive(db,client,event,plans){
   }
  }
  // One receipt per event, one grant per invoice or paid session even after a retry.
- await db.batch([...ops,receipt(order.id)])
+ if(review){
+  await db.batch(ops)
+  await reconcile(db,client,payment,event,at)
+ }else await db.batch([...ops,receipt(order.id)])
 }

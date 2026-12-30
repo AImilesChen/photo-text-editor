@@ -1,3 +1,4 @@
+import {operator,suspended} from './ops-schema.mjs'
 import {ensure} from './stripe-ledger.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
 import {visionAvailable} from './vision.mjs'
@@ -107,7 +108,9 @@ async function complete(request,env,url,previous,redeem){
 export async function sessionOwner(request,env){
  const sid=cookie(request,sessionKey)
  if(!/^[\w-]{43}$/.test(sid))return null
- return (await env.DB.prepare('SELECT user_id FROM sessions WHERE digest=? AND expires_at>?').bind(await hash(sid),seconds()).first())?.user_id
+ const id=(await env.DB.prepare('SELECT user_id FROM sessions WHERE digest=? AND expires_at>?').bind(await hash(sid),seconds()).first())?.user_id
+ if(id&&env.PTE_OPERATOR_SHA256)await ensure(env.DB)
+ return await suspended(env,id)?null:id
 }
 export async function account(request,env,redeem=exchange){
  const url=new URL(request.url),action=url.pathname.slice(base.length),method=request.method
@@ -127,6 +130,11 @@ export async function account(request,env,redeem=exchange){
   if(action==='google/callback')return url.origin===root?await complete(request,env,url,digest,redeem):finish('failed')
   if(action==='session'){
    const user=digest?await env.DB.prepare('SELECT u.email,u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?').bind(digest,seconds()).first():null
+   if(user&&env.PTE_OPERATOR_SHA256){
+    await ensure(env.DB)
+    if(await suspended(env,user.id))return set(json({user:null,suspended:true}),sessionKey,'',0)
+    if(await operator(user.email,env))user.admin=true
+   }
    return json(user&&await visionAvailable(env)?{user,cloudScan:true}:{user})
   }
   if(action==='logout'){

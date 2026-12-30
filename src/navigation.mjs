@@ -96,3 +96,63 @@ window.addEventListener('resize',()=>{if(!mobile.matches&&expanded(toggles[1]))s
 window.addEventListener('pageshow',()=>drawer(false))
 responsive()
 footer()
+
+async function service(path,body){
+ const r=await fetch('/api/'+path,{method:'POST',credentials:path==='visit'?'omit':'same-origin',headers:{'Content-Type':'application/json','X-PTE-Action':'operations'},body:JSON.stringify(body)})
+ if(!r.ok)throw Error(r.status===429?'Daily limit reached. Please try again tomorrow.':'Unable to connect. Try again or contact support.')
+ return r.json()
+}
+function box(title,html){
+ const d=document.createElement('dialog')
+ d.className='sn-contact'
+ d.setAttribute('aria-label',title)
+ d.innerHTML='<button type="button" aria-label="Close">×</button><h2>'+title+'</h2>'+html
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclose=()=>d.remove()
+ document.body.append(d);d.showModal()
+ return d
+}
+$('#sn-feedback')?.addEventListener('click',()=>{
+ const account=window.pteUser?.id
+ if(!account){$('#login-open')?.click();return}
+ const d=box('Feedback','<form><textarea required maxlength="600" aria-label="Message" placeholder="How can we improve?"></textarea><p>Leave out personal and payment details. Check back here for a reply.</p><button>Send feedback</button></form><p role="status"></p><section></section>')
+ const form=d.querySelector('form'),field=form.querySelector('textarea'),send=form.querySelector('button'),status=d.querySelector('[role=status]')
+ async function refresh(action){
+  send.disabled=true
+  try{
+   const data=await service('feedback',{action,body:field.value.trim(),account})
+   if(!d.open||window.pteUser?.id!==account)return d.close()
+   if(action==='write')field.value=''
+   status.textContent=action==='write'?'Feedback received.':''
+   d.querySelector('section').replaceChildren(...data.rows.map(row=>{
+    const p=document.createElement('p')
+    p.textContent=new Date(row.created*1000).toLocaleDateString()+' · '+row.state+'\n'+row.body+(row.reply?'\nReply · '+row.reply:'')
+    return p
+   }))
+  }catch(e){status.textContent=e.message}finally{send.disabled=false}
+ }
+ form.onsubmit=e=>{e.preventDefault();if(field.value.trim())refresh('write')}
+ refresh('list')
+})
+function opted(){try{return localStorage.getItem('pte-stats')==='yes'}catch{return false}}
+window.pteVisit=action=>{
+ if(!opted())return
+ try{
+ const day=new Date().toISOString().slice(0,10),key='pte-visit'
+ let [date,visitor]=String(localStorage.getItem(key)).split('|')
+ if(date!==day){visitor=crypto.randomUUID();localStorage.setItem(key,day+'|'+visitor)}
+ const h=document.referrer&&new URL(document.referrer).hostname
+ const source=!h||h===location.hostname?'direct':/(google|bing|duckduckgo|baidu|yahoo)\./.test(h)?'search':/(instagram|facebook|reddit|twitter|pinterest|youtube)\./.test(h)?'social':'referral'
+ service('visit',{action,allow:true,visitor,source}).catch(()=>{})
+ }catch{}
+}
+$('#sn-stats')?.addEventListener('click',()=>{
+ const d=box('Analytics choices','<p>Optional analytics are '+(opted()?'on':'off')+'. Help us improve the editor by sharing daily usage counts, traffic source category and country code. No photos or edited text are included. <a href="/privacy-policy">Privacy policy</a></p><form><button>Allow analytics</button> <button type="button">Turn off</button></form>')
+ function save(allow){
+  try{localStorage.setItem('pte-stats',allow?'yes':'no');if(allow)window.pteVisit('view');else localStorage.removeItem('pte-visit');d.close()}
+  catch{d.querySelector('p').textContent='Browser storage is unavailable.'}
+ }
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();save(true)}
+ d.querySelector('form button[type=button]').onclick=()=>save(false)
+})
+window.pteVisit('view')

@@ -1,3 +1,5 @@
+import {operations} from './operations.mjs'
+import {ensure} from './stripe-ledger.mjs'
 import {billing} from './stripe-api.mjs'
 import {vision} from './vision.mjs'
 import {account,sessionOwner} from './google-auth.mjs'
@@ -11,6 +13,7 @@ export default {
    url.hostname='phototexteditor.net';url.protocol='https:';url.port=''
    return Response.redirect(url.toString(),301)
   }
+  if(['/api/admin','/api/feedback','/api/visit'].includes(url.pathname))return operations(request,env,sessionOwner)
   if(url.pathname.startsWith('/api/billing/'))return billing(request,env,sessionOwner)
   if(url.pathname==='/api/vision')return vision(request,env,sessionOwner)
   if(url.pathname.startsWith('/api/account/'))return account(request,env)
@@ -21,10 +24,13 @@ export default {
    return Response.redirect(url.toString(),301)
   }
   if(!paths.has(url.pathname)&&!paths.has(url.pathname.replace(/\/$/,'')))return new Response('Page not found',{status:404,headers:{'X-Robots-Tag':'noindex'}})
+  if(clean==='/admin'&&env.PTE_OPERATOR_SHA256){
+   try{await ensure(env.DB)}catch{return new Response('Service unavailable',{status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}})}
+  }
   const result=await env.ASSETS.fetch(request)
   if(result.headers.get('Content-Type')?.includes('text/html')){
    const page=new Response(result.body,result)
-   const privatePage=['/account','/history'].includes(clean)
+   const privatePage=['/account','/history','/admin'].includes(clean)
    page.headers.set('Cache-Control',privatePage?'private, no-store, no-transform':'public, no-transform, max-age=0, must-revalidate')
    if(privatePage||url.hostname!=='phototexteditor.net')page.headers.set('X-Robots-Tag','noindex')
    return page

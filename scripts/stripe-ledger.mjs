@@ -1,5 +1,7 @@
 // Application-owned D1 tables. Deliberately separate from the local Python demo.
+import {operationsSchema} from './ops-schema.mjs'
 export const schema=[
+ ...operationsSchema,
  `CREATE TABLE IF NOT EXISTS pte_customers(
   owner TEXT PRIMARY KEY, customer TEXT NOT NULL UNIQUE, created INTEGER NOT NULL
  )`,
@@ -29,6 +31,18 @@ export const schema=[
  )`,
  `CREATE TABLE IF NOT EXISTS pte_holds(
   payment TEXT PRIMARY KEY, reason TEXT NOT NULL, created INTEGER NOT NULL
+ )`,
+ `CREATE TABLE IF NOT EXISTS pte_review(
+  payment TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, amount INTEGER NOT NULL,
+  refunded INTEGER NOT NULL, reason TEXT, updated INTEGER NOT NULL
+ )`,
+ `CREATE TABLE IF NOT EXISTS pte_reductions(
+  grant_id TEXT PRIMARY KEY REFERENCES pte_grants(id), removed INTEGER NOT NULL CHECK(removed>=0), created INTEGER NOT NULL
+ )`,
+ `CREATE TABLE IF NOT EXISTS pte_requests(
+  id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES pte_orders(id), period INTEGER NOT NULL,
+  kind TEXT NOT NULL, created INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'received',
+  UNIQUE(order_id,period,kind)
  )`
 ]
 const ready=new WeakMap()
@@ -38,7 +52,9 @@ export async function ensure(db){
    // Validate the application binding. No destructive statements or admin route.
    await db.prepare('SELECT id FROM users LIMIT 0').all()
    const names=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'pte_*'").all()
-   if(names.results.length!==6)await db.batch(schema.map(s=>db.prepare(s)))
+   const existing=new Set(names.results.map(r=>r.name))
+   if(schema.some(sql=>sql.startsWith('CREATE TABLE')&&!existing.has(sql.match(/pte_\w+/)[0])))
+    await db.batch(schema.map(s=>db.prepare(s)))
   })()
   ready.set(db,init)
   init.catch(()=>ready.delete(db))
@@ -49,7 +65,8 @@ export const now=()=>Math.floor(Date.now()/1000)
 export const query=db=>(sql,...args)=>db.prepare(sql).bind(...args)
 export const forever=253402300799
 const freeSQL="INSERT OR IGNORE INTO pte_grants(id,owner,origin,starts,expires,credits) VALUES (?,?,'trial',0,?,3)"
-const remaining='g.credits-(SELECT count(*) FROM pte_unlocks WHERE source=g.id)'
+export const reduction='coalesce((SELECT removed FROM pte_reductions WHERE grant_id=g.id),0)'
+export const remaining='max(0,g.credits-'+reduction+'-(SELECT count(*) FROM pte_unlocks WHERE source=g.id)-coalesce((SELECT sum(amount) FROM pte_admin_debits WHERE source=g.id),0))'
 const valid='g.owner=? AND g.starts<=? AND g.expires>? AND g.blocked=0'
 export async function balance(db,owner,batch,spend=false,at=now(),trialKey=owner){
  const q=query(db)

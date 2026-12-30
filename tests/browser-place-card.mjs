@@ -15,7 +15,8 @@ try{
    const req=route.request(),u=new URL(req.url())
    if(u.pathname.startsWith('/models/'))models++
    if(u.origin!==base){errors.push(u.origin);return route.abort()}
-   if(u.pathname==='/api/account/session')return route.fulfill({json:cloud?{user:{email:'test@example.invalid'},cloudScan:true}:{}})
+   if(u.pathname==='/api/billing/status')return route.fulfill({json:{credits:3}})
+   if(u.pathname==='/api/account/session')return route.fulfill({json:cloud?{user:{id:'mock-user',email:'test@example.invalid'},cloudScan:true}:{}})
    if(cloud&&u.pathname==='/api/vision'){
     calls++
     const words=[{text:'A SEAT FOR',x:441,y:149,w:139,h:31,angle:5}]
@@ -29,6 +30,10 @@ try{
   if(cloud)await page.waitForSelector('#scan-notice-0')
   const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.zone').click()])
   await picker.setFiles(after?'examples/home/place-card-after.webp':'examples/home/place-card-before.webp')
+  if(cloud){
+   await page.click('dialog.scan-choice .primary')
+   await page.waitForSelector('dialog.scan-choice',{state:'detached'})
+  }
   await page.waitForSelector('#editor.editing #viewport')
   await page.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:90000})
   const areas=await page.locator('#areas option').allTextContents()

@@ -1,4 +1,5 @@
 import {statement} from './statement.mjs'
+import {billingRequest} from './billing-requests.mjs'
 import Stripe from 'stripe'
 import {tiers} from '../src/pricing.mjs'
 import {ensure,query,now,balance} from './stripe-ledger.mjs'
@@ -69,7 +70,7 @@ export async function billing(request,env,sessionOwner){
  const url=new URL(request.url),action=url.pathname.slice('/api/billing/'.length)
  const local=['localhost','127.0.0.1'].includes(url.hostname)
  if(url.origin!==root&&!local)return fail('not_found',404)
- if(!['webhook','status','activity','orders','checkout','portal','unlock','download'].includes(action))return fail('not_found',404)
+ if(!['webhook','status','activity','orders','request','periods','checkout','portal','unlock','download'].includes(action))return fail('not_found',404)
  if(request.method!=='POST')return fail('method',405)
  if(action!=='webhook'&&(request.headers.get('origin')!==url.origin||request.headers.get('x-pte-action')!==action))return fail('forbidden',403)
  try{
@@ -95,6 +96,11 @@ export async function billing(request,env,sessionOwner){
   await ensure(db)
   const q=query(db)
   if(data.account!==undefined&&data.account!==owner)return fail('changed_account',409)
+  if(action==='request'||action==='periods'){
+   if(data.account!==owner)return fail('changed_account',409)
+   const result=await billingRequest(db,owner,data,action==='request')
+   return result?json(result):fail('invalid')
+  }
   if(action==='activity'||action==='orders'){
    if(!Number.isSafeInteger(data.offset??0)||(data.offset??0)<0)return fail('invalid')
    return json(await statement(db,owner,action,data))

@@ -13,11 +13,14 @@ function period(now){
  return [now-9*3600000,now+600000].every(t=>new Date(t).toISOString().startsWith(utc))?utc:null
 }
 const allowance="SELECT month FROM vision_grants WHERE month=? AND (SELECT count(*) FROM vision_requests WHERE month=vision_grants.month)<min(allowance,1000)"
+async function paused(env){
+ return env.PTE_OPERATOR_SHA256&&await env.DB.prepare("SELECT 1 FROM pte_controls WHERE name='cloud' AND value=0").first()
+}
 export async function visionAvailable(env){
  if(!configured(env))return false
  try{
   const month=period(Date.now())
-  return !!month&&!!await env.DB.prepare(allowance).bind(month).first()
+  return !!month&&!await paused(env)&&!!await env.DB.prepare(allowance).bind(month).first()
  }catch{return false}
 }
 
@@ -62,6 +65,7 @@ export async function vision(request,env,authenticate){
  try{
   const owner=await authenticate(request,env)
   if(!owner)return reply(401,'sign_in')
+  if(await paused(env))return reply(503,'disabled')
   const bytes=new Uint8Array(await request.arrayBuffer())
   const size=jpegSize(bytes)
   if(!size||bytes.length!==length)return reply(400,'invalid_image')
@@ -78,6 +82,13 @@ export async function vision(request,env,authenticate){
    if(!response.ok)throw Error('OCR unavailable')
    return response.json()
   }})
-  return reply(200,{...size,words:await scan({...size,content,consent:true})})
+  let ok=0
+  try{
+   const words=await scan({...size,content,consent:true})
+   ok=1
+   return reply(200,{...size,words})
+  }finally{
+   if(env.PTE_OPERATOR_SHA256)await env.DB.prepare('INSERT OR IGNORE INTO pte_vision_results VALUES(?,?,?)').bind(id,ok,Date.now()-now).run().catch(()=>{})
+  }
  }catch{return reply(503,'unavailable')}
 }

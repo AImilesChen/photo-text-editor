@@ -35,7 +35,7 @@ try{
  assert.equal(await page.getAttribute('meta[name=robots]','content'),'index,follow')
  assert.equal(JSON.parse(await page.locator('script[type="application/ld+json"]').textContent()).url,base+'/pricing')
  assert.equal(await page.locator('h1').count(),1)
- assert.equal(await page.locator('main details').count(),10)
+ assert.equal(await page.locator('main details').count(),11)
  await page.evaluate(()=>document.fonts.ready)
  console.log('Page',res.status(),await page.title(),errors)
  for(const a of await page.locator('a').evaluateAll(as=>as.map(a=>[a.pathname,a.hash.slice(1)]))){

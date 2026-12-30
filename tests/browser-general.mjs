@@ -10,7 +10,8 @@ try{
  await page.route('**/*',route=>{
   const u=new URL(route.request().url())
   if(u.origin!==origin){failures.push('external');return route.abort()}
-  if(u.pathname==='/api/account/session')return route.fulfill({json:{user:{email:'test@example.invalid'},cloudScan:true}})
+  if(u.pathname==='/api/billing/status')return route.fulfill({json:{credits:3}})
+  if(u.pathname==='/api/account/session')return route.fulfill({json:{user:{id:'mock-user',email:'test@example.invalid'},cloudScan:true}})
   if(u.pathname==='/api/vision'){
    calls++
    return route.fulfill({json:{width:1000,height:600,words}})
@@ -80,6 +81,10 @@ try{
   words=sample.boxes
   const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.zone').click()])
   await picker.setFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from(sample.image.split(',')[1],'base64')})
+  if(i===0){
+   await page.click('dialog.scan-choice .primary')
+   await page.waitForSelector('dialog.scan-choice',{state:'detached'})
+  }
   await page.waitForSelector('#editor.editing #viewport')
   await page.waitForFunction(()=>document.querySelector('#cancel').hidden,null,{timeout:60000})
   const areas=await page.locator('#areas option').allTextContents()
