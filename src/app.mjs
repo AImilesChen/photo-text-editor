@@ -2,8 +2,8 @@ import {scanWithGoogle} from './cloud-ocr.mjs'
 import {needsPhoto,combineScans} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
-import {clamp,validSize,rectangle,sample,lines,maskFor,typeset,layout,lightInk} from './engine.mjs'
-import {suggest,detected,direction} from './typography.mjs'
+import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
+import {suggest,detected,direction,layout,typeset} from './typography.mjs'
 import {prepareFonts} from './font-match.mjs'
 import {rankReadings,readingPasses} from './read-line.mjs'
 import {quickLines,signCandidates,signStrip} from './quick-lines.mjs'
@@ -1074,20 +1074,23 @@ async function exportCards(indices,button){
  const target=versions
  exporting=true
  const label=[...button.childNodes]
- const files=[],temp=document.createElement('canvas')
- temp.width=canvas.width;temp.height=canvas.height
- const context=temp.getContext('2d',{willReadFrequently:true})
+ const files=[]
  try{
   for(const i of indices){
    if(versions!==target)return
    button.textContent=indices.length>1?'Saving '+(i+1)+' / '+indices.length:'Saving…'
-   drawVersion(context,i)
-   files.push({name:'edited-'+suffix(i)+'.png',file:await blob(temp)})
+   // Use the preview canvas for identical font metrics. toBlob snapshots
+   // immediately, so restore any comparison divider before yielding.
+   const visible=editor.dataset.results==='detail'?ctx.getImageData(0,0,canvas.width,canvas.height):null
+   let png
+   try{drawVersion(ctx,i);png=blob(canvas)}
+   finally{if(visible)ctx.putImageData(visible,0,0)}
+   files.push({name:'edited-'+suffix(i)+'.png',file:await png})
   }
   const zipped=indices.length>1,file=zipped?await bundle(files):files[0].file
   if(versions===target)saveFile(file,zipped?'photo-text-results.zip':files[0].name)
  }catch{say('Download failed','Try downloading one image at a time.')}
- finally{temp.width=temp.height=1;button.replaceChildren(...label);exporting=false}
+ finally{button.replaceChildren(...label);exporting=false}
 }
 action('generate',()=>generate(false))
 async function generate(confirmed){
@@ -1105,10 +1108,10 @@ async function generate(confirmed){
  try{
  returnURL=location.pathname+location.search+location.hash
  window.history.pushState(null,'','#results')
- versions=layouts(changes)
+ const count=changes.every(b=>b.erase)?1:4
  setBusy({})
  resultView('progress')
- progress(cached?'Preparing previews…':'Repairing background…',0,versions.length)
+ progress(cached?'Preparing previews…':'Repairing background…',0,count)
  await nextPaint()
  if(seq!==job)return
  const repaired=cached?background.image:await repair(changes)
@@ -1117,6 +1120,7 @@ async function generate(confirmed){
  setBusy({})
  await prepareFonts()
  if(seq!==job)return
+ versions=layouts(changes,b=>layout(ctx,b))
  cards.replaceChildren()
  for(let i=0;i<versions.length;i++){
   progress('Rendering '+resultName(i)+'…',i,versions.length)

@@ -1,18 +1,29 @@
 // Store type settings and small previews only. All versions share one background.
-export function layouts(changes){
+export function layouts(changes,measure){
  if(changes.every(b=>b.erase))return [changes]
- const versions=[changes,[],[],[]]
+ const versions=[[],[],[],[]]
  for(const b of changes){
-  if(b.erase){for(const list of versions.slice(1))list.push(b);continue}
-  const fonts=(b.variants||[]).filter(v=>v.font!==b.font)
-  const latin=/^[\p{Script=Latin}\p{P}\p{N}\s]+$/u.test(b.value)
-  if(latin)for(const font of ['Lora','Oswald','Georgia','DM Sans']){
-   if(font!==b.font&&!fonts.some(f=>f.font===font))fonts.push({font,weight:b.weight,tracking:b.tracking})
+  if(b.erase){for(const list of versions)list.push(b);continue}
+  // Resolve the requested size once per edit. Keep the same family, angle
+  // and baseline across versions, including when a user chose a custom font.
+  const {size,mode}=measure(b)
+  const base={...b,renderSize:size}
+  const noSpacing=mode==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
+  const weight=+b.weight>=700?'600':'700'
+  versions[0].push(base)
+  if(noSpacing){
+   // Do not break joined letters by inserting space between them.
+   const stroke={edge:b.outline?b.edge:b.color,outline:(b.outline||0)+Math.max(.5,size*.018)}
+   versions[1].push({...base,weight})
+   versions[2].push({...base,...stroke})
+   versions[3].push({...base,weight,...stroke})
+  }else{
+   const delta=b.tracking>=35?-3:3
+   versions[1].push({...base,tracking:b.tracking+delta})
+   versions[2].push({...base,weight,tracking:b.tracking+2*delta})
+   const third=b.tracking< -5||b.tracking>37?3*delta:-delta
+   versions[3].push({...base,weight,tracking:b.tracking+third})
   }
-  const spacing=b.flow==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)?0:4
-  versions[1].push({...b,...fonts[0],size:b.size*.96,tracking:Math.min(40,b.tracking+spacing)})
-  versions[2].push({...b,...fonts[1],size:b.size*.90,tracking:Math.max(-8,b.tracking-spacing)})
-  versions[3].push({...b,size:b.size*.83,tracking:Math.min(40,b.tracking+2*spacing),weight:+b.weight<600?'700':'400'})
  }
  return versions
 }

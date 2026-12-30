@@ -42,6 +42,7 @@ const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
 let app=get('assets/app.mjs')
+ .replace("'./typography.mjs'","'./typography.mjs?v="+files['assets/typography.mjs'].slice(0,12)+"'")
  .replace("'./cloud-ocr.mjs'","'./cloud-ocr.mjs?v="+files['assets/cloud-ocr.mjs'].slice(0,12)+"'")
  .replace("'./auto-ocr.mjs'","'./auto-ocr.mjs?v="+files['assets/auto-ocr.mjs'].slice(0,12)+"'")
  .replace("'./results.mjs'",`'./results.mjs?v=${files['assets/results.mjs'].slice(0,12)}'`)

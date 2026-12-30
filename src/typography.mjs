@@ -22,14 +22,55 @@ export function detected(b){
  return b.runs && b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])
 }
 
+// OCR rectangles also enclose the empty corners of slanted words. Measure
+// ink perpendicular to the baseline, discarding isolated specks at both ends.
+function originalHeight(b,image){
+ if(!b.text.trim()||b.w<b.h||b.effect!=='plain'||Math.abs(b.angle)>40)return
+ const angle=b.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ const rows=new Uint32Array(Math.ceil(b.h*c+b.w*Math.abs(s))+2)
+ const rgb=parseInt(b.color.slice(1),16),r=rgb>>16,g=(rgb>>8)&255,blue=rgb&255
+ const step=Math.max(1,Math.ceil(Math.sqrt(b.w*b.h/250000)))
+ let total=0
+ for(let y=0;y<b.h;y+=step)for(let x=0;x<b.w;x+=step){
+  const i=4*((b.y+y)*image.width+b.x+x),d=image.data
+  if(d[i+3]<128||Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-blue))>56)continue
+  rows[Math.floor((y-b.h/2)*c-(x-b.w/2)*s+rows.length/2)]++
+  total++
+ }
+ if(total<24)return
+ let lo=0,hi=rows.length-1,left=total*.005,right=left
+ while(rows[lo]<=left)left-=rows[lo++]
+ while(rows[hi]<=right)right-=rows[hi--]
+ const height=hi-lo+1
+ if(height>=5&&height<=b.h&&total*step*step<.8*height*b.w)return height
+}
+
+// Estimate any extra tracking from the original heading, never from the
+// length of its replacement. Leave short, cursive and mixed-script lines alone.
+function headingSpacing(b){
+ if(!b.sourceHeight||b.text.length<6||!/[A-Z]/.test(b.text)||!/^[-A-Z0-9 ×&./]+$/.test(b.text))return
+ const ctx=document.createElement('canvas').getContext('2d')
+ ctx.font=b.weight+' 100px "'+b.font+'", sans-serif'
+ const m=ctx.measureText(b.text)
+ const target=(b.inkWidth||b.w)*(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)/b.sourceHeight
+ const extra=(target-m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/(b.text.length-1)
+ if(extra>1&&extra<=20)b.tracking=Math.round(extra)
+}
+
 // Render local font candidates against a normalized sample of the detected lettering.
 // Only run for the line currently being edited.
 export function suggest(b,image,force=false){
  if(!force&&b.conf===undefined&&!b.runs&&!/[\p{Script=Arabic}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(b.text))return
+ if(b.conf!==undefined&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
+  b.sourceHeight=originalHeight(b,image)
+  if(b.sourceHeight&&!b.runs)b.inkHeight=b.sourceHeight
+  if(!force&&b.sourceHeight&&b.runs)b.size=100
+ }
  b.variants=matchFont(b,image)
- if(!b.variants.length)return
+ if(!b.variants.length){headingSpacing(b);return}
  const {font,weight,tracking}=b.variants[0]
  Object.assign(b,{font,weight,tracking})
+ headingSpacing(b)
  if(b.joined&&b.effect==='neon')b.size=88
  if(b.surface==='panel'){b.shadow=Math.min(8,Math.round(b.h*.04));b.outline=1;b.edge='#44232a'}
  if(b.loose)b.dy=-Math.round(b.h*.07)
@@ -52,19 +93,31 @@ export function layout(ctx,b){
  const inkW=Math.max(1,...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight))
  const inkH=Math.max(68,...metrics.map(m=>m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
  const leading=Math.max(106,inkH+8)
- const fit=Math.min(100*w/inkW,100*h/(inkH+leading*(parts.length-1)))
- const size=Math.max(1,fit*b.size/100)
+ let heightFit=100*h/(inkH+leading*(parts.length-1))
+ if(b.sourceHeight&&parts.length===1&&mode==='ltr'&&b.effect==='plain'&&
+    b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
+  // Match the source font scale, so descenders in a new word do not
+  // shrink the body of lowercase letters replacing a capitalized heading.
+  const m=ctx.measureText(b.text)
+  const sourceInk=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
+  const reference=sourceInk>=45&&sourceInk<=140?sourceInk:inkH
+  heightFit=Math.min(100*b.sourceHeight/reference,100*b.h/inkH)
+ }
+ const fit=Math.min(100*w/inkW,heightFit)
+ const size=b.renderSize??Math.max(1,fit*b.size/100)
+ const scaleX=b.renderSize?Math.min(1,w*b.size/size/inkW):1
  ctx.restore()
- return {parts,font:font(size),line:size*leading/100,fit,size,w,stack,mode}
+ return {parts,font:font(size),line:size*leading/100,fit,size,w,stack,mode,scaleX}
 }
 export function typeset(ctx,b){
- const {parts,font,line,size,w,mode}=layout(ctx,b)
+ const {parts,font,line,size,w,mode,scaleX}=layout(ctx,b)
  ctx.save();ctx.font=font;ctx.letterSpacing=(b.tracking||0)*size/100+'px';ctx.fillStyle=b.color;ctx.textAlign='center';ctx.textBaseline='alphabetic'
  ctx.direction=mode==='rtl'?'rtl':'ltr'
  ctx.translate(b.x+b.w/2+b.dx,b.y+b.h/2+b.dy);ctx.rotate(b.angle*Math.PI/180)
+ ctx.scale(scaleX,1)
  parts.forEach((s,i)=>{
   const m=ctx.measureText(s),L=m.actualBoundingBoxLeft,R=m.actualBoundingBoxRight
-  const x=b.align==='left'?-w/2+L:b.align==='right'?w/2-R:(L-R)/2
+  const x=b.align==='left'?-w/(2*scaleX)+L:b.align==='right'?w/(2*scaleX)-R:(L-R)/2
   const y=(i-(parts.length-1)/2)*line+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
   ctx.save()
   ctx.globalAlpha=(b.opacity??100)/100
