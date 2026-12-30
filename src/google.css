@@ -20,3 +20,12 @@
 @media(max-width:940px){header [data-info=privacy]{display:none}#login-open{min-height:38px;font-size:14px;padding-inline:12px}}
 @media(max-width:420px){#login-box{padding:18px}header .gap-6{gap:5px}header .brand{font-size:15px;gap:5px}header .brand img{width:26px}#login-open{font-size:13px;padding-inline:10px}header .hamb{min-width:36px}}
 @media(max-width:350px){header .brand{font-size:14px}header .gap-6{gap:2px}#login-open{padding-inline:7px}}
+
+dialog.pte-download{width:min(92vw,425px);padding:28px;border:1px solid #d6deef;border-radius:20px;color:#141b30;background:white;box-shadow:0 22px 90px #17275628}
+.pte-download::backdrop{background:#10193266}
+.pte-download h2{font-size:24px;margin:0 0 10px}
+.pte-download p{font-size:15px;line-height:1.55;margin:0 0 16px;color:#495771}
+.pte-download .btn{display:flex;align-items:center;justify-content:center;width:100%;border-radius:12px;padding:12px 8px;margin:8px 0 0;font-size:15px;min-height:46px;height:auto;white-space:normal}
+.pte-download .btn.primary{background:#244af3;color:white}
+.pte-download [value=marked]{color:#203560;background:#eff3ff}
+.pte-download [value=cancel]{background:white;color:#495771}

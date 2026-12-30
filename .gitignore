@@ -57,3 +57,5 @@ dist/
 __pycache__/
 *.log
 *.zip
+
+*[Ss][Tt][Rr][Ii][Pp][Ee]*.txt

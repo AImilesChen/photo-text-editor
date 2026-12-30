@@ -1,3 +1,4 @@
+import {downloadAccess,stamp} from './billing-client.mjs'
 import {scanWithGoogle} from './cloud-ocr.mjs'
 import {needsPhoto,combineScans,joinFragments,missedLines,refineRow} from './auto-ocr.mjs'
 import {layouts,bundle,saveFile,rasterKey,alternateInk,resultName as versionName} from './results.mjs'
@@ -1116,7 +1117,7 @@ function review(indexes){
  body.append(ok)
 }
 // A separate view in this tab keeps the user's photo out of URLs and storage.
-let versions=[],selectedVersion=0,returnURL='',exporting=false
+let resultBatch,versions=[],selectedVersion=0,returnURL='',exporting=false
 const resultPage=id('results-page'),cards=id('result-cards')
 const suffix=i=>'ABCD'[i]
 const resultName=i=>versionName(versions,i)
@@ -1208,13 +1209,15 @@ function addCard(i){
  card.append(open,save);cards.append(card)
 }
 action('download-all',()=>exportCards(versions.map((_,i)=>i),id('download-all')))
-async function exportCards(indices,button){
+async function exportCards(indices,button,jpeg=false){
  if(exporting||!versions.length)return
  const target=versions
  exporting=true
  const label=[...button.childNodes]
  const files=[]
  try{
+  const access=await downloadAccess(resultBatch)
+  if(!access||versions!==target)return
   for(const i of indices){
    if(versions!==target)return
    button.textContent=indices.length>1?'Saving '+(i+1)+' / '+indices.length:'Saving…'
@@ -1222,13 +1225,22 @@ async function exportCards(indices,button){
    // immediately, so restore any comparison divider before yielding.
    const visible=editor.dataset.results==='detail'?ctx.getImageData(0,0,canvas.width,canvas.height):null
    let png
-   try{drawVersion(ctx,i);png=blob(canvas)}
+   try{
+    drawVersion(ctx,i)
+    if(jpeg){
+     ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white'
+     ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()
+    }
+    if(access.marked)stamp(canvas)
+    png=jpeg?blob(canvas,'image/jpeg',clamp(+id('quality').value,10,100)/100):blob(canvas)
+   }
    finally{if(visible)ctx.putImageData(visible,0,0)}
-   files.push({name:'edited-'+suffix(i)+'.png',file:await png})
+   files.push({name:'edited-'+suffix(i)+(jpeg?'.jpg':'.png'),file:await png})
   }
   const zipped=indices.length>1,file=zipped?await bundle(files):files[0].file
+  if(versions!==target||!file?.size||!await access.confirm())return
   if(versions===target)saveFile(file,zipped?'photo-text-results.zip':files[0].name)
- }catch{say('Download failed','Try downloading one image at a time.')}
+ }catch(e){say('Download unavailable',e.status===402||e.status===409?'Your balance or account changed. Click Download to see your options.':'Check your connection and sign in again. Retrying the same results won’t cost another unlock.')}
  finally{button.replaceChildren(...label);exporting=false}
 }
 action('generate',()=>generate(false))
@@ -1261,6 +1273,7 @@ async function generate(confirmed){
  if(seq!==job)return
  const options=layouts(changes,b=>layout(ctx,b)),seen=new Set()
  versions=[]
+ resultBatch=crypto.randomUUID()
  cards.replaceChildren()
  for(const [index,rows] of options.entries()){
   const label=versionName(options,index)
@@ -1317,16 +1330,7 @@ action('again',()=>{leaveResults();setPair(false);ctx.putImageData(original,0,0)
 action('before',()=>paintResult(0));action('after',()=>paintResult(100))
 id('compare').oninput=e=>paintResult(+e.target.value)
 id('format').onchange=e=>{id('quality-row').hidden=e.target.value!=='jpeg';id('download').textContent=e.target.value==='jpeg'?'Download JPG':'Download PNG'}
-action('download',async()=>{
- if(!output)return
- if(id('format').value==='png')return exportCards([selectedVersion],id('download'))
- const c=layer(output),jpeg=id('format').value==='jpeg'
- if(jpeg){const a=c.getContext('2d');a.globalCompositeOperation='destination-over';a.fillStyle='white';a.fillRect(0,0,c.width,c.height)}
- try{
- const file=await blob(c,jpeg?'image/jpeg':'image/png',clamp(+id('quality').value,10,100)/100)
- saveFile(file,'edited-'+suffix(selectedVersion)+(jpeg?'.jpg':'.png'))
- }catch{say('Download failed','Try PNG or a smaller image.')}
-})
+action('download',()=>output&&exportCards([selectedVersion],id('download'),id('format').value==='jpeg'))
 phase('empty')
 if(location.hash==='#sample')id('try').click()
 }

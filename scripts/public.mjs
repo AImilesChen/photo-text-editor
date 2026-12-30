@@ -12,6 +12,7 @@ const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slic
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
 const files={}
 function put(name,data){
+ if(name.endsWith('.html'))data=data.toString().replaceAll('No sign-up required','Sign in to download').replaceAll('Edit and download your image without an account or payment.','Edit for free. Sign in to download.').replace(/\/assets\/google\.(mjs|css)"/g,(_,ext)=>'/assets/google.'+ext+'?v='+files['assets/google.'+ext].slice(0,12)+'"')
  if(!/^[\w./-]+$/.test(name)||name.includes('..'))throw Error(name)
  if(/\.(?:html|m?js|css|json)$/i.test(name)&&/\/api\/(?:local|repair|ocr|fal)\b|\bfal\.run\b|FAL_KEY|FAL_EDIT_ENABLED|offline-fixture/i.test(data.toString()))
   throw Error('Private integration in public asset '+name)
@@ -39,7 +40,7 @@ for(const d of ['ocr','assets/fonts','assets']){
 // Remove the previous build's generated callback asset before checking the allowlist.
 const obsolete=out+'assets/auth-result.mjs'
 if(fs.existsSync(obsolete))fs.unlinkSync(obsolete)
-for(const asset of ['google.mjs','google.css'])put('assets/'+asset,fs.readFileSync('src/'+asset))
+for(const asset of ['google.mjs','google.css','billing-client.mjs'])put('assets/'+asset,fs.readFileSync('src/'+asset))
 const accountDialog=fs.readFileSync('src/google.html','utf8')
 put('assets/legal.css',fs.readFileSync('src/legal.css'))
 const legalLinks='<a href="/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>'
@@ -48,7 +49,8 @@ put('assets/typography.mjs',get('assets/typography.mjs').replace("'./font-match.
  .replace("'./display-type.mjs'","'./display-type.mjs?v="+files['assets/display-type.mjs'].slice(0,12)+"'"))
 const engineModule="'./engine.mjs?v="+files['assets/engine.mjs'].slice(0,12)+"'"
 put('assets/repair-worker.mjs',get('assets/repair-worker.mjs').replace("'./engine.mjs'",engineModule))
-let app=get('assets/app.mjs')
+const versioned=s=>s.replace("'./billing-client.mjs'","'./billing-client.mjs?v="+files['assets/billing-client.mjs'].slice(0,12)+"'")
+let app=versioned(get('assets/app.mjs'))
  .replace("'./engine.mjs'",engineModule)
  .replace("'./edit-state.mjs'","'./edit-state.mjs?v="+files['assets/edit-state.mjs'].slice(0,12)+"'")
  .replace("'/assets/repair-worker.mjs'","'/assets/repair-worker.mjs?v="+files['assets/repair-worker.mjs'].slice(0,12)+"'")
@@ -120,7 +122,7 @@ for(const [i,page] of pages.entries()){
  .replaceAll('Review the cost before you select Generate.','Check your selection before you select Generate.')
  .replaceAll('Review both changes and the cost.','Review both changes.')
  .replaceAll('Check the cost before generating again.','Check the mask before generating again.')
- .replace('Check the new cost before you generate again. Downloading the same result again doesn’t cost another credit.','Check the new result and download it again for free.')
+ .replace('Check the new cost before you generate again. Downloading the same result again doesn’t cost another credit.','Check the new result before unlocking it.')
  .replace('Check the download preview, including any watermark.','Check the preview before downloading.')
  .replaceAll('A standard edit covers both changes','You can make both changes together')
  .replaceAll('one standard edit','one edit')
@@ -134,7 +136,7 @@ for(const [i,page] of pages.entries()){
  if(!s.includes('id="login-open"')||!s.includes('id="login-box"'))throw Error('Missing login')
  if(i===1){
   shell=s
-  for(const ext of ['css','mjs'])put('assets/pricing.'+ext,fs.readFileSync('src/pricing.'+ext))
+  for(const ext of ['css','mjs'])put('assets/pricing.'+ext,versioned(fs.readFileSync('src/pricing.'+ext,'utf8')))
   const data={...planView(1),accountDialog,css:files['assets/pricing.css'].slice(0,12),js:files['assets/pricing.mjs'].slice(0,12)}
   s=fs.readFileSync('src/pricing.html','utf8').replace(/{{(\w+)}}/g,(_,key)=>{
    if(!Object.hasOwn(data,key))throw Error('Unexpected pricing field '+key)

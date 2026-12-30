@@ -12,7 +12,7 @@ const config=JSON.parse(fs.readFileSync('wrangler.jsonc'))
 const mf=new Miniflare(convertV4MiniflareOptions({
  modules:true,compatibilityDate:config.compatibility_date,
  script:fs.readFileSync('.cache/checked-worker/edge.js','utf8'),
- d1Databases:['DB'],bindings:{GOOGLE_CLIENT_ID:id,GOOGLE_CLIENT_SECRET:'fixture-only'},
+ d1Databases:['DB'],bindings:{PTE_STRIPE_CONFIG:JSON.stringify({site:'phototexteditor.net',live:false,secret:'sk_test_'+'0'.repeat(24),signing:'fixture-only'}),GOOGLE_CLIENT_ID:id,GOOGLE_CLIENT_SECRET:'fixture-only'},
  outboundService:async req=>{
   const u=new URL(req.url)
   if(u.hostname==='www.googleapis.com')return Response.json({keys:[pub]})
@@ -48,6 +48,17 @@ try{
  const cookie=result.headers.getSetCookie().find(s=>s.startsWith('__Host-pte_session=')).split(';')[0]
  const session=await request('session',{cookie})
  assert.equal((await session.json()).user.email,'example@example.invalid')
+ const bill=(action,data,auth=cookie)=>mf.dispatchFetch('http://localhost/api/billing/'+action,{method:'POST',headers:{cookie:auth,origin:'http://localhost','X-PTE-Action':action},body:JSON.stringify(data)})
+ const batch=crypto.randomUUID()
+ for(const action of ['download','unlock','status','checkout','portal'])assert.equal((await bill(action,{batch},'')).status,401)
+ const info=await (await bill('download',{batch})).json()
+ assert.equal(info.trial,3)
+ const unlock=id=>bill('unlock',{batch:id,account:info.account,source:'free'})
+ for(const response of await Promise.all([unlock(batch),unlock(batch)]))assert.equal((await response.json()).credits,2)
+ const codes=await Promise.all([1,2,3].map(async()=> (await unlock(crypto.randomUUID())).status))
+ assert.deepEqual(codes.sort(),[200,200,402])
+ assert.equal((await (await bill('download',{batch})).json()).unlocked,true)
+ console.log('Worker D1 guest block, per-account free unlocks and concurrency passed.')
  redirect=true
  assert.match(await (await attempt()).text(),/Sign-in failed \(exchange\)/)
  assert.equal((await DB.prepare('SELECT count(*) as n FROM sessions').first()).n,1)

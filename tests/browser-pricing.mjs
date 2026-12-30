@@ -60,7 +60,8 @@ try{
     assert.ok(await page.isVisible('#panel'))
     const expected=[[8.99,13.99,27.99],[9.99,14.99,29.99],[99.99,149.99,299.99]][i][j]
     assert.equal(await page.innerText('#panel .line:last-child span:last-child'),'$'+expected)
-    await click('#panel .solid')
+    assert.equal(await page.innerText('#pay'),'Continue to Stripe')
+    await click('#panel [data-close]')
    }
   }
  }

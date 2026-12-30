@@ -1,3 +1,4 @@
+import {ensure} from './stripe-ledger.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
 import {visionAvailable} from './vision.mjs'
 const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
@@ -132,6 +133,12 @@ export async function account(request,env,redeem=exchange){
    if(digest)await env.DB.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run()
   }else{
    if(!digest)return json({error:'reauthenticate'},401)
+   if(env.PTE_STRIPE_CONFIG){
+    await ensure(env.DB)
+    const billing=await env.DB.prepare(`SELECT 1 FROM pte_orders o JOIN sessions s ON o.owner=s.user_id
+      WHERE s.digest=? AND s.expires_at>? AND (o.state IN ('processing','active','past_due') OR (o.state='open' AND o.expires>?)) LIMIT 1`).bind(digest,seconds(),seconds()).first()
+    if(billing)return json({error:'billing_active'},409)
+   }
    const expected=decodeURIComponent(request.headers.get('x-pte-account')||'')
    const result=await env.DB.prepare('DELETE FROM users WHERE email=? AND id=(SELECT user_id FROM sessions WHERE digest=? AND expires_at>? AND created_at>=?)').bind(expected,digest,seconds(),seconds()-600).run()
    if(result.meta.changes!==1)return json({error:'reauthenticate'},401)

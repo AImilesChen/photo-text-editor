@@ -179,3 +179,5 @@ main{scroll-margin-top:16px}
 #panel .textlink{justify-content:center;display:flex;margin-top:15px}
 .free .textlink{flex-shrink:0}
 @media(max-width:800px){.intro p{max-width:430px}.free .textlink{margin-left:0}.gift{gap:12px}}
+
+#billing-message,.balance{font-size:15px;line-height:1.7;color:#23419b}.balance #manage-plan[hidden]{display:none}.balance button{font-size:inherit;margin-left:8px}#billing-message:not([hidden]){padding:10px;background:#eff4ff;border-radius:10px}

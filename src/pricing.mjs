@@ -1,4 +1,5 @@
-const tiers=[
+import {post,signedRequest} from './billing-client.mjs'
+export const tiers=[
  {name:'Lite',use:'For occasional edits',icon:'plane',cost:[8.99,9.99,99.99],pack:30,grant:60},
  {name:'Standard',use:'For regular projects',icon:'balloon',cost:[13.99,14.99,149.99],pack:70,grant:150},
  {name:'Pro',use:'For high-volume work',icon:'rocket',cost:[27.99,29.99,299.99],pack:180,grant:400}
@@ -27,7 +28,7 @@ export function planView(mode){
   '<ul class="checks">'+facts.map(f=>'<li>'+icon('tick')+f+'</li>').join('')+'</ul></article>'
  }).join('')
  const renew=mode?'Subscriptions renew '+(mode===1?'monthly':'yearly')+' until canceled.':'Credit packs do not renew.'
- const caption=mode===2?'Annual plans include 12 monthly credit grants.':mode?'Monthly plans give you a new credit allowance each month.':'A one-time pack would cover multiple projects without a subscription.'
+ const caption=mode===2?'Annual plans include 12 monthly credit grants.':mode?'Monthly plans give you a new credit allowance each month.':'A one-time pack covers multiple projects without a subscription.'
  const yes='<span aria-label="Included" role="img">'+icon('tick')+'</span>',rows=[
   [mode?'Credits per month':'Credits per pack','—',...tiers.map(count)],
   ...(mode===2?[['Credits per year','—',...tiers.map(t=>units(t).toLocaleString('en-US'))]]:[]),
@@ -37,8 +38,8 @@ export function planView(mode){
   ['Font and size controls',yes,yes,yes,yes],
   ['Compare versions',yes,yes,yes,yes],
   ['PNG and JPG export',yes,yes,yes,yes],
-  ['Watermark-free files','—',yes,yes,yes],
-  ['Unlock all versions','—','1 credit','1 credit','1 credit']
+  ['Watermark-free files','3 sets',yes,yes,yes],
+  ['Unlock all versions','Per set','1 credit','1 credit','1 credit']
  ]
  const matrix=rows.map(([h,...cells])=>'<tr><th scope="row">'+h+'</th>'+cells.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')
  return {cards,caption,renew,matrix}
@@ -66,8 +67,57 @@ if(typeof document!=='undefined'){
  function show(title,content){$('#body').innerHTML='<h2 id="dlgTitle">'+title+'</h2>'+content;panel.showModal()}
  function review(i){
   const t=tiers[i],price=t.cost[mode],{count,units}=allowance(mode)
+  $('#pay').dataset.sku=['pack','monthly','annual'][mode]+'_'+t.name.toLowerCase()
   show(t.name+' · '+period[mode],'<p>'+[count(t)+' credits added once. No subscription.',count(t)+' credits each month. Cancel before the next renewal to stop future charges.',units(t).toLocaleString('en-US')+' credits per year, delivered in 12 monthly batches of '+count(t)+'.'][mode]+'</p>'+
-  '<div class="billbox"><div class="line"><span>First credit grant</span><b>'+count(t)+' credits</b></div><div class="line"><span>Renewal</span><span>'+['None',dollars(price)+' / month',dollars(price)+' / year'][mode]+'</span></div><div class="line"><span>Total before tax</span><span>'+dollars(price)+'</span></div></div><p>Purchases are not available yet. You can edit and download for free today.</p>')
+  '<div class="billbox"><div class="line"><span>First credit grant</span><b>'+count(t)+' credits</b></div><div class="line"><span>Renewal</span><span>'+['None',dollars(price)+' / month',dollars(price)+' / year'][mode]+'</span></div><div class="line"><span>Total in USD</span><span>'+dollars(price)+'</span></div></div><p>Review and confirm your payment on Stripe.</p>')
+ }
+ const params=new URLSearchParams(location.search),order=params.get('paid')
+ const status=$('#billing-message'),manage=$('#manage-plan'),summary=$('#billing-summary')
+ let timer,revision=0
+ function message(t){status.hidden=!t;status.textContent=t}
+ async function refresh(attempt=0){
+  const seq=++revision
+  clearTimeout(timer)
+  try{
+   const info=await post('status',{order})
+   if(seq!==revision)return
+   const sub=info.subscription
+   summary.textContent=info.trial+' free unlocks left · '+(info.credits-info.trial)+' paid credits'+(sub?' · '+sub.sku.replace('_',' ')+' ('+sub.state.replace('_',' ')+')':'')
+   manage.hidden=!info.customer
+   if(order){
+    if(['paid','active'].includes(info.order)&&info.granted)message('Payment confirmed. Your credits are ready.')
+    else if(['failed','ended','expired'].includes(info.order))message('Payment was not completed. Check your billing details.')
+    else{
+     message('Waiting for payment confirmation. Check your balance before paying again.')
+     if(attempt<12)timer=setTimeout(()=>refresh(attempt+1),3000)
+    }
+   }
+  }catch(e){if(seq===revision)message(e.status===401?'Sign in to see your balance.':'Couldn’t check your balance. Refresh this page to retry.')}
+ }
+ window.addEventListener('pte-session',e=>{
+  if(e.detail.signedIn)refresh()
+  else{revision++;clearTimeout(timer);summary.textContent='';manage.hidden=true;if(order)message('Sign in to check your payment.')}
+ })
+ if(params.has('canceled'))message('Checkout canceled. You can choose another plan.')
+ async function go(button,action,data){
+  button.disabled=true
+  message('')
+  try{
+   const res=await signedRequest(action,data,'Sign in to continue')
+   if(!res)return
+   const url=new URL(res.url)
+   if(!['https://checkout.stripe.com','https://billing.stripe.com'].includes(url.origin))throw Error()
+   location.assign(url.href)
+  }catch(e){
+   message(e.message==='subscription_exists'?'You already have a subscription. Choose Manage billing to review it.':e.message==='pending'?'We’re confirming your payment. Check your balance before trying again.':'Couldn’t open Stripe. Please retry or contact support@phototexteditor.net.')
+   status.scrollIntoView({block:'center'})
+  }finally{button.disabled=false}
+ }
+ manage.onclick=()=>go(manage,'portal',{})
+ $('#pay').onclick=()=>{
+  const sku=$('#pay').dataset.sku
+  panel.close()
+  go($('#pay'),'checkout',{sku})
  }
  panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}})
  $('.hamb').onclick=()=>$('.hamb').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
