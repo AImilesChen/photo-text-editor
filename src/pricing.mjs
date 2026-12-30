@@ -16,26 +16,27 @@ function allowance(mode){
 export function planView(mode){
  const {count,per}=allowance(mode)
  const cards=tiers.map((t,i)=>{
+  const recommended=mode!==0&&i===1
   const amt=t.cost[mode], monthly=mode===2?amt/12:amt
   const facts=['All versions for 1 credit','Full-size PNG and JPG',mode?'Roll over credits for one month':'Credits never expire']
-  return '<article class="card '+(i===1?'choice':'')+'">'+(i===1?'<div class="tag">'+icon('shine')+'Recommended</div>':'')+
+  return '<article class="card '+(recommended?'choice':'')+'">'+(recommended?'<div class="tag">'+icon('shine')+'Recommended</div>':'')+
   '<svg class="art" aria-hidden="true" viewBox="0 0 120 90"><use href="#'+t.icon+'"/></svg>'+
   '<h3>'+t.name+'</h3><p class="blurb">'+t.use+'</p>'+
   '<div class="amount"><strong class="price"><span class="currency">$</span>'+monthly.toFixed(2)+'</strong><span class="period">'+(mode?' / month':'one time')+'</span></div>'+
   '<p class="bill">'+['One payment, no renewal','Billed monthly · Cancel anytime',dollars(amt)+' billed annually'][mode]+'</p>'+
   '<div class="rate"><span class="credit">'+icon('coin')+count(t)+' credits'+(mode?' / month':'')+'</span><span class="each">≈ '+per(t)+' / image</span></div>'+
-  '<button class="btn '+(i===1?'solid':'outline')+'" aria-haspopup="dialog" data-mode="'+mode+'" data-tier="'+i+'">'+(mode?'Choose '+t.name:'Buy credits')+' '+icon('arrow')+'</button>'+
+  '<button class="btn '+(recommended?'solid':'outline')+'" aria-haspopup="dialog" data-mode="'+mode+'" data-tier="'+i+'">'+(mode?'Choose '+t.name:'Buy credits')+' '+icon('arrow')+'</button>'+
   '<ul class="checks">'+facts.map(f=>'<li>'+icon('tick')+f+'</li>').join('')+'</ul></article>'
  }).join('')
  const renew=mode?'Subscriptions renew '+(mode===1?'monthly':'yearly')+' until canceled.':'Credit packs do not renew.'
  const caption='Each credit unlocks all versions of one edit. Trial credits are used before paid credits.'
  const yes='<span aria-label="Included" role="img">'+icon('tick')+'</span>',rows=[
-  ['One-time credits','3',...tiers.map(t=>t.pack)],
-  ['Price per pack','$0',...tiers.map(t=>dollars(t.cost[0]))],
-  ['Cost per image¹','$0',...tiers.map(allowance(0).per)],
   ['Subscription credits per month','—',...tiers.map(t=>t.grant)],
   ['Monthly price','—',...tiers.map(t=>dollars(t.cost[1]))],
   ['Annual price','—',...tiers.map(t=>dollars(t.cost[2]))],
+  ['One-time credits','3',...tiers.map(t=>t.pack)],
+  ['Price per pack','$0',...tiers.map(t=>dollars(t.cost[0]))],
+  ['Cost per image¹','$0',...tiers.map(allowance(0).per)],
   ['Text recognition',yes,yes,yes,yes],
   ['Multiple text areas',yes,yes,yes,yes],
   ['Font and size controls',yes,yes,yes,yes],

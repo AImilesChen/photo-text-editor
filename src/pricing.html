@@ -77,10 +77,20 @@
 <div role="status" id="billing-message" hidden></div>
 <div class="balance"><span id="billing-summary"></span> <button class="textlink" id="manage-plan" hidden>Manage billing ↗</button></div>
 </div>
+<section id="subscriptions" aria-labelledby="subscriptions-title">
+ <div class="plan-head">
+  <h2 id="subscriptions-title">Subscription plans</h2>
+  <div class="switch" role="radiogroup" aria-label="Subscription billing">
+   <button role="radio" aria-checked="true">Monthly</button>
+   <button role="radio" aria-checked="false" tabindex="-1">Annual <span class="save">Save 17%</span></button>
+  </div>
+ </div>
+ <div class="grid" id="cards" aria-live="polite">{{cards}}</div>
+ <div class="terms"><svg class="icon"><use href="#lock"/></svg>Prices in USD. <span id="renew">{{renew}}</span><a href="#packs">Free trial &amp; credit packs ↓</a></div>
+</section>
 <section id="packs" aria-labelledby="packs-title">
  <div class="plan-head">
   <h2 id="packs-title">Free &amp; pay as you go</h2>
-  <a class="textlink" href="#subscriptions">See subscriptions ↓</a>
  </div>
  <div class="grid one-time">
   <article class="card trial">
@@ -100,17 +110,6 @@
   {{packs}}
  </div>
  <p class="terms">Watermarked downloads stay free after sign-in. <a href="#credits">How credits work ↓</a></p>
-</section>
-<section id="subscriptions" aria-labelledby="subscriptions-title">
- <div class="plan-head">
-  <h2 id="subscriptions-title">Subscription plans</h2>
-  <div class="switch" role="radiogroup" aria-label="Subscription billing">
-   <button role="radio" aria-checked="true">Monthly</button>
-   <button role="radio" aria-checked="false" tabindex="-1">Annual <span class="save">Save 17%</span></button>
-  </div>
- </div>
- <div class="grid" id="cards" aria-live="polite">{{cards}}</div>
- <div class="terms"><svg class="icon"><use href="#lock"/></svg>Prices in USD. <span id="renew">{{renew}}</span></div>
 </section>
 
 <section class="section story" id="credits" aria-labelledby="story-title">
@@ -139,16 +138,9 @@
 </section>
 
 <section class="section guide" id="choose" aria-labelledby="guide-title">
- <h2 id="guide-title">Credit packs or a <em>subscription?</em></h2>
+ <h2 id="guide-title">Subscription or <em>credit pack?</em></h2>
  <p class="sub">To estimate your future cost, count the images you want to keep without a watermark. How often you edit matters as much as how many files you need.</p>
  <div class="usecases">
-  <article>
-   <svg class="mini" aria-hidden="true" viewBox="0 0 120 90"><use href="#plane"/></svg>
-   <h3>One project</h3>
-   <p>If you’re updating 24 invitations with a different guest name on each image, a Lite pack covers the whole list. You pay <b>$8.99 once for 30 credits</b> and keep six for last-minute additions.</p>
-   <p>For a single invitation sent to all 24 guests, you only need one unlock. Sharing the saved file doesn’t use any more credits.</p>
-   <button type="button" class="textlink" data-view="0">Compare credit packs <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
-  </article>
   <article>
    <svg class="mini" aria-hidden="true" viewBox="0 0 120 90"><use href="#balloon"/></svg>
    <h3>Regular updates</h3>
@@ -162,6 +154,13 @@
    <p>For a store publishing 300 new product images every month, Pro includes 400 monthly credits. Paying <b>$299.99 for the year</b> saves $59.89 compared with twelve monthly payments of $29.99.</p>
    <p>Credits arrive monthly. If your busiest season falls in a single month, compare that month’s needs with the monthly allowance before choosing annual billing.</p>
    <button type="button" class="textlink" data-view="2">Compare annual plans <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+  </article>
+  <article>
+   <svg class="mini" aria-hidden="true" viewBox="0 0 120 90"><use href="#plane"/></svg>
+   <h3>One project</h3>
+   <p>If you’re updating 24 invitations with a different guest name on each image, a Lite pack covers the whole list. You pay <b>$8.99 once for 30 credits</b> and keep six for last-minute additions.</p>
+   <p>For a single invitation sent to all 24 guests, you only need one unlock. Sharing the saved file doesn’t use any more credits.</p>
+   <button type="button" class="textlink" data-view="0">Compare credit packs <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
   </article>
  </div>
 </section>

@@ -186,14 +186,13 @@ main{scroll-margin-top:16px}
 #packs,#subscriptions{scroll-margin-top:24px}
 .plan-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:31px}
 .plan-head h2{font-size:clamp(25px,2.2vw,32px);line-height:1.18;letter-spacing:-.045em}
-#subscriptions{padding-top:38px;margin-top:38px;border-top:1px solid var(--rule)}
+#packs{padding-top:38px;margin-top:38px;border-top:1px solid var(--rule)}
 #subscriptions .switch{margin:0}
 .card h3{font-size:26px;letter-spacing:-.045em;line-height:1.22}
 .card .btn[hidden]{display:none}
 .card .dark{height:46px;font-size:16px}
 .card .btn:disabled{cursor:wait;opacity:.7}
 .trial .rate{color:#153fc8}
-.one-time .choice{order:initial}
 @media(min-width:801px){
  .one-time{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
  .one-time .card{padding:25px 20px 23px}
@@ -217,8 +216,7 @@ main{scroll-margin-top:16px}
  .intro{padding:28px 0 26px}
  .plan-head{flex-wrap:wrap;gap:12px;margin-bottom:22px}
  .plan-head h2{font-size:23px}
- .plan-head .textlink{font-size:13px}
- #subscriptions{margin-top:30px;padding-top:28px}
+ #packs{margin-top:30px;padding-top:28px}
  #subscriptions .plan-head{margin-bottom:32px}
  .card .checks{font-size:14px}
  #packs .terms{font-size:13px}
@@ -227,7 +225,6 @@ main{scroll-margin-top:16px}
  .intro p{font-size:14px;max-width:340px}
  .plan-head{gap:6px}
  .plan-head h2{font-size:21px}
- .plan-head .textlink{font-size:12px}
  #subscriptions .plan-head{gap:17px}
  .card .art{width:28%;max-width:95px}
 }
