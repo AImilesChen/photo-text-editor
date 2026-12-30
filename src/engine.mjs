@@ -71,6 +71,42 @@ function includeLayers(image,b,{x,y,w,h,m},style){
   if(sums[u+r]-sums[u+l]-sums[t+r]+sums[t+l]>0)m[j*w+i]=1
  }
 }
+// A multicolour chalk line may have only one ink colour in its OCR mask.
+ // On a uniformly dark board, include contrasting strokes inside the
+ // detected strip. Leave gradients, lights and user-drawn masks alone.
+function includeBrightInk(image,b,x,y,w,m){
+ if(b.effect!=='plain'&&b.effect!=='chalk'||b.surface||b.w<150||b.h<65||
+    b.w<b.h*1.25||b.w*b.h>600000||Math.abs(b.angle)>25)return
+ const {width:W,data}=image
+ const angle=(b.angle||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ const read=(i,j)=>{
+  const p=4*((b.y+j)*W+b.x+i)
+  return (data[p]*77+data[p+1]*150+data[p+2]*29)>>8
+ }
+ const bins=new Uint32Array(256)
+ let count=0
+ for(let j=0;j<b.h;j+=3)for(let i=0;i<b.w;i+=3){
+  bins[read(i,j)]++;count++
+ }
+ const quantile=q=>{
+  let sum=0
+  for(let k=0;k<256;k++)if((sum+=bins[k])>=count*q)return k
+ }
+ const mid=quantile(.5),high=quantile(.95)
+ if(mid>78||quantile(.68)-quantile(.1)>30||high-mid<66||high>215)return
+ const threshold=mid+Math.max(38,(high-mid)*.5)
+ const extra=[]
+ let covered=0
+ for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++){
+  if(Math.abs((j-b.h/2)*c-(i-b.w/2)*s)>(b.inkHeight||b.h)*.55||read(i,j)<threshold)continue
+  const q=(b.y-y+j)*w+b.x-x+i
+  if(m[q])covered++
+  else extra.push(q)
+ }
+ if(extra.length<.009*b.w*b.h||extra.length>covered*.95)return
+ for(const q of extra)m[q]=1
+}
+
 export function maskFor(image,b){
  const style=b.display&&b.solid!==1&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])?b.display:null
  const W=image.width,H=image.height,margin=style?style.outer+style.inner+Math.max(Math.abs(style.sx),Math.abs(style.sy))+12:12
@@ -81,6 +117,7 @@ export function maskFor(image,b){
   for(let q=0;q<b.runs.length;q+=2){
    for(let k=b.runs[q];k<b.runs[q+1];k++)m[(b.y-y+Math.floor(k/b.w))*w+b.x-x+k%b.w]=1
   }
+  includeBrightInk(image,b,x,y,w,m)
  }else{
  const {dist,threshold}=sample(image,b)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -88,6 +125,8 @@ export function maskFor(image,b){
  if(a>=b.x&&a<b.x+b.w&&c>=b.y&&c<b.y+b.h&&(b.solid===1||dist((c*W+a)*4)>=threshold))m[j*w+i]=1
  }
  }
+ // The photo reader can capture the face while missing a thin outline.
+ // Extend only this OCR mask; user masks and brush erasures remain authoritative.
  const r=b.grow??1
  for(let k=0;k<Math.abs(r);k++){
  const old=m.slice()
@@ -101,7 +140,7 @@ export function maskFor(image,b){
  for(let i=Math.max(0,cx-radius);i<=Math.min(w-1,cx+radius);i++)
  if((i-cx)**2+(j-cy)**2<=radius**2)m[j*w+i]=erase?0:1
  }
- return {x,y,w,h,m,photo:b.solid===2&&detected(b),surface:b.surface}
+ return {x,y,w,h,m,photo:b.solid===2&&detected(b),surface:b.surface,texture:b.texture}
 }
 // Interpolate the nearest unmasked boundary along each axis. No changes outside the mask.
 export function restore(image,patch){
@@ -136,6 +175,18 @@ export function restore(image,patch){
    count++
   }
   if(count>80&&Math.max(dx,dy)>count*2)grain=Math.max(-1,Math.min(1,Math.log((dy+1)/(dx+1))*1.9))
+ }
+ // On irregular surfaces retain nearby high-frequency detail. Sample
+ // unmasked horizontal or vertical neighbours, never the erased text.
+ const grainMap=patch.photo&&patch.texture>=30&&w*h<=1200000&&!patch.surface?new Int8Array(w*h):null
+ if(grainMap){
+  for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+   const q=j*w+i
+   if(m[q]||m[q-1]||m[q+1]||m[q-w]||m[q+w])continue
+   const p=off(i,j)+1
+   const residual=data[p]-(data[p-4]+data[p+4]+data[p-4*W]+data[p+4*W])/4
+   grainMap[q]=clamp(Math.round(residual),-19,19)
+  }
  }
  const panel=patch.photo&&patch.surface==='panel'
  if(panel)grain=0
@@ -197,6 +248,23 @@ export function restore(image,patch){
    for(let i=0;i<n;i++)if(m[loc(i)]){
     const p=pos(i)
     for(let k=0;k<3;k++)data[p+k]=temp[i*4+k]
+   }
+  }
+ }
+ if(grainMap){
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const q=j*w+i
+   if(!m[q])continue
+   const p=off(i,j)
+   let seed=(Math.imul(q+17,2654435761)>>>0)
+   for(let n=0;n<8;n++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const u=i+((seed>>>24)-128),v=j+((seed>>>16&255)-128)
+    if(u<0||v<0||u>=w||v>=h||m[v*w+u])continue
+    if(Math.abs(data[off(u,v)+1]-data[p+1])>45)continue
+    const residual=grainMap[v*w+u]*.84
+    for(let k=0;k<3;k++)data[p+k]+=residual
+    break
    }
   }
  }

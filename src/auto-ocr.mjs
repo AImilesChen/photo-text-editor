@@ -280,6 +280,7 @@ function overlaps(a,b){
 // multi-character stroke mask can still be edited when its spelling is
 // uncertain. Never prefill a guess as the original text for these lines.
 function reviewable(b){
+ if(b.reviewRegion&&b.runs?.length>=32)return true
  const long=Math.max(b.w,b.h),short=Math.min(b.w,b.h)
  return b.conf<75&&b.runs?.length>=32&&long>=120&&short>=20&&
   long>=short*2.25&&b.density>.13&&b.density<.43
@@ -295,11 +296,124 @@ export function combineScans(quick,photo){
  }
  const uncertain=[]
  for(const b of photo.filter(reviewable).sort((a,b)=>area(b)-area(a))){
-  if([...picked,...quick,...uncertain].some(other=>overlaps(b,other)))continue
+  if([...picked,...uncertain,...quick.filter(q=>!b.reviewRegion||q.conf>=80)].some(other=>overlaps(b,other)))continue
   uncertain.push({...b,conf:0,text:'',readings:[],unread:true})
   if(uncertain.length===3)break
  }
  if(!picked.length&&!uncertain.length)return quick
- const extra=quick.filter(b=>!picked.some(p=>overlaps(p,b)))
+ const extra=quick.filter(b=>![...picked,...uncertain].some(p=>overlaps(p,b)))
  return [...picked,...extra].sort((a,b)=>area(b)-area(a)).concat(uncertain)
+}
+
+// Recover the actual stroke envelope before suppressing uncertain OCR.
+// The detector's rotated strip survives even when mask extraction kept
+// only one word, or found the panel/background instead of the glyphs.
+export function refineRow(image,b){
+ const {width:W,height:H,data:d}=image
+ const rect=b.detector
+ if(!rect||b.joined||b.tube||b.effect==='arch'||b.surface||rect.score<.58)return b
+ const {cx,cy,w,h,angle}=rect
+ if(h<32||w<110||w<h*.85||w*h>650000)return b
+ const c=Math.cos(angle),s=Math.sin(angle)
+ const px=Math.min(110,h*.44),py=Math.min(90,h*.32)
+ const dx=Math.abs(c)*(w/2+px)+Math.abs(s)*(h/2+py),dy=Math.abs(s)*(w/2+px)+Math.abs(c)*(h/2+py)
+ const X=Math.max(0,Math.floor(cx-dx)),Y=Math.max(0,Math.floor(cy-dy))
+ const cols=Math.min(W,Math.ceil(cx+dx))-X,rows=Math.min(H,Math.ceil(cy+dy))-Y
+ if(cols*rows>1550000)return b
+ const addr=i=>4*((Y+Math.floor(i/cols))*W+X+i%cols)
+ const lum=p=>(d[p]*77+d[p+1]*150+d[p+2]*29)>>8
+ const samples=[],hist=new Uint32Array(256)
+ const step=Math.max(1,Math.ceil(Math.sqrt(w*h/15000)))
+ for(let v=-h*.45;v<h*.45;v+=step)for(let u=-w*.48;u<w*.48;u+=step){
+  const x=Math.floor(cx+c*u-s*v),y=Math.floor(cy+s*u+c*v)
+  if(x<0||y<0||x>=W||y>=H)continue
+  const p=(y*W+x)*4
+  if(d[p+3]<180)continue
+  hist[lum(p)]++;samples.push(p)
+ }
+ if(samples.length<80)return b
+ function level(q){
+  let n=0
+  for(let j=0;j<256;j++)if((n+=hist[j])>=q*samples.length)return j
+ }
+ const low=level(.055),high=level(.945),mid=level(.5)
+ if(high-low<39)return b
+ const dark=mid-low>high-mid
+ const anchor=parseInt(b.color?.slice(1)||'0',16)
+ let rgb=[anchor>>16,anchor>>8&255,anchor&255]
+ const poor=!b.runs||b.density<.07||b.w<w*.74||b.conf<45
+ if(poor){
+  const points=samples.filter(p=>dark?lum(p)<=low:lum(p)>=high)
+  rgb=rgb.map((_,k)=>points.map(p=>d[p+k]).sort((a,b)=>a-b)[points.length>>1])
+ }
+ const [R,G,B]=rgb,spread=Math.max(...rgb)-Math.min(...rgb)
+ const diff=Math.abs((R*.3+G*.59+B*.11)-mid)
+ if(diff<30&&spread<55)return b
+ const tol=Math.max(23,Math.min(72,Math.max(diff,spread)*.46))
+ // A thin stroke on a uniform pale background can change colour
+ // along its length (ink, wood or foil). Follow contrast in that case.
+ const pale=b.conf<45&&b.texture<29&&mid>=160&&mid-low>=75&&high-mid<29
+ const blueInk=B>R+56&&B>G+34
+ const bits=new Uint8Array(cols*rows),queue=new Int32Array(bits.length)
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const x=X+i-cx,y=Y+j-cy
+  if(Math.abs(x*c+y*s)>w/2+px||Math.abs(y*c-x*s)>h/2+py)continue
+  const p=addr(j*cols+i)
+  if(d[p+3]<180)continue
+  const blue=blueInk&&d[p+2]>d[p]+24&&d[p+2]>d[p+1]+13&&d[p+2]>B*.26
+  if(blue||pale&&lum(p)<mid-Math.max(40,(mid-low)*.32)||Math.max(Math.abs(d[p]-R),Math.abs(d[p+1]-G),Math.abs(d[p+2]-B))<=tol)bits[j*cols+i]=1
+ }
+ let L=cols,T=rows,U=0,V=0,mass=0,parts=0,umin=Infinity,umax=-Infinity,vmin=Infinity,vmax=-Infinity
+ for(let a=0;a<bits.length;a++){
+  if(bits[a]!==1)continue
+  let n=1,inside=0,l=Infinity,r=-Infinity,t=Infinity,z=-Infinity
+  queue[0]=a;bits[a]=0
+  for(let j=0;j<n;j++){
+   const i=queue[j],x=i%cols,y=Math.floor(i/cols)
+   const u=(x+X-cx)*c+(y+Y-cy)*s,v=(y+Y-cy)*c-(x+X-cx)*s
+   l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);z=Math.max(z,v)
+   if(Math.abs(u)<w*.51&&Math.abs(v)<h*.51)inside++
+   for(let yy=Math.max(0,y-1);yy<=Math.min(y+1,rows-1);yy++)
+    for(let xx=Math.max(0,x-1);xx<=Math.min(x+1,cols-1);xx++){
+     const k=yy*cols+xx
+     if(bits[k]===1){bits[k]=0;queue[n++]=k}
+    }
+  }
+  // A frame connected to an outer stripe can wrap around a whole sign.
+  if(r-l>w*.91&&(r-l>w*1.08||z-t>h*1.07)&&h>110)continue
+  const detached=n>=Math.max(12,h*h*.002)&&Math.max(r-l,z-t)<h*.38&&Math.abs((l+r)/2)<w*.5&&Math.abs((t+z)/2)<h*.73
+  if((r-l>w*.44&&Math.abs((z+t)/2)>h*.31&&z-t<h*.46)||
+     (r-l>w*.87&&h>160&&Math.abs((z+t)/2)>h*.28)||
+     (z-t<h*.20&&Math.abs((z+t)/2)>h*.50&&!blueInk)||
+     n<Math.max(8,h*h*.0009)||(!detached&&inside<n*.28)||z-t>h*1.48||
+     r-l>w*.56&&z-t<h*.11||(!detached&&(z<-.47*h||t>.47*h)))continue
+  for(let j=0;j<n;j++){
+   const i=queue[j],x=i%cols,y=Math.floor(i/cols)
+   L=Math.min(L,x);U=Math.max(U,x);T=Math.min(T,y);V=Math.max(V,y);bits[i]=2
+  }
+  mass+=n;parts++;umin=Math.min(umin,l);umax=Math.max(umax,r);vmin=Math.min(vmin,t);vmax=Math.max(vmax,z)
+ }
+ const iw=umax-umin+1,ih=vmax-vmin+1,density=mass/(iw*ih)
+ if(!parts||density<.04||density>.62||iw<w*.57||ih<h*.43||ih>h*1.52||iw>w*1.28)return b
+ const compact=h>=95&&w<2.15*h&&b.conf<55
+ const extend=b.w<w*.76||b.h<h*.68||b.w>1.19*(U-L+1)||b.h>1.23*(V-T+1)
+ const accents=(Y+T<b.y-3||Y+V>b.y+b.h+3)&&spread>45&&ih>h*.85
+ if(!compact&&!extend&&!accents&&!(poor&&b.conf<50)&&!(b.runs&&b.texture>48&&spread>=80&&ih<=h*1.09))return b
+ if(iw<w*.78&&!compact&&!extend||ih>h*1.18&&!compact&&!blueInk||!b.text&&density<.09)return b
+ const margin=Math.max(2,Math.min(7,Math.round(h*.028)))
+ L=Math.max(0,L-margin);T=Math.max(0,T-margin);U=Math.min(cols-1,U+margin);V=Math.min(rows-1,V+margin)
+ const runs=[]
+ let index=0,on=false
+ for(let j=T;j<=V;j++)for(let i=L;i<=U;i++,index++){
+  const v=bits[j*cols+i]===2
+  if(v!==on){runs.push(index);on=v}
+ }
+ if(on)runs.push(index)
+ if(runs.length>14000)return b
+ const color='#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('')
+ return {...b,x:X+L,y:Y+T,w:U-L+1,h:V-T+1,inkWidth:iw,inkHeight:ih,density,color,
+  effect:b.effect==='relief'&&spread<32?'plain':b.effect,
+  runs,grow:margin,refined:true,script:b.script||density<.17&&b.texture<40&&h>=65&&/[a-z]/.test(b.text),
+  reviewRegion:compact||b.conf<50&&rect.score>.8&&w>h*2&&density>.13,
+  localScript:compact&&density>.22&&parts<=8?'ara':!b.text&&rect.score>.8&&density>.17&&w>2.6*h&&w<8*h?'kor':null}
 }

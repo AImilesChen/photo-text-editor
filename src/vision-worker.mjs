@@ -158,6 +158,7 @@ async function detect(image,auto){
  for(const rect of candidates.slice(0,48)){
   if(pixelBudget<0||runBudget<0)break
   const box=analyze(image,rect)
+  box.detector=rect
   if(box.w<5||box.h<5||box.w*box.h<120)continue
   pixelBudget-=box.w*box.h;runBudget-=box.runs?.length||0
   info('Reading photo text · '+(boxes.length+1)+' / '+Math.min(48,candidates.length)+'…')

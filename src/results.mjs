@@ -21,6 +21,7 @@ function alternate(b){
 
 export function resultName(versions,i){
  if(versions.length===1)return 'Result'
+ if(versions[i].label)return 'ABCD'[i]+' · '+versions[i].label
  const adjusted=versions[1]?.some((b,j)=>!b.erase&&b.value!==versions[0][j].value)
  return 'ABCD'[i]+' · '+['Font match',adjusted?'Original case':'Weight','Similar font','Fine spacing'][i]
 }
@@ -42,7 +43,7 @@ export function layouts(changes,measure){
    versions[3].push(base)
    continue
   }
-  const weight=+b.weight>=700?'600':'700'
+  const weight=+b.weight>=600?'400':'700'
   versions[1].push(value!==b.value?{...base,value}:{...base,weight})
   // Normalize visible letter height across families rather than assuming
   // one CSS font size gives equal cap heights in two different faces.
@@ -50,7 +51,7 @@ export function layouts(changes,measure){
   const ratio=b.display?measure(other).size/size:cap/measure(other).cap
   versions[2].push({...other,renderSize:size*ratio})
   // Tighten a full line or open up a short one. Avoid breaking cursive joins.
-  const fixed=mode==='vertical'||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
+  const fixed=mode==='vertical'||/[\p{Script=Thai}\p{M}]/u.test(b.value)||/[\p{Script=Arabic}]/u.test(b.value)||Array.from(b.value.trim()).length<2
   if(b.display){
    versions[3].push({...base,tracking:-1})
   }else if(fixed){
@@ -108,4 +109,28 @@ export async function bundle(files){
  end.setUint32(12,total,true)
  end.setUint32(16,offset,true)
  return new Blob([...payload,...directory,end],{type:'application/zip'})
+}
+
+// Check the actual raster. Several CSS weights or missing script fonts
+// can resolve to the same face. Stream strips to bound scratch memory.
+export function rasterKey(ctx){
+ const {width,height}=ctx.canvas
+ let a=2166136261,b=0
+ for(let y=0;y<height;y+=96){
+  const pixels=new Uint32Array(ctx.getImageData(0,y,width,Math.min(96,height-y)).data.buffer)
+  for(let j=0;j<pixels.length;j++){
+   a=Math.imul(a^pixels[j],16777619)
+   b=Math.imul(b,33)+pixels[j]|0
+  }
+ }
+ return a+'-'+b
+}
+
+export function alternateInk(rows,measure){
+ return rows.map(b=>{
+  if(b.erase||b.caption)return b
+  const size=b.renderSize||measure(b).size
+  const outline=(b.outline||0)+Math.min(4,Math.max(.55,size*.019))
+  return {...b,outline,edge:b.outline?b.edge:b.color}
+ })
 }

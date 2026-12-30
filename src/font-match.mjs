@@ -103,11 +103,13 @@ export function matchFont(b,image){
  if(b.tube)return pick(['Segoe Script','Great Vibes','Caveat'])
  if(!text||text.length>60)return []
  if(b.effect==='arch')return pick(['Georgia','Lora','Times New Roman'],'700')
+ if(/\p{Script=Thai}/u.test(text))return pick(['Leelawadee UI','Tahoma'],'600')
+ if(/\p{Script=Cyrillic}/u.test(text))return pick(['Arial','Verdana'],'700')
  if(/\p{Script=Arabic}/u.test(text))return pick(['Amiri','Arial'])
  if(/\p{Script=Hangul}/u.test(text))return pick(['Malgun Gothic','Yu Gothic'],b.density>.26?'700':'400')
  if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return pick(['Yu Gothic','KaiTi'],'600')
  if(/\p{Script=Han}/u.test(text))return pick(['KaiTi','Yu Gothic'],'600')
- if(b.script&&!b.frame)return pick(['Great Vibes','Segoe Script','Caveat'])
+ if(b.script&&(!b.frame||b.refined))return pick(['Great Vibes','Segoe Script','Caveat'])
  if(b.loose&&/[a-z]/.test(text))return pick(['Segoe Print','Caveat','Ink Free'],'600')
  if(b.effect==='neon')return /[a-z]/.test(text)?pick(['Caveat','Segoe Script','Great Vibes']):pick(['Arial','Oswald','Bebas Neue'])
  if(!/^[\p{Script=Latin}\p{N}\p{P}\p{M}\p{S}\s]+$/u.test(text)||b.w<b.h)return []
@@ -120,7 +122,7 @@ export function matchFont(b,image){
  const trials=[]
  const sample=text.replace(/\s+/gu,' ')
  for(const family of ['DM Sans','Barlow','Arial','Verdana','Georgia','Times New Roman','Segoe Print','Ink Free','Segoe Script',...extra]){
-  if(caps&&!b.frame&&Math.abs(b.angle)<20&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
+  if(caps&&!b.script&&['Segoe Print','Ink Free','Segoe Script','Great Vibes','Pacifico','Caveat','Lobster'].includes(family))continue
   if(!caps&&family==='Bebas Neue'||family==='Amiri')continue
   const weights=family==='DM Sans'?['400','500','600','700','750','800','850','900','950']:
    family==='Barlow'?['800']:extra.includes(family)?['400']:['400','700']

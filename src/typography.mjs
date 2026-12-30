@@ -109,7 +109,7 @@ function captionText(sample,value){
 // Only run for the line currently being edited.
 export function suggest(b,image,force=false){
  if(!force&&b.conf===undefined&&!b.runs&&!/[\p{Script=Arabic}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(b.text))return
- if(b.conf!==undefined&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
+ if((b.conf!==undefined||force)&&b.bounds?.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
   const style=displayStyle(b,image)
   if(style){
    const {font,weight,tracking}=style
@@ -119,6 +119,10 @@ export function suggest(b,image,force=false){
   }
   delete b.display
   b.caption=readCaption(b,image)
+  if(!b.caption&&!b.display&&b.effect==='plain'&&!b.userColor){
+   const glow=lightStyle(b,image)
+   if(glow)Object.assign(b,glow)
+  }
   b.frame=inkFrame(b,image)
   b.sourceHeight=b.caption?.h||b.frame?.h||originalHeight(b,image)
   if(b.sourceHeight&&!b.runs)b.inkHeight=b.sourceHeight
@@ -251,7 +255,13 @@ export function typeset(ctx,b){
    }
    ctx.restore();return
   }
-  if(b.effect==='neon'){
+  if(b.effect==='neon'&&b.halo){
+   ctx.shadowColor=b.halo;ctx.shadowBlur=Math.min(48,size*.15)
+   ctx.strokeStyle=b.color;ctx.lineJoin='round'
+   ctx.lineWidth=Math.max(1.5,size*(b.hollow?.026:.012))
+   ctx.strokeText(s,x,y);ctx.strokeText(s,x,y)
+   if(b.hollow){ctx.restore();return}
+  }else if(b.effect==='neon'){
    ctx.shadowColor=b.tube||'#ff122d';ctx.shadowBlur=Math.min(54,size*.16);ctx.strokeStyle=b.tube||'#ff163d'
    ctx.lineWidth=size*(east.test(s)?.018:.046);ctx.lineJoin='round';ctx.strokeText(s,x,y);ctx.strokeText(s,x,y)
    ctx.shadowColor=b.tube?'#50caff':'#ff8191';ctx.shadowBlur=Math.min(20,size*.05)
@@ -273,4 +283,27 @@ export function typeset(ctx,b){
   ctx.restore()
  })
  ctx.restore()
+}
+
+// A light tube has a bright core surrounded by a repeated, saturated
+// fringe. Sample near the core, not the average colour of the sign.
+function lightStyle(b,{width:W,height:H,data:d}){
+ if(b.h<32||b.w<100||b.h>b.w*1.2||b.w*b.h>1100000)return
+ const step=Math.max(1,Math.floor(Math.min(b.w,b.h)/65))
+ let bright=0,halo=0,blue=0,red=0,n=0
+ for(let y=b.y+step*3;y<b.y+b.h-step*3;y+=step)
+  for(let x=b.x+step*3;x<b.x+b.w-step*3;x+=step){
+   n++
+   const p=(y*W+x)*4
+   if(Math.max(d[p],d[p+1],d[p+2])<216||Math.min(d[p],d[p+1],d[p+2])<146)continue
+   bright++
+   for(const q of [p-step*12,p+step*12,p-step*12*W,p+step*12*W]){
+    const r=d[q],g=d[q+1],v=d[q+2]
+    if(v>130&&v-r>70&&v-g>15){blue++;halo++;break}
+    if(r>192&&r-v>100&&r-g>56){red++;halo++;break}
+   }
+  }
+ if(bright<.037*n||bright>.37*n||halo<bright*.4||Math.max(blue,red)<.75*halo)return
+ return {effect:'neon',halo:blue>red?'#35acff':'#ff5826',hollow:blue>red&&bright/n<.18&&b.h>105,
+  color:blue>red?'#edfdff':'#fff1ce'}
 }

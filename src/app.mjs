@@ -1,6 +1,6 @@
 import {scanWithGoogle} from './cloud-ocr.mjs'
-import {needsPhoto,combineScans,joinFragments,missedLines} from './auto-ocr.mjs'
-import {layouts,bundle,saveFile,resultName as versionName} from './results.mjs'
+import {needsPhoto,combineScans,joinFragments,missedLines,refineRow} from './auto-ocr.mjs'
+import {layouts,bundle,saveFile,rasterKey,alternateInk,resultName as versionName} from './results.mjs'
 import {changed,repairKey,overlapping,resizeBox,checkArea,reviewRepair} from './edit-state.mjs'
 import {clamp,validSize,rectangle,sample,lines,maskFor,lightInk} from './engine.mjs'
 import {suggest,detected,direction,layout,typeset} from './typography.mjs'
@@ -304,7 +304,15 @@ async function initialScan(allowCloud){
   }
   if(boxes?.length){
    clearTimeout(timeout)
-   const lines=joinFragments(boxes)
+   const lines=joinFragments(boxes).map(b=>{
+    if(b.joined||b.h<55||b.w<150)return b
+    const angle=(b.angle||0)*Math.PI/180
+    const height=b.h-Math.abs(Math.sin(angle))*b.w
+    if(height<b.h*.46)return b
+    const detector={cx:b.x+b.w/2,cy:b.y+b.h/2,w:b.w,h:height,angle,score:1}
+    const refined=refineRow(original,{...b,detector})
+    return refined.refined&&refined.w>=b.w*.75&&refined.h>=b.h*.65?refined:b
+   })
    next=lines.map(item)
    const extra=await fillMissed(lines,seq)
    if(seq===job)next.push(...extra.map(item))
@@ -320,6 +328,35 @@ async function initialScan(allowCloud){
  items=next
  active=-1;setMode('select');sync();showScan(false)
  message('Select a line to edit.')
+}
+// Reuse the small bundled language readers only on high-evidence
+// unresolved text regions. A low confidence result stays unlabelled.
+async function verifyScript(candidates,seq){
+ if(navigator.connection?.saveData)return
+ const todo=candidates.filter(b=>b.reviewRegion&&b.localScript&&b.conf<50).slice(0,2)
+ if(!todo.length)return
+ const source=layer()
+ for(const b of todo){
+  if(seq!==job)return
+  let worker
+  try{
+   worker=await deviceReader(b.localScript,seq)
+   if(!worker||seq!==job)return
+   setBusy(worker)
+   const reads=[]
+   for(const [strip,psm] of readingPasses(source,b,b.localScript).slice(0,2)){
+    if(seq!==job)return
+    await worker.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300'})
+    const {data}=await worker.recognize(strip)
+    reads.push({text:data.text,confidence:data.confidence})
+   }
+   const [best]=rankReadings(reads,b.localScript)
+   const pattern=b.localScript==='ara'?/[ء-ي]{2}/:/[가-힣]{2}/
+   if(best&&pattern.test(best.text.replace(/\s/g,''))&&(best.confidence>=86||best.count>1&&best.confidence>=65)){
+    b.text=best.text;b.conf=Math.max(75,best.confidence);b.reviewRegion=false
+   }
+  }catch{}finally{worker?.terminate()}
+ }
 }
 const photoScan=null
 let otherLines=[]
@@ -525,7 +562,7 @@ function paint(){
 }
 function item(b){
  if(b.runs)b.sourceColor=b.color
- return {...b,text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.runs?0:1,brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
+ return {...b,scannedText:b.text||'',text:b.text||'',value:'',font:'DM Sans',opacity:100,shadow:0,outline:0,edge:'#000000',tracking:0,size:b.runs?96:100,color:b.color||sample(original,b).color,weight:'700',align:'center',dx:0,dy:0,angle:b.angle||0,grow:b.grow??(b.runs?(b.texture>38&&!b.surface&&b.effect==='plain'?Math.min(4,Math.floor(b.h*.025)):0):1),brush:[],solid:b.runs?2:0,bounds:[b.x,b.y,b.w,b.h],flow:'auto',effect:b.effect||'plain'}
 }
 function focusBox(b){
  if(!b){message('Draw a slightly larger box.');return}
@@ -726,6 +763,7 @@ for(const k of fields){
  b.x=Math.min(b.x,canvas.width-5);b.y=Math.min(b.y,canvas.height-5);b.w=Math.min(b.w,canvas.width-b.x);b.h=Math.min(b.h,canvas.height-b.y)
  }else b[k]=k==='solid'?+el.value:el.value
  if(k==='font')b.userFont=true
+ if(k==='color')b.userColor=true
  if(k==='value'&&!b.userFont&&!b.text&&!b.runs&&b.h>b.w*1.5&&/\p{Script=Han}/u.test(b.value)){
   b.font='KaiTi';field('font').value=b.font
  }
@@ -737,9 +775,10 @@ for(const k of fields){
  el.onchange=()=>{
   el.dataset.edited=''
   const b=current()
-  if(k==='text'&&b?.unread&&b.text.trim()){
-   b.unread=false
-   suggest(b,original,true);sync()
+  if(k==='text'&&b&&b.text.trim()&&(b.unread||b.text!==b.scannedText)){
+   b.unread=false;b.scannedText=b.text
+   if(!b.userFont)suggest(b,original,true)
+   sync()
   }
   if(el.type==='number'&&b)fields.filter(f=>field(f).type==='number').forEach(f=>field(f).value=b[f])
  }
@@ -952,14 +991,20 @@ async function scan(){
     message(status)
    },true)
    if(seq!==job)return
-   boxes=combineScans(boxes,photo)
+   const refined=photo.map(b=>refineRow(original,b))
+   clearTimeout(deadline)
+   clearTimeout(limit)
+   const timeout=setTimeout(()=>{if(seq===job){stop();sync();message('Scan timed out. Try a language scan.')}},25000)
+   try{await verifyScript(refined,seq)}finally{clearTimeout(timeout)}
+   if(seq!==job)return
+   boxes=combineScans(boxes,refined)
   }catch{
    // Interrupted, offline or low-memory devices retain the first pass.
   }finally{clearTimeout(deadline);clearTimeout(limit)}
  }
  }
  if(seq!==job)return
- if(backend==='photo')boxes=joinFragments(boxes)
+ if(backend==='photo')boxes=joinFragments(boxes.map(b=>refineRow(original,b)))
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...added.map(item))
@@ -1214,15 +1259,35 @@ async function generate(confirmed){
  setBusy({})
  await prepareFonts()
  if(seq!==job)return
- versions=layouts(changes,b=>layout(ctx,b))
+ const options=layouts(changes,b=>layout(ctx,b)),seen=new Set()
+ versions=[]
  cards.replaceChildren()
- for(let i=0;i<versions.length;i++){
-  progress('Rendering '+resultName(i)+'…',i,versions.length)
+ for(const [index,rows] of options.entries()){
+  const label=versionName(options,index)
+  progress('Rendering '+label+'…',index,options.length)
   await nextPaint()
   if(seq!==job)return
-  drawVersion(ctx,i);addCard(i)
-  progress('Rendering previews…',i+1,versions.length)
+  const i=versions.length
+  versions.push(rows)
+  drawVersion(ctx,i)
+  let key=rasterKey(ctx)
+  if(seen.has(key)&&index===1){
+   versions[i]=alternateInk(rows,b=>layout(ctx,b))
+   versions[i].label='Stroke weight'
+   drawVersion(ctx,i)
+   key=rasterKey(ctx)
+  }
+  if(seen.has(key)){versions.pop();continue}
+  seen.add(key)
+  versions[i].label??=label.split(' · ').at(-1)
+  addCard(i)
+  progress('Rendering previews…',index+1,options.length)
  }
+ cards.querySelectorAll('.result-thumb').forEach((btn,i)=>{
+  btn.querySelector('span').textContent=resultName(i)
+  btn.setAttribute('aria-label','Enlarge and compare '+resultName(i))
+  btn.parentElement.querySelector('.card-download').setAttribute('aria-label','Download '+resultName(i)+' as PNG')
+ })
  id('download-all').hidden=versions.length===1
  id('download-all').textContent='Download all ('+versions.length+')'
  drawVersion(ctx,0)
