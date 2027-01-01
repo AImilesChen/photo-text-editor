@@ -435,3 +435,29 @@ dialog.scan-choice{width:min(430px,92vw);margin:auto;padding:24px;border:1px sol
 #editor[data-results] .scan-notice{display:none}
 #pv-end .scan-notice{margin-top:10px}
 @media(max-width:600px){.scan-notice:not([hidden]){font-size:12px;line-height:1.35;padding-inline:10px}}
+#editor #controls .tool-quick{margin:14px 0 4px;align-items:end;gap:10px}
+#editor #controls .tool-quick label{margin:0;min-width:0;flex:1 1 100px;font-size:13px}
+#editor #controls .tool-quick :is(input,select){display:block;min-width:0;width:100%;height:40px;margin:4px 0 0}
+#editor #controls .tool-quick input[type=color]{border:1px solid var(--line);padding:4px;background:#fff;border-radius:8px}
+#editor #controls .tool-repeat{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;cursor:pointer}
+#editor #controls .tool-repeat input{width:17px;height:17px;margin:0;accent-color:var(--blue)}
+#editor[data-tool=font] #variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));margin:0 0 16px;gap:8px}
+#editor[data-tool=font] #variants button{display:block;padding:10px;border:1px solid #dce3ef;border-radius:12px;font-size:13px;color:#54617d;text-align:left}
+#editor[data-tool=font] #variants button:is(:hover,[aria-pressed=true]){border-color:var(--blue);color:var(--blue);background:#f1f5ff}
+#editor[data-tool=font] #variants span{display:block;font-size:24px;line-height:1.55;color:#121b35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#editor[data-tool=font] #rematch{height:40px}
+#editor[data-tool=remove] #controls .panelhead{margin:0;gap:10px}
+#editor[data-tool=remove] .scan-tips{background:none;border:0;padding:0;min-width:200px}
+#editor[data-tool=remove] .scan-tips strong{font-size:18px;color:#121b35}
+#editor[data-tool=remove] #clear-changes{margin:0 8px}
+#editor[data-tool=remove] #controls #generate{width:auto;min-width:188px;height:48px;margin:0;justify-content:center;font-size:16px}
+#editor[data-tool=remove] #generate:enabled{color:#fff;background:var(--blue)}
+#editor[data-tool=remove] #generate:enabled:hover{background:#153ec9}
+#editor[data-tool=remove] #selection{padding:0;border:0}
+#editor[data-tool=remove] #selection .edit-actions{margin-top:10px}
+@media(max-width:760px){
+ #editor[data-tool=remove] .scan-tips{flex-basis:100%}
+ #editor[data-tool=remove] #controls #generate{width:100%}
+ #editor[data-tool=remove] .panelhead #undo{margin-left:0}
+ #editor[data-tool=remove] #clear-changes{margin-left:auto}
+}

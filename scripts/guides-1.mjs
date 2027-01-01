@@ -26,7 +26,7 @@ export default {
       ["Check the set before making another version","If you replace text in an image for a catalog, place the finished label beside a product from the same range. Cover the pictures with your hand for a moment. You should be able to spot the category, the flavor and the supporting copy in the same order on both products.","Start each flavor from the same clean master. If you replace text in an image that has already been retouched several times, faint edges can build up around the label. Give each export a descriptive name that includes the flavor and the intended placement."]
     ],
     faq: [
-      ["Can I replace text in an image and keep the same capital letters?","Enter the spelling and case you want in New text. Look for a version that preserves the brand’s treatment of the first letter. Compare rounded capitals with flat ones before reducing the height to fit a longer name."],
+      ["Can I replace text in an image and keep the same capital letters?","Enter the spelling and case you want in Replacement text. Look for a version that preserves the brand’s treatment of the first letter. Compare rounded capitals with flat ones before reducing the height to fit a longer name."],
       ["How can I spot a missed occurrence?","Scan the picture in strips from top to bottom. Look for small badges, repeated captions and background packaging. Compare your pending list with your written list before generating. Leave unrelated mentions alone, especially text on another product that will remain on sale."],
       ["Can I replace text in an image with two different fonts?","Yes. Handle each line in its own selection. A decorative flavor name and a plain ingredient heading need different references. Set the type for one area, add the change and then select the next line to make its own adjustments."],
       ["How do I replace text in an image when the new phrase is much shorter?","Find what the original wording was centered over, such as a seal or an illustration. Center the shorter phrase on that feature and leave more empty room at the ends. Stretching four letters to cover the space of eight can deform their shapes."]
@@ -44,12 +44,12 @@ export default {
       ["What happens under an old date stamp?","An orange date in the corner of a landscape often comes with a narrow black shadow. To remove text from an image like this, zoom in on the last digit. Look just below it and to the right. A dark edge left outside the selection can survive even after every orange pixel disappears.","Check the grass or pavement around the repair at normal size. If you remove text from an image containing a face or a unique detail directly behind the words, the missing detail is unknown. Look for an earlier uncropped photo when that detail matters."]
     ],
     faq: [
-      ["Can I remove text from an image without leaving a blank box?","Choose Erase and inspect the mask before you generate. A stroke mask gives the editor smaller gaps to fill. A flat wall usually blends more easily than a patterned curtain. Use the Background view to see the repair without any replacement wording."],
+      ["Can I remove text from an image without leaving a blank box?","Inspect the mask in Advanced settings before choosing Remove Text. A stroke mask gives the editor smaller gaps to fill. A flat wall usually blends more easily than a patterned curtain. Use the Background view to inspect the repair."],
       ["How do I handle a translucent subtitle?","Zoom in on a pale letter over a dark area and then on a dark edge over a light area. Both can belong to the subtitle. Include the faint edge around each character and protect any background lines that run through the spaces."],
       ["Can I remove text from an image and put a new caption there later?","Yes. Save a clean copy if you need the picture for several future captions. If you already know the new line, replacing the original directly also gives the editor a sample of its size and style before it disappears."],
       ["Is it safe to remove text from an image before sharing private information?","For sensitive information, use a proper redaction process and inspect the final file separately. A plausible repair can still leave readable fragments. Only edit pictures you have permission to change and keep the unedited original in a safe place."]
     ],
-    notes: ["bounds","layers","texture","compare"],
+    notes: ["bounds","removal","texture","compare"],
     questions: ["local","input","credits","restore"],
     links: ["replace-text-in-image","change-text-in-photo","edit-text-in-meme","edit-text-in-jpg"]
   },

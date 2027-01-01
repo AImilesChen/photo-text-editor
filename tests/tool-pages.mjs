@@ -2,7 +2,7 @@ import {launch} from '../lab/fixtures.mjs'
 import sharp from 'sharp'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-const base=process.argv[2]||'http://127.0.0.1:8799'
+const base=process.argv[2]||'http://127.0.0.1:8793'
 const browser=await launch()
 const errors=[]
 try{
@@ -11,6 +11,8 @@ try{
  p.on('pageerror',e=>errors.push(e.message))
  await p.route('**/*',route=>{
   const req=route.request()
+  if(req.url()===base+'/api/account/session')return route.fulfill({json:{user:null}})
+  if(req.url()===base+'/api/billing/download')return route.fulfill({json:{account:'fixture',unlocked:true}})
   if(req.method()==='GET'&&req.url().startsWith(base+'/'))return route.continue()
   errors.push('non-local asset or unexpected request')
   return route.abort()
@@ -31,7 +33,7 @@ try{
 
   await p.locator('#overlay').press('Enter')
   await p.click('#settings')
-  await p.click('#mask summary')
+  if(await p.isHidden('#solid'))await p.click('#mask summary')
   for(const [k,v] of ['x','y','w','h'].entries())await p.fill('#'+v,String(box[k]))
   await p.click('#widen')
   assert.ok(+await p.inputValue('#w')>box[2])
@@ -40,16 +42,19 @@ try{
   await p.selectOption('#solid','1')
   await p.click('#mask summary')
   if(i===9){
-   await p.click('#erase-text')
+   assert.equal(await p.innerText('#generate'),'Remove Text (1)')
    assert.ok(await p.isHidden('#replace'))
   }else{
    await p.fill('#replace','Café\n東京')
    await p.fill('#color','#ffecc1')
   }
-  await p.click('#add');await p.click('#generate')
-  await p.waitForSelector('#gallery:visible')
-  assert.equal(await p.locator('.result-thumb').count(),i===9?1:4)
-  await p.locator('.result-thumb').first().click()
+  if(i!==9)await p.click('#add')
+  await p.click('#generate')
+  if(i!==9){
+   await p.waitForSelector('#gallery:visible')
+   assert.equal(await p.locator('.result-thumb').count(),4)
+   await p.locator('.result-thumb').first().click()
+  }
   await p.waitForSelector('#result:visible')
   const slider=p.locator('#sheet .photo-reveal input')
   await slider.focus()

@@ -12,7 +12,7 @@ export const additions=[
   before:'SUMMER SALE',after:'',example:'Retire a seasonal offer',
   alt:'Illustration of a shop sign with the seasonal sale caption removed',
   detail:'The sale has ended, but the store sign still works. Select just “SUMMER SALE” and keep the store name and border outside the box.',
-  steps:['Choose an image and select a line. For a date or a single word, use Manual select and draw a tight box.','Choose Erase. Open Advanced settings and Selection &amp; mask to check the blue overlay. Brush over missed strokes or use the eraser to protect the border.','Choose Add, then Generate image. Open a result and compare Before and After. Zoom in to check the edges before exporting.'],
+  steps:['Choose an image and select a line. For a date or a single word, use Manual select and draw a tight box.','Select more lines if needed. Tap a selected line again to deselect it. Open Advanced settings to adjust the mask or protect nearby details.','Choose Remove Text. Drag the divider to compare Before and After. Zoom in to check the repaired edges before downloading.'],
   limit:'The editor estimates the missing background. Fine patterns and intersecting lines may need a second pass.',
   faq:[['Can I remove more than one line?','Yes. Mark each area separately and generate once. Keep the boxes from overlapping.'],['What if a letter is still visible?','Return to the editor and open Selection & mask. Use Include missed edges for clipped words or expand the mask by one or two pixels for faint outlines.'],['How do I keep a nearby symbol?','Zoom in before selecting the text. Use the mask eraser over the symbol and check that the blue area only covers the unwanted lettering.']]
  },
@@ -25,9 +25,9 @@ export const additions=[
   before:'OPEN',after:'ABIERTO',example:'Make room for a longer phrase',
   alt:'Illustration of a shop sign with Open changed to Abierto',
   detail:'“OPEN” becomes “ABIERTO” in Spanish. Keep the center of the line in place, then reduce the font size or widen the box until the word fits between the borders.',
-  steps:['Select the language of the original image or draw a box by hand. Check the original spelling.','Paste your translation. Use Type & position to adjust spacing or choose a writing direction. Press Enter to start a new line.','Select Generate. Check accents, punctuation and line breaks at full size, then download the image.'],
+  steps:['Select the language of the original image or draw a box by hand. Check the original spelling.','Paste your translation. Choose a font and writing direction below the translation. Press Enter to start a new line.','Select Generate. Check accents, punctuation and line breaks at full size, then download the image.'],
   limit:'Font coverage depends on your device. If a letter appears as a square, choose a font that supports that language.',
-  faq:[['Does this translate the words automatically?','No. The editor places the translation you enter. Check the wording with a speaker of the target language.'],['Can I replace English with Arabic?','Yes. Paste the Arabic text, choose Amiri under Type & position and check the right-to-left direction. Review punctuation and numbers before exporting.'],['Can I change several labels?','Yes. Enter a separate translation for each label. Check that longer phrases do not overlap other labels.']]
+  faq:[['Does this translate the words automatically?','No. The editor places the translation you enter. Check the wording with a speaker of the target language.'],['Can I replace English with Arabic?','Yes. Paste the Arabic text, choose Amiri from the Font menu and check the right-to-left direction. Review punctuation and numbers before exporting.'],['Can I change several labels?','Yes. Enter a separate translation for each label. Check that longer phrases do not overlap other labels.']]
  }
 ]
 function metadata(html,p){
@@ -94,7 +94,7 @@ export async function toolPage(template,p,put){
  let html=template.replace('data-task="2"','data-task="'+p.scene+'"').replace('data-scene="2"','data-scene="'+p.scene+'"')
   .replace('/assets/coffee.svg',p.art?'/assets/tool-'+p.path.slice(1)+'.webp':asset('input')).replace('Try the café menu','Try the '+(p.sample||'shop sign'))
   .replace('id="try"', 'id="try" data-sample-src="'+asset('input')+'"')
-  .replace('id="editor"', 'id="editor"'+(p.mode==='font'?' data-focus="font"':p.mode==='jpeg'?' data-export="jpeg"':''))
+  .replace('id="editor"', 'id="editor"'+(p.mode==='jpeg'?' data-export="jpeg"':''))
   .replace(/<div class="caption">[\s\S]*?<\/div>/,`<div class="caption"><h1>${p.heading}</h1><p>${p.intro}</p></div>`)
   .replace(/<div id="idle">[\s\S]*?(?=<div id="controls")/,idle)
   .replace(/<section class="rowblock article">[\s\S]*?(?=<\/main>)/,()=>extra)

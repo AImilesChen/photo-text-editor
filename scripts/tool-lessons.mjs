@@ -33,7 +33,7 @@ export const lessons={
 9:['Beach date','AUG 24','Date removed','Clear the date from the sand','Erase unwanted text and inspect the repaired background before downloading.',[69,79,18,13],
  'The date sits close to the waterline. Drag across the lower right corner to see the beach without its date stamp. Check where the green water meets the sand.',
  'The left side of the date touches a different color from the right side. A rectangle filled with a single color could leave a visible patch. Start with the strokes, then inspect the narrow gaps inside the A and the number 4. Leave the shoreline outside the mask wherever possible.',
- 'Select the caption','Erase the letters','Follow the background',
+ 'Select the caption','Check the selection','Remove and compare',
  [5,'Past event details','Remove a venue from last season’s poster to reuse the artwork. Leave the headline and the opening time out of the selection. Switch to Background after generating and check the dark area where the yellow letters used to be.'],
  [14,'Sample packaging','Clear the scent name to make a blank label for a design review. Keep the flower above the word and the weight underneath. Watch for a faint outline where dark green ink met the warm paper. Check the result before adding any new lettering.']],
 10:['Exit sign','EXIT','SORTIE','Leave room for the arrow','Enter your own translation and fit it into the original layout.',[19,38,51,27],

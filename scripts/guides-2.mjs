@@ -45,7 +45,7 @@ export default {
     ],
     faq: [
       ["Can I fix text in an AI-generated image if the scan finds nothing?","Draw a selection around the imaginary letters. Type the intended line yourself and use the closest readable parts of the image as a visual reference. With no reliable source letters, expect to spend more time choosing the size and style."],
-      ["Should I keep a misspelled word in Original text?","If the letters are legible, record what the picture actually shows in that field. Put the corrected spelling in New text. If the marks have no readable equivalent, use a manual area and focus on the boundaries of the marks."],
+      ["Should I keep a misspelled word in Original text?","If the letters are legible, record what the picture actually shows in that field. Put the corrected spelling in Corrected text. If the marks have no readable equivalent, use a manual area and focus on the boundaries of the marks."],
       ["Can I fix text in an AI-generated image without generating the entire scene again?","You can work on the selected lettering in the existing picture. Compare the finished version with the original around faces, illustrated objects and fine line work near the change. Keep your initial image so you can try a narrower selection if needed."],
       ["How do I fix text in an AI-generated image with tiny fake writing in the background?","Decide whether a viewer needs to read it. A distant shop may look more convincing with a plain painted panel than with a sharply typeset sentence. Try erasing the illegible marks and judge the scene at its intended display size."]
     ],

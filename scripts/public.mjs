@@ -10,6 +10,7 @@ import {navigation} from './navigation.mjs'
 import {planView} from '../src/pricing.mjs'
 import {editImagePage} from './edit-image.mjs'
 import {home} from './homepage.mjs'
+import {configureTool} from './tool-modes.mjs'
 const out='.release/web/',root='https://phototexteditor.net'
 const pages=JSON.parse(fs.readFileSync('design-handoff/source/pages.json')).slice(0,9)
 const get=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -163,10 +164,10 @@ for(const [i,page] of pages.entries()){
  if(i===2)put('tools.html',optimize(directoryPage(s),directory.path))
  if(i===2)for(const extra of [...additions,...specialty]){
   const scene=await toolPage(s,extra,put)
-  put(extra.path.slice(1)+'.html',editImagePage(optimize(scene,extra.path),put,files,true))
+  put(extra.path.slice(1)+'.html',configureTool(editImagePage(optimize(scene,extra.path),put,files,true),extra.path))
  }
  const html=optimize(i===0?home(s,put):s,page.path)
- put(file,tools.some(t=>t.path===page.path)?editImagePage(html,put,files,page.path!=='/edit-text-in-image'):html)
+ put(file,tools.some(t=>t.path===page.path)?configureTool(editImagePage(html,put,files,page.path!=='/edit-text-in-image'),page.path):html)
 }
 await thumbnails(put)
 for(const ext of ['css','mjs'])put('assets/admin.'+ext,readSource('admin.'+ext))

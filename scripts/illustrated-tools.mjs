@@ -8,7 +8,7 @@ const pairs={
  3:['Lemon','Peach','Fruit label'],4:['Save','Save draft','Project dialog'],
  5:['Pier Hall','Harbor Assembly Hall','Event poster'],6:['BOKS','BOOKS','Bookstore'],
  7:['Time to answer emails','The cat called dibs','Cat meme'],
- 9:['SUMMER SALE','Erase','Storefront'],10:['OPEN','ABIERTO','Shop sign'],
+ 9:['SUMMER SALE','1 area','Storefront'],10:['OPEN','ABIERTO','Shop sign'],
  11:['Emma','Luna','Place card'],12:['$4.50','$5.50','Café menu'],
  13:['Disco','Groove','Record sleeve'],14:['Mint','Sage','Soap label'],
  15:['Sunset','Golden','Mountain print'],16:['Page views','New visitors','Report']
@@ -69,7 +69,7 @@ export function lessonTemplate(html,parts,put){
  <div class="band"><section class="wrap space article" id="how-it-works">
  <div class="center"><div class="kicker">Step by step · ${subject}</div><h2>How to ${phrase}</h2><div class="lesson-lead">${note}</div></div>
  <ol class="et-steps">${steps.map((text,i)=>`<li>
- <div class="drawing">${i===1?`<div class="mock"><small>Original text</small><span>${old}</span><small>${id===9?'Action':id===10?'Your translation':'New text'}</small><div><span>${next}<i></i></span><b>Add +</b></div></div>`:
+ <div class="drawing">${i===1?`<div class="mock"><small>Original text</small><span>${old}</span><small>${id===9?'Action':id===10?'Your translation':'New text'}</small><div><span>${next}<i></i></span><b>${id===9?'Remove Text':'Add +'}</b></div></div>`:
  `<div class="pick">${img(i?output:sample,(i?'After · '+next:'Before · '+old))}<strong>${i?'After':'Before'}</strong></div>`}</div>
  <h3><b>${i+1}</b>${[s1,s2,s3][i]}</h3><p>${text}</p></li>`).join('')}</ol>
  <div class="center">${example(sample,'Practice with this image')}</div></section></div>

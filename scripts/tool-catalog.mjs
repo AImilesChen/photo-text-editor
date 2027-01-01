@@ -10,7 +10,7 @@ export const specialty=[
   label:'Replace Emma with Luna',sample:'place card',hint:'Keep the name separate from the table number.',
   detail:'The capital L in Luna loops below the rest of the name. The table number sits just underneath it. Use the straight lines of smaller type above and below the name as guides for the angle.',
   steps:['Choose the place card or upload a photo. Select the whole name, including the long curves of the capital. Use Manual select if the scan only finds the printed lines.',
-   'Check Original text, then enter the new name. In Advanced settings, open Type &amp; position. Set Angle to follow the card and compare the height of the lowercase letters.',
+   'Check Original text, then enter the new name. Set Angle below the text field to follow the card and compare the height of the lowercase letters.',
    'Choose Add, then Generate image. Open a result and drag the divider over the name. Check both the loop of the L and the line underneath.'],
   limit:'The angle control rotates a straight line. A sharply receding surface or a curved inscription can still look uneven.',
   faq:[
@@ -47,10 +47,10 @@ export const specialty=[
   intro:'Select a word to see similar fonts. Compare stroke weight, size and spacing before replacing the text.',
   meta:'Match a font in an image by comparing similar typefaces. Adjust weight, spacing and angle, then preview the replacement alongside the original.',
   example:'A record sleeve in two words',alt:'Illustrated record sleeve showing Groove in yellow script',
-  label:'Compare the curves in Disco and Groove',sample:'record sleeve',hint:'Select lettering to open Type &amp; position.',
+  label:'Compare the curves in Disco and Groove',sample:'record sleeve',hint:'Select lettering to compare font samples.',
   detail:'Both words contain a lowercase o. Look at its opening, the angle of the stroke and the width of the outline. Ignore the overall word width.',
   steps:['Open the record sleeve or choose an image. Select one line with a consistent style. Correct any misread letters in Original text before matching.',
-   'Type &amp; position opens when you select a line. Try Match from original or choose a font from the list. Compare the tallest letters first, then refine the weight and spacing.',
+   'Compare the suggested fonts below the image. Try Match from original or choose a font from the list. Compare the tallest letters first, then refine the weight and spacing.',
    'Type the new word, choose Add and generate a preview. Compare the shared letters at the same zoom level. Use Edit again to fine-tune the closest result.'],
   limit:'You get a visual approximation from available fonts. This tool cannot certify the exact font name or extract a font file.',
   faq:[
@@ -75,7 +75,7 @@ export const specialty=[
   limit:'Strong reflections, transparent bottles and wraparound labels may need a different source photo. Verify all product claims before publishing.',
   faq:[
    ['Can I change a size without changing the brand name?','Yes. Select only the size and its unit, for example 250 ml. Keep brand artwork, barcode lines and surrounding symbols out of the mask.'],
-   ['What if the label is angled?','Use a printed rule as a reference. Adjust Angle under Type &amp; position until the replacement follows the same slope. Inspect both ends on curved packaging.'],
+   ['What if the label is angled?','Use a printed rule as a reference. Adjust Angle below the text field until the replacement follows the same slope. Inspect both ends on curved packaging.'],
    ['Can I create several variants?','Work from the original photo for each variant. Save one result, return to the editor and change the name again. Reusing a downloaded JPG can introduce compression artifacts.'],
    ['Which file should I use for a listing?','Use PNG for crisp, flat artwork. For a photographic listing with a file size limit, compare a JPG at your intended display size. Check the small print after export.']
   ],related:['edit-price-in-image','edit-text-in-jpg']

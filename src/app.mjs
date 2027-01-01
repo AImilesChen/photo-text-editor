@@ -87,6 +87,36 @@ const message=text=>{
 }
 const notice=text=>id('notice').textContent=text
 const current=()=>items[active]
+const tool=editor.dataset.tool,removing=tool==='remove'
+const selectPrompt=editor.dataset.prompt||'Select a line to edit.'
+const selectionPrompt=removing?'Tap again to deselect, or select more text.':tool==='price'?'Enter the new price, including currency.':tool==='font'?'Compare the font samples below.':tool?id('replace').placeholder+'.':'Enter the new wording.'
+const colorLabels=Array.from(id('color').closest('.row').querySelectorAll('label'))
+const quick=document.createElement('div')
+quick.className='row tool-quick'
+if(editor.dataset.quick){
+ // Move the real controls so preview, undo, and export always read the same values.
+ for(const key of editor.dataset.quick.split(' '))quick.append(id(key).closest('label'))
+ $('.edit-actions').before(quick)
+}
+if(tool==='font'){
+ $('.edit-fields').before(id('variants'))
+ quick.append(id('rematch'))
+}
+const repeat=document.createElement('input')
+repeat.type='checkbox'
+const sameLines=b=>items.filter(it=>it!==b&&!it.queued&&!changed(it)&&b.text.trim()&&it.text.trim()===b.text.trim())
+if(tool==='replace'){
+ const label=document.createElement('label')
+ label.className='tool-repeat'
+ label.append(repeat,document.createElement('span'))
+ $('.edit-fields').after(label)
+}
+if(removing){
+ $('.edit-fields').hidden=id('erase-text').hidden=id('language').hidden=true
+ id('remove').closest('.row').hidden=true
+ id('deselect').textContent='Deselect area'
+ id('controls').querySelector('.panelhead').append(id('clear-changes'),id('generate'))
+}
 const revisions=[]
 const manual=$('[data-action=manual]')
 const rail=$('.rail')
@@ -98,7 +128,7 @@ recent.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24
 recent.setAttribute('aria-label','Drafts for this image')
 rail.append(recent)
 const galleryLink=document.createElement('button')
-galleryLink.id='all-results';galleryLink.textContent='← Results'
+galleryLink.id='all-results';galleryLink.textContent=removing?'← Back to editor':'← Results'
 rail.prepend(galleryLink)
 const editScan=id('edit-scan')
 function showScan(open){
@@ -112,7 +142,7 @@ action('edit-scan',()=>{
 function settings(open){
  id('advanced').hidden=!open
  id('settings').setAttribute('aria-expanded',String(open))
- if(!open)id('mask').open=false
+ if(!open||removing)id('mask').open=open
 }
 action('settings',()=>settings(id('advanced').hidden))
 function describe(b){
@@ -120,10 +150,38 @@ function describe(b){
 }
 // Only changes explicitly added by the user belong to the generation queue.
 const submitted=()=>items.map(b=>b.queued||{...b,value:'',erase:false})
+function queueSnapshot(b){
+ const {queued,...draft}=b
+ b.queued=structuredClone(draft)
+}
+function toggleRemoval(index,save=true){
+ if(save)record()
+ const b=items[index]
+ if(b.queued){
+  clearChange(b)
+  if(active<0)active=items.findLastIndex(it=>it.queued)
+ }else{
+  active=index
+  b.erase=true
+  b.value=''
+  queueSnapshot(b)
+ }
+ setMode('select');showScan(false);sync()
+ message(items.some(it=>it.queued)?selectionPrompt:selectPrompt)
+}
 function renderChanges(){
  const pending=items.filter(b=>b.queued)
- id('controls').hidden=editor.className!=='editing'||scanning||(!current()&&!pending.length)
+ id('controls').hidden=editor.className!=='editing'||scanning||(!removing&&!current()&&!pending.length)
  id('edit').hidden=editor.className==='editing'&&id('controls').hidden
+ if(removing){
+  id('change-list').hidden=true
+  id('generate').disabled=!pending.length
+  id('generate').textContent='Remove Text'+(pending.length?' ('+pending.length+')':'')
+  id('clear-changes').hidden=!pending.length
+  $('.scan-tips strong').textContent=pending.length?pending.length+(pending.length===1?' area selected':' areas selected'):'Remove text'
+  $('.scan-tips p').textContent=pending.length?'Select more text or tap a marked area to deselect it.':'Select a highlighted line or use Manual select to draw a box.'
+  return
+ }
  id('change-list').hidden=!pending.length||!!current()
  id('add').disabled=!current()||!changed(current())
  id('add').textContent=current()?.queued?'Update':'Add ＋'
@@ -151,6 +209,7 @@ action('clear-changes',()=>{
  record()
  for(const b of items)if(b.queued)clearChange(b)
  sync()
+ if(removing)message(selectPrompt)
 })
 // Keep a small history of editable drafts for this image only. Never store pixels.
 recent.onclick=()=>{
@@ -365,7 +424,7 @@ async function initialScan(allowCloud){
  if(!next)return scan()
  items=next
  active=-1;setMode('select');sync();showScan(false)
- message('Select a line to edit.')
+ message(selectPrompt)
 }
 // Reuse the small bundled language readers only on high-evidence
 // unresolved text regions. A low confidence result stays unlabelled.
@@ -427,7 +486,7 @@ function phase(name){
  id('result').hidden=name!=='finished'
  id('detector').hidden=name!=='editing'
  id('retry').hidden=name!=='editing'||!!busy
- id('jump').textContent=name==='finished'?'Compare & download ↓':'Edit text ↓'
+ id('jump').textContent=name==='finished'?'Compare & download ↓':removing?'Remove text ↓':'Edit text ↓'
  all('.tools button').forEach(n=>n.disabled=name==='empty')
  id('name').textContent=name==='finished'?'Result':'Image'
 }
@@ -507,8 +566,14 @@ function queueChange(){
  const b=current()
  if(!b||!changed(b)||busy)return
  record()
- const draft={...b};delete draft.queued
- b.queued=structuredClone(draft)
+ if(tool==='replace'&&repeat.checked&&!b.erase){
+  for(const it of sameLines(b)){
+   if(!it.styled){suggest(it,original);it.styled=true}
+   it.value=b.value
+   queueSnapshot(it)
+  }
+ }
+ queueSnapshot(b)
  active=-1;settings(false);setMode('select');sync()
  message('Change added. Select another line or generate your image.')
  id('generate').scrollIntoView({block:'nearest'})
@@ -518,6 +583,7 @@ action('add',queueChange)
 action('deselect',()=>{
  const b=current()
  if(!b)return
+ if(removing)return toggleRemoval(active)
  record()
  if(b.queued)items[active]={...structuredClone(b.queued),queued:b.queued}
  else clearChange(b)
@@ -611,7 +677,9 @@ function item(b){
 function focusBox(b){
  if(!b){message('Draw a slightly larger box.');return}
  if(items.length>=100){message('Delete a region before adding another.');return}
- record();items.push(item(b));active=items.length-1;setMode('select');sync();message('Enter new wording or choose Remove text in this area.')
+ record();items.push(item(b))
+ if(removing)return toggleRemoval(items.length-1,false)
+ active=items.length-1;setMode('select');sync();message(selectionPrompt)
 }
 const point=e=>{const r=overlay.getBoundingClientRect();return {x:clamp(Math.round((e.clientX-r.left)*canvas.width/r.width),0,canvas.width),y:clamp(Math.round((e.clientY-r.top)*canvas.height/r.height),0,canvas.height)}}
 function brush(p){
@@ -628,7 +696,8 @@ function brush(p){
 function editSelected(){
  if(!current())return
  showScan(false)
- const field=id(current().erase?'erase-text':'replace')
+ if(removing)return
+ const field=id(current().erase?'erase-text':tool==='font'?'font':'replace')
  field.focus({preventScroll:true})
  field.scrollIntoView({block:'nearest'})
  id('selection').scrollIntoView({block:'nearest'})
@@ -660,7 +729,8 @@ overlay.onpointerup=e=>{
   if(box){focusBox(box);editSelected();return}
   const idx=items.findLastIndex(b=>start.x>=b.x&&start.x<=b.x+b.w&&start.y>=b.y&&start.y<=b.y+b.h)
   if(idx>=0){
-   active=idx;sync();message('Enter the new wording.')
+   if(removing)return toggleRemoval(idx)
+   active=idx;sync();message(selectionPrompt)
    editSelected()
   }else{paint();message(touch?'Tap Manual select to draw a box.':'Drag over the words to select them.')}
   return
@@ -713,9 +783,21 @@ function feedback(){
  id('fit').textContent=fitHint(b)
  id('areas').options[active].textContent=title(b,active)
  renderChanges()
+ if(tool==='font'){
+  id('variants').hidden=!!b.erase
+  for(const btn of all('#variants button')){
+   btn.setAttribute('aria-pressed',String(btn.dataset.font===b.font))
+   btn.querySelector('span').textContent=b.value.trim()||b.text.trim()||'Aa Bb 123'
+  }
+ }
  const count=Array.from(b.value).length
  id('letter-count').textContent=count&&!b.erase?count+(count===1?' char':' chars'):''
- notice(b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b))
+ if(tool==='replace'){
+  const matches=sameLines(b).length
+  repeat.parentElement.hidden=b.erase||!matches
+  repeat.nextElementSibling.textContent='Also replace '+matches+' identical '+(matches===1?'line':'lines')
+ }
+ notice(removing?'':b.erase?'The editor will fill the marked area with the surrounding background. Check the mask first.':checkArea(b))
 }
 function resetSuggestions(){
  id('accept').hidden=true;id('choices').hidden=true
@@ -725,10 +807,7 @@ function resetSuggestions(){
 let lastSelection
 function sync(){
  const b=current()
- if(b&&b!==lastSelection&&editor.dataset.focus==='font'){
-  settings(true)
-  id('type').open=true
- }
+ if(b!==lastSelection)repeat.checked=false
  lastSelection=b
  resetSuggestions()
  id('selection').hidden=id('area-settings').hidden=!b
@@ -746,7 +825,10 @@ function sync(){
  id('undo').disabled=!history.length;id('redo').disabled=!future.length
 
  if(b){
- if(!b.styled){suggest(b,original);b.styled=true}
+ if(!b.styled){
+  suggest(b,original);b.styled=true
+  if(tool==='price'&&/^[\p{Sc}\d\s.,'’+-]+$/u.test(b.text)&&/\d/.test(b.text))b.align='right'
+ }
  if(b.readings?.length>1&&b.bounds.every((v,i)=>v===[b.x,b.y,b.w,b.h][i])){
   const options=b.readings.filter(r=>r.text!==b.text)
   id('choices').replaceChildren(...options.map(r=>new Option(r.text,r.text)))
@@ -756,9 +838,17 @@ function sync(){
  }
  id('variants').replaceChildren(...(b.variants||[]).map(v=>{
   const btn=document.createElement('button')
-  btn.textContent=v.font;btn.style.fontFamily='"'+v.font+'",sans-serif'
+  const face='"'+v.font+'",sans-serif'
+  if(tool==='font'){
+   const sample=document.createElement('span')
+   sample.style.fontFamily=face
+   sample.style.fontWeight=v.weight
+   sample.dir='auto'
+   btn.dataset.font=v.font
+   btn.append(sample,v.font)
+  }else{btn.textContent=v.font;btn.style.fontFamily=face}
   btn.title='Apply '+v.font+' and suggested spacing'
-  btn.onclick=()=>{if(!busy){record();Object.assign(b,{font:v.font,weight:v.weight,tracking:v.tracking});sync()}}
+  btn.onclick=()=>{if(!busy){record();Object.assign(b,{font:v.font,weight:v.weight,tracking:v.tracking,userFont:true});sync()}}
   return btn
  }))
  id('areas').value=String(active)
@@ -767,7 +857,8 @@ function sync(){
  id('erase-text').textContent=b.erase?'Undo erase':'Erase'
  $('.new-line').hidden=!!b.erase
  for(const key of ['wording','fit','type'])id(key).hidden=!!b.erase
- id('color').closest('.row').querySelectorAll('label').forEach(n=>n.hidden=!!b.erase)
+ quick.hidden=!!b.erase
+ colorLabels.forEach(n=>n.hidden=!!b.erase)
  $('#selection label span').hidden=b.conf===undefined
  id('confidence').textContent=b.conf===undefined?'Manual':!b.text?'Enter original':b.conf<80?'Check spelling':'Detected'
  feedback()
@@ -783,6 +874,7 @@ id('areas').onchange=()=>{
   message('Showing uncertain readings. Undo to hide them again.')
   setMode('select');sync();return
  }
+ if(removing&&id('areas').value!=='')return toggleRemoval(+id('areas').value)
  active=+id('areas').value
  setMode('select');sync();editSelected()
 }
@@ -1061,7 +1153,7 @@ async function scan(){
  const added=boxes.filter(b=>!items.some(it=>Math.abs(it.x-b.x)<5&&Math.abs(it.y-b.y)<5)).slice(0,100-items.length)
  if(items.length&&added.length)record()
  items.push(...scannedItems(added))
- message(items.length?'Select a line to edit.':'No text found. Use Edit scan results to draw a box or rescan.')
+ message(items.length?selectPrompt:'No text found. Use Edit scan results to draw a box or rescan.')
  }catch{if(seq===job)message('Scan unavailable. Use Manual select or try Rescan.')}
  finally{clearTimeout(timer);if(seq===job){setBusy(null);sync();showScan(!items.length)}}
 }
@@ -1160,7 +1252,7 @@ function review(indexes){
   const b=items[i].queued,btn=document.createElement('button')
   btn.className='review-area'
   btn.textContent='Edit area '+(i+1)+' · '+(b.text.trim()||'Unread text')+' → '+(b.erase?'Remove text':b.value.trim())
-  btn.onclick=()=>{dialog.close();active=i;setMode('select');sync();id('original').focus()}
+  btn.onclick=()=>{dialog.close();active=i;setMode('select');sync();id(removing?'settings':'original').focus()}
   body.append(btn)
  }
  const ok=document.createElement('button')
@@ -1306,6 +1398,7 @@ function compareVersion(i){
  id('all-results').focus({preventScroll:true})
 }
 action('all-results',()=>{
+ if(removing)return backToEditor()
  setPair(false);resultView('grid')
  cards.children[selectedVersion]?.querySelector('button').focus({preventScroll:true})
 })
@@ -1323,7 +1416,7 @@ function addCard(i){
  open.append(tag,preview)
  open.onclick=()=>compareVersion(i)
  save.className='card-download'
- save.setAttribute('aria-label','Download '+resultName(i)+' as PNG')
+ save.setAttribute('aria-label','Download '+resultName(i)+(editor.dataset.export==='jpeg'?' as JPG':' as PNG'))
  save.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download'
  save.onclick=()=>exportCards([i],save)
  card.append(open,save);cards.append(card)
@@ -1366,6 +1459,8 @@ async function exportCards(indices,button,jpeg=editor.dataset.export==='jpeg'){
 action('generate',()=>generate(false))
 async function generate(confirmed){
  if(busy)return
+ // An eraser selection stays live while its handles and brush are being adjusted.
+ if(removing)for(const b of items)if(b.queued)queueSnapshot(b)
  const batch=submitted(),changes=batch.filter(changed)
  if(!changes.length){notice('Enter new text or choose Remove text in this area.');id('erase-text').focus();return}
  const overlap=overlapping(batch)
@@ -1383,7 +1478,7 @@ async function generate(confirmed){
   id('result-changes').textContent=changes.map(describe).join(' · ')
   id('dimensions').textContent=canvas.width+' × '+canvas.height+' px'
   drawVersion(ctx,0);output=ctx.getImageData(0,0,canvas.width,canvas.height)
-  splitPixel=null;phase('finished');paint();paintResult(50);resultView('grid');renderSave()
+  splitPixel=null;phase('finished');paint();paintResult(50);showOutput();renderSave()
   return
  }
  const key=repairKey(id('repair').value,changes)
@@ -1435,7 +1530,7 @@ async function generate(confirmed){
  cards.querySelectorAll('.result-thumb').forEach((btn,i)=>{
   btn.querySelector('span').textContent=resultName(i)
   btn.setAttribute('aria-label','Enlarge and compare '+resultName(i))
-  btn.parentElement.querySelector('.card-download').setAttribute('aria-label','Download '+resultName(i)+' as PNG')
+  btn.parentElement.querySelector('.card-download').setAttribute('aria-label','Download '+resultName(i)+(editor.dataset.export==='jpeg'?' as JPG':' as PNG'))
  })
  id('download-all').hidden=versions.length===1
  id('download-all').textContent='Download all ('+versions.length+')'
@@ -1452,7 +1547,7 @@ async function generate(confirmed){
  savedDraft={original,image:repaired,batch:resultBatch,versions,repair:id('repair').value,selection:snapshot(),created:Date.now(),owner:window.pteUser?.id}
  persist()
  message(hint?'Result ready. '+hint:cached?'Background reused.':'Result ready.')
- resultView('grid')
+ showOutput()
  }catch{
   if(seq===job){
    leaveResults();output=null;phase('editing');sync()
@@ -1463,9 +1558,14 @@ async function generate(confirmed){
  }
  finally{clearTimeout(timer);if(seq===job)setBusy(null)}
 }
+function showOutput(){
+ if(!removing)return resultView('grid')
+ compareVersion(0)
+ $('#result h2').textContent='Text removed'
+}
 action('compare-view',()=>paintResult(50))
 action('clean',()=>paintResult(0,true))
-action('again',()=>{leaveResults();setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();fit();message('Edit a line or adjust its mask.');$('.workspace').scrollIntoView({block:'start'})})
+action('again',()=>{leaveResults();setPair(false);ctx.putImageData(original,0,0);phase('editing');output=null;sync();fit();message(removing?selectionPrompt:'Edit a line or adjust its mask.');$('.workspace').scrollIntoView({block:'start'})})
 action('before',()=>paintResult(0));action('after',()=>paintResult(100))
 id('compare').oninput=e=>paintResult(+e.target.value)
 id('format').onchange=e=>{id('quality-row').hidden=e.target.value!=='jpeg';id('download').textContent=e.target.value==='jpeg'?'Download JPG':'Download PNG'}
