@@ -1272,11 +1272,32 @@ const historyBar=document.createElement('div')
 historyBar.className='pte-history-bar'
 historyBar.innerHTML='<span></span><button>Save this and future edits locally · 7 days</button><a href="/history">View history</a>'
 let exportedBatch
+function hasUnsavedEdits(){
+ if(!original)return false
+ if(output)return !savedDraft?.saved&&exportedBatch!==resultBatch
+ const edits=items.filter(b=>b.queued||changed(b))
+ if(!edits.length)return false
+ if(!savedDraft||(!savedDraft.saved&&savedDraft.batch!==exportedBatch))return true
+ return id('repair').value!==savedDraft.repair||
+  JSON.stringify(edits)!==JSON.stringify(savedDraft.selection.items.filter(b=>b.queued||changed(b)))
+}
 editor.addEventListener('pte-before-leave',event=>{
- if(!original)return
- const dirty=output?(!savedDraft?.saved&&exportedBatch!==resultBatch):
-  items.some(b=>b.queued||b.erase||b.value.trim())
- if(dirty&&!confirm('Leave this page? Unsaved changes to your image will be lost.'))event.preventDefault()
+ if(!hasUnsavedEdits())return
+ event.preventDefault()
+ say('Leave this edit?',output?'Save or download your result before leaving.':'Your unsaved changes will be lost if you leave.')
+ const actions=document.createElement('div')
+ actions.className='leave-actions'
+ const stay=document.createElement('button'),leave=document.createElement('button')
+ stay.type=leave.type='button'
+ stay.className='btn primary'
+ leave.className='btn'
+ stay.textContent='Keep editing'
+ leave.textContent='Leave page'
+ stay.onclick=()=>dialog.close()
+ leave.onclick=()=>location.assign(event.detail.href)
+ actions.append(stay,leave)
+ id('dialogbody').append(actions)
+ stay.focus()
 })
 const saveToggle=historyBar.querySelector('button')
 id('result').append(historyBar)

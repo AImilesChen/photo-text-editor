@@ -135,6 +135,13 @@ try{
    await p.click('.sn-brand')
    assert.ok(await p.isVisible('#result'))
   }
+  if(tool==='poster'){
+   await p.click('#site-head .sn-brand')
+   assert.equal(await p.innerText('dialog[open] #dialogtitle'),'Leave this edit?')
+   assert.equal(new URL(p.url()).pathname,path)
+   await p.getByRole('button',{name:'Keep editing'}).click()
+   assert.ok(await p.isVisible('#result'))
+  }
   assert.equal(await p.inputValue('#format'),jpg?'jpeg':'png')
   if(tool==='remove'){
    assert.ok(await p.isHidden('#gallery'))
@@ -143,10 +150,9 @@ try{
    assert.equal(await p.inputValue('#compare'),'50')
    await p.click('#nav a[href="/remove-text-from-image"]')
    assert.ok(await p.isVisible('#result'))
-   let warned=false
-   p.once('dialog',async d=>{warned=d.type()==='confirm';await d.dismiss()})
    await p.click('#login-credits')
-   assert.ok(warned&&await p.isVisible('#result'))
+   await p.getByRole('button',{name:'Keep editing'}).click()
+   assert.ok(await p.isVisible('#result'))
   }
   const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
   const file=await download.path(),meta=await sharp(file).metadata()
@@ -163,14 +169,16 @@ try{
    await p.click('[data-action=manual]')
    await p.locator('#overlay').press('Enter')
    assert.equal(await p.innerText('#generate'),'Remove Text (1)')
-   p.once('dialog',d=>d.accept())
    await p.click('#nav a[href="/pricing"]')
+   await p.getByRole('button',{name:'Leave page'}).click()
    await p.waitForURL(base+'/pricing')
-  }else if(tool==='home'||tool==='poster'){
-   const link=tool==='home'?'header .pn-history':'#site-foot a[href="/remove-text-from-image"]'
-   const target=tool==='home'?'/history':'/remove-text-from-image'
-   await p.locator(link).first().click()
-   await p.waitForURL(base+target)
+  }else if(tool==='poster'){
+   await p.click('#again')
+   await p.click('#site-head .sn-brand')
+   await p.waitForURL(base+'/')
+  }else if(tool==='home'){
+   await p.locator('header .pn-history').first().click()
+   await p.waitForURL(base+'/history')
   }
  }
  assert.equal(seen.size,15);assert.equal(calls,15);assert.ok(downloads>=15)

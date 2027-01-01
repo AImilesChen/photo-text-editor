@@ -103,7 +103,7 @@ document.addEventListener('click',e=>{
   destination.scrollIntoView({block:'start'})
   return
  }
- if(!editor.dispatchEvent(new Event('pte-before-leave',{cancelable:true})))e.preventDefault()
+ if(!editor.dispatchEvent(new CustomEvent('pte-before-leave',{cancelable:true,detail:{href:a.href}})))e.preventDefault()
 })
 for(const a of nav.querySelectorAll('a'))if(a.pathname===location.pathname&&!a.hash)a.setAttribute('aria-current','page')
 mobile.addEventListener('change',()=>drawer(false))
