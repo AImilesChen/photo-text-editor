@@ -113,6 +113,7 @@ export async function toolPage(template,p,put){
 }
 export function optimize(html,path){
  if(searchCopy[path])html=metadata(html,{path,...searchCopy[path]})
+ if(searchCopy[path]?.h1)html=html.replace(/<h1>.*?<\/h1>/,()=>'<h1>'+searchCopy[path].h1+'</h1>')
  if(tools.some(t=>t.path===path))html=expandGuide(html,path,tools)
  const url=root+path
  const title=html.match(/<title>(.*?)<\/title>/)[1].replaceAll('&amp;','&')

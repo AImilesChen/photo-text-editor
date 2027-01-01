@@ -58,15 +58,26 @@ export function expandGuide(html,path,tools){
  const render=s=>escape(s.replaceAll('~',phrase))
  const item=([heading,...paragraphs])=>`<div><h3>${render(heading)}</h3>${paragraphs.map(p=>'<p>'+render(p)+'</p>').join('')}</div>`
  const profile=searchCopy[path]
- const common=questions.map(key=>key==='input'&&profile.question?[profile.question,profile.answer]:answers[key])
+ const scenarioKey=questions.includes('restore')?'restore':'zoom'
+ const common=questions.map(key=>{
+  if(key==='input'&&profile.question)return [profile.question,profile.answer]
+  if(key===scenarioKey&&profile.scenario)return profile.scenario
+  if(key==='credits')return [path==='/fix-text-in-ai-image'?'Can I fix AI text for free?':`Can I use the ${profile.term} for free?`,answers.credits[1]]
+  return answers[key]
+ })
  const more=[...faq,...common].map(([q,a])=>`<details><summary>${render(q)}<span aria-hidden="true">＋</span></summary><p>${render(a)}</p></details>`).join('')
  const related=links.map(slug=>{
   const t=tools.find(t=>t.path==='/'+slug)
   return `<a href="${t.path}"><strong>${escape(t.name)} <span aria-hidden="true">↗</span></strong>${escape(t.summary)}</a>`
  }).join('')
+ const controls=notes.map((key,i)=>{
+  const [heading,intro,steps]=lessons[key]
+  const example=i===0?profile.checks?.[0]:i===notes.length-1?profile.checks?.[1]:null
+  return item([heading,example||intro,steps])
+ }).join('')
  const body=`<div class="td-reading">
   <section><h2>${escape(title)}</h2>${sections.map(item).join('')}</section>
-  <section><h2>How to ${phrase} with more control</h2><div class="td-notes">${notes.map(key=>item(lessons[key])).join('')}</div></section>
+  <section><h2>How to ${phrase} with more control</h2><div class="td-notes">${controls}</div></section>
  </div>`
  const end=`<section class="td-related"><h2>Related tools</h2><div>${related}</div></section>
  <div class="cta"><a class="btn primary" href="#editor">${action} ↑</a><a class="textlink" href="/how-to-edit-text-in-image">Read the full editing guide →</a><a class="textlink" href="/tools">All tools →</a></div>`

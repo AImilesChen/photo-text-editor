@@ -23,12 +23,12 @@ const issues={
  10:['width','marks','order','line'],11:['signs','color','marks','type'],12:['numbers','width','grid','split'],
  13:['type','shadow','color','width'],14:['signs','color','width','numbers'],15:['edgecolor','pattern','color','grid'],16:['grid','edge','numbers','pressed']
 }
-export function fixes(id){
+export function fixes(id,diagnosis){
  const row=key=>{
   const [problem,action,detail]=checks[key]
   return `<details><summary><span>${problem}</span><span>${action}</span><b aria-hidden="true"></b></summary><p>${detail}</p></details>`
  }
  return `<div class="band"><section class="wrap space corrections"><div class="kicker">Troubleshooting</div>
- <h2>Common problems and <em>quick fixes</em></h2><p>Check the result at the size people will see it. Pick the closest issue below to see what to adjust.</p>
+ <h2>Common problems and <em>quick fixes</em></h2><p>${diagnosis}</p>
  <div class="et-faq"><div class="legend"><span>What you see</span><span>What to try</span></div>${issues[id].map(row).join('')}</div></section></div>`
 }
