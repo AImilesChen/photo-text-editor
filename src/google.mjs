@@ -43,10 +43,7 @@ function render(user){
   }
   el('avatar').onclick=()=>{el('menu').hidden=!el('menu').hidden;el('avatar').setAttribute('aria-expanded',String(!el('menu').hidden))}
   el('signout').onclick=()=>{hideMenu();update('logout')}
-  if(document.getElementById('editor'))for(const a of nav.querySelectorAll('a'))a.onclick=()=>{
-   a.target=document.getElementById('editor').classList.contains('empty')?'_self':'_blank'
-   a.rel='noopener';hideMenu()
-  }
+  for(const a of nav.querySelectorAll('a'))a.onclick=hideMenu
   refreshCredits()
  }
  if(old?.id&&old.id!==user?.id)document.querySelectorAll('.pte-download[open]').forEach(d=>d.close('cancel'))

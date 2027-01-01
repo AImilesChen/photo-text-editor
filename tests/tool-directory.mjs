@@ -1,6 +1,7 @@
 // Run against a local public build. No login, cloud recognition or real billing calls.
 import assert from 'node:assert/strict'
 import {launch} from '../lab/fixtures.mjs'
+import {searchCopy} from '../scripts/search-copy.mjs'
 import {specialty,tools} from '../scripts/tool-catalog.mjs'
 import sharp from 'sharp'
 const base='http://127.0.0.1:8793'
@@ -33,7 +34,7 @@ try{
  for(const t of specialty){
   await page.click('.td-card[href="'+t.path+'"]')
   await page.waitForURL(base+t.path)
-  assert.equal(await page.title(),t.title)
+  assert.equal(await page.title(),searchCopy[t.path].title)
   assert.equal(await page.locator('#faq details').count(),12)
   assert.equal(await page.locator('.article ol li').count(),3)
   await page.click('[data-view="0"]')

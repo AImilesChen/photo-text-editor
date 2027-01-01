@@ -1268,7 +1268,14 @@ let savedDraft=null,editingOwner=null,saving=null,saveError=''
 let resume=location.hash.match(/^#resume=([0-9a-f-]{36})$/)?.[1]
 const historyBar=document.createElement('div')
 historyBar.className='pte-history-bar'
-historyBar.innerHTML='<span></span><button>Save on this device</button><a href="/history" target="_blank" rel="noopener">View history ↗</a>'
+historyBar.innerHTML='<span></span><button>Save on this device</button><a href="/history">View history</a>'
+let exportedBatch
+editor.addEventListener('pte-before-leave',event=>{
+ if(!original)return
+ const dirty=output?(!savedDraft?.saved&&exportedBatch!==resultBatch):
+  items.some(b=>b.queued||b.erase||b.value.trim())
+ if(dirty&&!confirm('Leave this page? Unsaved changes to your image will be lost.'))event.preventDefault()
+})
 const saveToggle=historyBar.querySelector('button'),historyButton=document.createElement('button')
 id('result-changes').after(historyButton)
 id('gallery').prepend(historyBar)
@@ -1452,7 +1459,10 @@ async function exportCards(indices,button,jpeg=editor.dataset.export==='jpeg'){
   }
   const zipped=indices.length>1,file=zipped?await bundle(files):files[0].file
   if(versions!==target||!file?.size||!await access.confirm())return
-  if(versions===target)saveFile(file,zipped?'photo-text-results.zip':files[0].name)
+  if(versions===target){
+   saveFile(file,zipped?'photo-text-results.zip':files[0].name)
+   exportedBatch=resultBatch
+  }
  }catch(e){say('Download unavailable',e.status===402||e.status===409?'Your balance or account changed. Click Download to see your options.':'Check your connection and sign in again. Retrying the same results won’t cost another unlock.')}
  finally{button.replaceChildren(...label);exporting=false}
 }

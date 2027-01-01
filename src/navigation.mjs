@@ -79,16 +79,32 @@ document.addEventListener('keydown',e=>{
 nav.addEventListener('focusin',e=>{if(!mobile.matches&&active&&e.target!==active&&!panel(active).contains(e.target))show()})
 header.addEventListener('focusout',e=>{if(e.relatedTarget&&!header.contains(e.relatedTarget))drawer(false)})
 document.addEventListener('wheel',e=>{if(!mobile.matches&&!e.target.closest('.sn-panel'))show()},{passive:true})
-// Keep an in-progress image available when leaving the editor for another tool.
-header.addEventListener('click',protectDraft,true)
-$('#site-foot').addEventListener('click',protectDraft,true)
-function protectDraft(e){
+// Leave modified clicks (including open in new tab) to the browser.
+document.addEventListener('click',e=>{
  const a=e.target.closest('a')
- if(!a||a.protocol==='mailto:')return
- const draft=$('#editor:not(.empty)')
- a.target=draft&&(a.pathname!==location.pathname||!a.hash)?'_blank':'_self'
- a.rel='noopener'
-}
+ const editor=$('#editor')
+ if(!a||!editor||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||
+    a.origin!==location.origin||a.hasAttribute('download')||a.target&&a.target!=='_self')return
+ if(a.pathname===location.pathname){
+  if(a.hash&&a.hash!=='#editor'){
+   // Keep the result history entry when reading an on-page guide.
+   const section=document.getElementById(a.hash.slice(1))
+   if(section&&editor.dataset.results){
+    e.preventDefault()
+    section.scrollIntoView({block:'start'})
+   }
+   return
+  }
+  e.preventDefault()
+  const workspace=editor.querySelector('.workspace')
+  const destination=!editor.classList.contains('empty')&&workspace?.getClientRects().length?workspace:editor
+  destination.tabIndex=-1
+  destination.focus({preventScroll:true})
+  destination.scrollIntoView({block:'start'})
+  return
+ }
+ if(!editor.dispatchEvent(new Event('pte-before-leave',{cancelable:true})))e.preventDefault()
+})
 for(const a of nav.querySelectorAll('a'))if(a.pathname===location.pathname&&!a.hash)a.setAttribute('aria-current','page')
 mobile.addEventListener('change',()=>drawer(false))
 small.addEventListener('change',footer)

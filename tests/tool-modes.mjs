@@ -25,22 +25,31 @@ try{
   }
   if(r.method()!=='GET'||path.startsWith('/api/')){errors.push(path);return route.abort()}
   if(live)return route.continue()
-  return route.fulfill({path:'.release/web'+path+(path.includes('.')?'':'.html'),...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})})
+  return route.fulfill({path:'.release/web'+(path==='/'?'/index':path)+(path.includes('.')?'':'.html'),...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})})
  })
  const seen=new Set()
- for(const {path} of tools){
+ p.on('popup',tab=>{errors.push('Unexpected popup');tab.close()})
+ for(const {path} of [{path:'/'},...tools]){
   console.log(path)
   await p.goto(base+path)
   await p.waitForSelector('#scan-notice-0')
-  const tool=await p.getAttribute('#editor','data-tool')
+  const tool=path==='/'?'home':await p.getAttribute('#editor','data-tool')
+  async function checkContent(){
+   for(const selector of ['h1',path==='/'?'#pv':'#et-guide','#faq','#site-foot']){
+    assert.ok(await p.isVisible(selector),path+' hidden '+selector)
+   }
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow on '+path)
+  }
+  await checkContent()
   assert.ok(tool&&!seen.has(tool));seen.add(tool)
   word=tool==='price'?'$4.20':'SALE'
   const original=sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="540" height="320"><rect width="540" height="320" fill="#fff6da"/><g fill="#1c2352" font-family="Arial" font-weight="bold" font-size="48"><text x="125" y="104">'+word+'</text><text x="125" y="234">'+word+'</text></g></svg>'))
   const jpg=tool==='jpeg',buffer=await (jpg?original.jpeg():original.png()).toBuffer()
-  const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.click('#drop .upload')])
+  const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.click(tool==='home'?'.zone.upload':'#drop .upload')])
   await picker.setFiles({name:jpg?'card.jpg':'card.png',mimeType:jpg?'image/jpeg':'image/png',buffer})
   await p.click('dialog.scan-choice .primary')
   await p.waitForFunction(()=>document.querySelector('#cancel').hidden&&document.querySelector('#areas').options.length>1)
+  await checkContent()
   const pick=async y=>{
    const {width,height}=await p.locator('#overlay').boundingBox()
    await p.locator('#overlay').click({position:{x:width*0.33,y:height*y/320}})
@@ -64,7 +73,7 @@ try{
    assert.ok(await p.isVisible('#replace'))
    assert.equal(await p.inputValue('#original'),word)
    const primary={font:'font',edit:'size',photo:'angle',product:'tracking',price:'align',replace:'align',poster:'effect',meme:'outline',screen:'weight',fix:'font',translate:'flow',jpeg:'color',png:'size'}
-   assert.ok(await p.isVisible('#'+primary[tool]),tool)
+   if(tool!=='home')assert.ok(await p.isVisible('#'+primary[tool]),tool)
    if(tool==='price')assert.equal(await p.inputValue('#align'),'right')
    if(tool==='translate')await p.selectOption('#flow','rtl')
    if(tool==='replace')await p.check('.tool-repeat input')
@@ -92,13 +101,37 @@ try{
   await p.click('#generate')
   if(tool!=='remove'){
    await p.waitForSelector('#gallery:visible')
+   await checkContent()
    await p.locator('.result-thumb').first().click()
   }
   await p.waitForSelector('#result:visible')
+  await checkContent()
+  await p.setViewportSize({width:375,height:820})
+  await checkContent()
+  if(tool==='remove'||tool==='home')await p.screenshot({path:out+tool+'-result.png'})
+  if(tool==='remove'){
+   await p.click('#site-head .hamb')
+   await p.click('#nav a[href="/remove-text-from-image"]')
+   assert.ok(await p.isVisible('#result'))
+   assert.equal(await p.getAttribute('#site-head .hamb','aria-expanded'),'false')
+  }
+  await p.setViewportSize({width:1280,height:900})
+  if(tool==='home'){
+   await p.click('#site-foot a[href="/#faq"]')
+   assert.ok(await p.isVisible('#result'))
+   await p.click('.sn-brand')
+   assert.ok(await p.isVisible('#result'))
+  }
   assert.equal(await p.inputValue('#format'),jpg?'jpeg':'png')
   if(tool==='remove'){
    assert.ok(await p.isHidden('#gallery'))
    assert.equal(await p.inputValue('#compare'),'50')
+   await p.click('#nav a[href="/remove-text-from-image"]')
+   assert.ok(await p.isVisible('#result'))
+   let warned=false
+   p.once('dialog',async d=>{warned=d.type()==='confirm';await d.dismiss()})
+   await p.click('#login-credits')
+   assert.ok(warned&&await p.isVisible('#result'))
   }
   const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
   const file=await download.path(),meta=await sharp(file).metadata()
@@ -115,9 +148,17 @@ try{
    await p.click('[data-action=manual]')
    await p.locator('#overlay').press('Enter')
    assert.equal(await p.innerText('#generate'),'Remove Text (1)')
+   p.once('dialog',d=>d.accept())
+   await p.click('#nav a[href="/pricing"]')
+   await p.waitForURL(base+'/pricing')
+  }else if(tool==='home'||tool==='poster'){
+   const link=tool==='home'?'header .pn-history':'#site-foot a[href="/remove-text-from-image"]'
+   const target=tool==='home'?'/history':'/remove-text-from-image'
+   await p.locator(link).first().click()
+   await p.waitForURL(base+target)
   }
  }
- assert.equal(seen.size,14);assert.equal(calls,14);assert.ok(downloads>=14)
+ assert.equal(seen.size,15);assert.equal(calls,15);assert.ok(downloads>=15)
  assert.deepEqual(errors,[])
- console.log('14 editor flows and exports passed with isolated service mocks')
+ console.log('Home + 14 editor flows, navigation, content and exports passed with isolated service mocks')
 }finally{await browser.close()}

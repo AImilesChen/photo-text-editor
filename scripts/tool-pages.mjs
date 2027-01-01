@@ -1,4 +1,5 @@
 import {expandGuide} from './tool-guides.mjs'
+import {searchCopy} from './search-copy.mjs'
 import sharp from 'sharp'
 import {directory,directoryBody,relatedLink,shortcuts,tools} from './tool-catalog.mjs'
 const root='https://phototexteditor.net'
@@ -111,6 +112,7 @@ export async function toolPage(template,p,put){
  return html
 }
 export function optimize(html,path){
+ if(searchCopy[path])html=metadata(html,{path,...searchCopy[path]})
  if(tools.some(t=>t.path===path))html=expandGuide(html,path,tools)
  const url=root+path
  const title=html.match(/<title>(.*?)<\/title>/)[1].replaceAll('&amp;','&')

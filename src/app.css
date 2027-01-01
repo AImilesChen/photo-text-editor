@@ -158,7 +158,7 @@
  #editor.empty #try img{display:none}
  #editor.empty #try{padding:6px}
 }
-#editor.empty :is(#recent,.editor-reset),#editor:not(.empty) :is(.caption,.strip,.rail strong,.tools i,#jump),
+#editor.empty :is(#recent,.editor-reset),#editor:not(.empty) :is(.rail .caption,.strip,.rail strong,.tools i,#jump),
 #editor.editing #finish,#editor.finished :is(#clear,.edit-legend),#editor .hint:empty{display:none}
 #editor:not(.empty){--gap:24px}
 #editor:not(.empty) .rail{height:72px;padding:0 var(--gap);gap:10px;border:0;flex-wrap:nowrap}
@@ -359,14 +359,14 @@
 }
 
 /* In-tab results page. Keep the original canvas for full-size comparison. */
-body:has(#editor[data-results]) :is(.tool-links,#pv),
-main:has(#editor[data-results]) > :not(#editor),
-body:has(#editor[data-results]) footer,
+#editor[data-front]:not(.empty)>.caption{display:block;margin:20px auto;text-align:center}
+#editor[data-front]:not(.empty)>.caption h1{font-size:clamp(26px,3vw,38px)}
+#editor[data-front]:not(.empty)>.caption p{margin-top:6px;font-size:15px}
 #editor[data-results] .editor-reset,
 #editor[data-results]:not([data-results=detail]) .workspace,
 #editor:not([data-results=detail]) #all-results,
 #editor[data-results=detail] :is(.rail .change,#canvasbar,#result-changes,#dimensions){display:none}
-#editor[data-results]{min-height:calc(100svh - 138px);margin:28px auto 40px}
+#editor[data-results]{margin:0 auto 40px}
 #results-page{color:#142039}
 .results-top,.gallery-actions,.task-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #results-page button,#editor #all-results{font-size:15px;font-weight:650;line-height:1.4}

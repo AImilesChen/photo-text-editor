@@ -1,4 +1,5 @@
 import {fixes} from './lesson-checks.mjs'
+import {searchCopy} from './search-copy.mjs'
 import {lessons} from './tool-lessons.mjs'
 import fs from 'node:fs'
 import {tools} from './tool-catalog.mjs'
@@ -36,7 +37,9 @@ export function lessonTemplate(html,parts,put){
   const file=src.slice(1)
   put(file,fs.readFileSync(file.replace('assets/lessons/','examples/tool-lessons/')))
  }
- const thumb='/assets/tool-'+html.match(/<link rel="canonical" href="https:\/\/phototexteditor\.net\/([a-z-]+)"/)[1]+'.webp'
+ const slug=html.match(/<link rel="canonical" href="https:\/\/phototexteditor\.net\/([a-z-]+)"/)[1]
+ const thumb='/assets/tool-'+slug+'.webp'
+ const copy=searchCopy['/'+slug]
  const choices=[[first,name],[sample,subject],[url(a[0]),a[1]],[url(b[0]),b[1]]]
  const samples=choices.map(([src,label],i)=>`<button ${i===1?'id="try" data-scene="'+id+'"':''} data-sample data-artwork="lesson" data-sample-src="${src}" title="${label}">${img(i===1?thumb:src,label,false)}</button>`).join('')
  const upload=drop.replace('/assets/edit-text/book-before.webp',first).replace('/assets/edit-text/card-before.webp',url(a[0]))
@@ -61,7 +64,7 @@ export function lessonTemplate(html,parts,put){
  const focus=`style="--x:${center(left+width/2)}%;--y:${center(top+height/2)}%;--focus:${scale}"`
  const guide=`<div class="et-design lesson" id="et-guide">
  <section class="wrap et-pair space" id="examples">
- <div class="description"><div class="kicker">Before &amp; after · ${name}</div><h2>${headline}</h2>
+ <div class="description"><div class="kicker">${id===10?'Translation layout':copy.term} · Before &amp; after</div><h2>${headline}</h2>
  <p>${explain}</p><div class="chips" aria-label="Image comparison" role="group">
  <button data-view="0" aria-pressed="false">Before</button><button data-view="2" aria-pressed="true">Compare</button><button data-view="1" aria-pressed="false">After</button></div></div>
  <div>${compare}<div class="et-caption"><span>Sample edit · Drag to compare</span>${example(first,'Try this image')}</div></div>
@@ -81,14 +84,14 @@ export function lessonTemplate(html,parts,put){
  <span>Zoom in ＋</span></button><figcaption>Look closely · ${name}</figcaption></figure>
  <div class="lesson-notes">${articles(reading,true)}</div></div>
  <div class="takeaway"><h3>What to look for</h3><p>${inspect}</p><p>${limit}</p></div></section>
- <div class="warm"><section class="wrap space" id="cases"><div class="kicker">More samples</div><h2>Two ways to <em>practice</em></h2>
- <p class="practice-intro">Choose a sample to open it in the editor. Try the exercise here before you ${phrase} for your own project.</p>\n <div class="practice">${[a,b].map(([num,label,description])=>`<article>
+ <div class="warm"><section class="wrap space" id="cases"><div class="kicker">More samples</div><h2>${copy.heading}</h2>
+ <p class="practice-intro">${copy.practice}</p>\n <div class="practice">${[a,b].map(([num,label,description])=>`<article>
  <button class="work-sample" data-sample data-artwork="lesson" data-sample-src="${url(num)}">${img(url(num),lessons[num][0])}<span>Try this image →</span></button>
  <h3>${label}</h3><p>${description}</p></article>`).join('')}</div></section></div>
- <section class="wrap space et-faq" id="techniques"><div><div class="kicker">Editor controls</div><h2>${tips.match(/<h2>(.*?)<\/h2>/)[1].replace('How to ','Tips to ').replace(' with more control','')}</h2>
+ <section class="wrap space et-faq" id="techniques"><div><div class="kicker">Editor controls</div><h2>${copy.tip}</h2>
  <a class="link" href="#editor">Back to editor ↑</a></div>
  <div class="lesson-notes">${articles(tips,false)}</div></section>
- ${fixes(id,phrase)}
+ ${fixes(id)}
  <section class="wrap space et-faq" id="faq">${base.split('id="faq">')[1].split('<details>')[0]}${faq}</div></section>
  <section class="wrap space" id="more"><div class="line"><h2>Related tools</h2><a class="link" href="/tools">All tools →</a></div>
  <div class="et-steps related td-related">${related}</div></section>

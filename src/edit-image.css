@@ -7,7 +7,10 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
  display:block;width:100%;max-width:none;min-height:0;height:auto;max-height:none;
  background:none;border:0;box-shadow:none;padding:0;margin:0;overflow:visible
 }
-.et-page #editor.empty .rail,.et-page #editor:not(.empty) :is(.et-under,.et-intro){display:none}
+.et-page #editor.empty .rail,.et-page #editor:not(.empty) .et-under{display:none}
+.et-page #editor:not(.empty) .et-hero{padding:20px 0}
+.et-page #editor:not(.empty) .et-hero h1{font-size:clamp(26px,3vw,38px)}
+.et-page #editor:not(.empty) .et-hero p{font-size:15px;margin-top:6px}
 .et-page #editor.empty .zone{color:inherit;text-align:center}
 .et-page #editor.empty .zone:hover{transform:none}
 .et-page #editor.empty .scan-notice{margin-bottom:10px}
@@ -81,6 +84,7 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .description>p{margin-top:17px}
 .et-design .kicker{display:flex;align-items:center;gap:8px;font-weight:765;text-transform:uppercase;font-size:12px;letter-spacing:.135em;color:var(--blue);margin-bottom:13px}
 .et-design .center .kicker{justify-content:center}
+.et-design #examples .kicker{white-space:normal;text-wrap:balance;line-height:1.5}
 .et-design #et-switch{display:grid;margin-top:23px;gap:6px}
 .et-design #et-switch button{background:transparent;display:flex;align-items:center;text-align:left;border-radius:14px;border:1px solid transparent;padding:10px 13px;gap:14px;line-height:1.36;font-weight:690}
 .et-design #et-switch button:hover{background:white}

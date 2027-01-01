@@ -102,7 +102,7 @@ try{
  await p.click('.pv-load')
  assert.equal((await sample).status(),200)
  await p.waitForSelector('#viewport:visible')
- assert.ok(await p.locator('#editor > .caption').isHidden())
+ for(const area of ['#editor > .caption h1','#pv','#faq','#site-foot'])assert.ok(await p.isVisible(area),area)
  await p.waitForFunction(()=>document.querySelector('#cancel').hidden)
  assert.equal(await p.locator('#image').evaluate(e=>e.width),1800)
  await p.click('#clear')
