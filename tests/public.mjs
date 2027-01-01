@@ -89,10 +89,9 @@ try{
  }
  await p.setViewportSize({width:1366,height:870})
  assert.match(await p.innerText('#trial-note'),/3 free credits on sign-up/)
- await p.click('[aria-controls="sn-resources"]')
- await p.click('header [data-info=privacy]')
- await p.waitForSelector('#dialogbody .notice-links')
- await p.click('dialog .close')
+ assert.equal(await p.locator('header [data-info=privacy], #sn-resources').count(),0)
+ assert.ok(await p.isVisible('footer a[href="/privacy-policy"]'))
+ assert.equal(await p.getAttribute('#nav a[href="/#how-it-works"]','href'),'/#how-it-works')
  await p.setInputFiles('#file','lab/data/screenshot-0-img.png')
  await p.waitForSelector('#editor.editing')
  assert.ok(await p.isHidden('#controls'))

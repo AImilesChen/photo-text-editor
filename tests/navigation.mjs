@@ -30,6 +30,11 @@ try{
   member=idx%2===0
   await p.goto(base+path)
   if(member)await p.waitForSelector('#login-avatar')
+  assert.deepEqual(await p.locator('#nav>.sn-toggle,#nav>a:not(.sn-start)').allTextContents(),['Tools','Examples','How it works','Pricing'])
+  assert.equal(await p.locator('#nav #sn-resources,header a[href="/#faq"],header [data-info="privacy"],header a[href="/privacy-policy"]').count(),0)
+  for(const href of ['/#faq','/#features','/how-to-edit-text-in-image','/privacy-policy']){
+   assert.equal(await p.locator('footer a[href="'+href+'"]').count(),1)
+  }
   for(const selector of ['.sn-grid a','.sn-column a']){
    const paths=await p.locator(selector).evaluateAll(nodes=>nodes.map(a=>a.pathname))
    assert.ok(tools.every(t=>paths.includes(t.path)),selector)
@@ -41,10 +46,13 @@ try{
     await p.waitForSelector('#sn-tools:visible')
     if(!idx)await shot('tools')
     await p.keyboard.press('Escape')
-    await p.click('[aria-controls="sn-resources"]')
-    await p.waitForSelector('#sn-resources:visible')
-    if(!idx)await shot('resources')
+    assert.ok(await p.isHidden('.sn-shade'))
+    await p.focus('[aria-controls="sn-tools"]')
+    await p.keyboard.press('ArrowDown')
+    await p.waitForSelector('#sn-tools a:focus')
     await p.keyboard.press('Escape')
+    assert.ok(await p.isHidden('#sn-tools'))
+    if(!idx)await shot('header')
     if(member){
      await p.click('#login-avatar')
      await p.waitForSelector('#login-menu:visible')
@@ -53,17 +61,28 @@ try{
     await p.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
     if(!idx)await shot('footer')
     await p.click('#sn-top')
-   }else if(width===390){
+   }else if(width===390||width===320){
     await p.click('.hamb')
+    assert.ok(await p.isHidden('#sn-tools'))
+    assert.ok(await p.isVisible('#nav a[href="/#how-it-works"]'))
+    if(!idx&&width===390)await shot('mobile')
+    await p.click('[aria-controls="sn-tools"]')
     await p.waitForSelector('#sn-tools:visible')
-    if(!idx)await shot('mobile')
+    assert.equal(await p.locator('.sn-category[aria-expanded=true]').count(),0)
     await p.click('.sn-g2 button')
     await p.waitForSelector('.sn-g2 a:visible')
-    await p.click('.hamb')
+    await p.click('.sn-g0 button')
+    assert.ok(await p.isHidden('.sn-g2 a'))
+    await p.click('#nav a[href="/#how-it-works"]')
+    await p.waitForURL(base+'/#how-it-works')
+    assert.ok(await p.isHidden('#nav'))
+    await p.waitForSelector('#how-it-works')
+    await p.goto(base+path)
+    if(member)await p.waitForSelector('#login-avatar')
     await p.click('[aria-controls="sn-foot1"]')
     await p.waitForSelector('#sn-foot1 a:visible')
     await p.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
-    if(!idx)await shot('mobile-footer')
+    if(!idx&&width===390)await shot('mobile-footer')
     await p.click('#sn-top')
    }
   }

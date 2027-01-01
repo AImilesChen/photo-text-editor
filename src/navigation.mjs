@@ -1,32 +1,31 @@
 const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s))
 const header=$('#site-head'),nav=$('#nav'),burger=header.querySelector('.hamb'),shade=$('.sn-shade')
 const mobile=matchMedia('(max-width:980px)'),small=matchMedia('(max-width:700px)')
-const toggles=all('.sn-toggle'),categories=all('.sn-category')
+const toggle=$('.sn-toggle'),tools=$('#sn-tools'),categories=all('.sn-category')
 const expanded=b=>b.getAttribute('aria-expanded')==='true'
 const set=(b,on)=>b.setAttribute('aria-expanded',String(on))
-const panel=b=>document.getElementById(b.getAttribute('aria-controls'))
-let timer,hovered
-function show(btn){
+let timer,hovered=false
+function show(on){
  clearTimeout(timer)
- for(const b of toggles){
-  set(b,b===btn)
-  panel(b).hidden=b!==btn
- }
- if(btn&&!mobile.matches&&panel(btn).id==='sn-resources')panel(btn).style.left=(btn.offsetLeft-10)+'px'
- shade.hidden=mobile.matches?!expanded(burger):!btn
+ hovered=false
+ if(on&&$('#login-avatar')?.getAttribute('aria-expanded')==='true')$('#login-avatar').click()
+ set(toggle,on)
+ tools.hidden=!on
+ if(!on&&mobile.matches)categories.forEach(b=>set(b,false))
 }
 function drawer(on){
  set(burger,on)
  nav.classList.toggle('sn-visible',on)
- show(on?toggles[0]:null)
+ shade.hidden=!on
+ show(false)
  if(on)nav.scrollTop=0
 }
 function responsive(){
  drawer(false)
- categories.forEach((b,n)=>{
+ for(const b of categories){
   b.disabled=!mobile.matches
-  set(b,!mobile.matches||n===0)
- })
+  set(b,!mobile.matches)
+ }
 }
 function footer(){
  for(const b of all('.sn-column button')){
@@ -36,23 +35,28 @@ function footer(){
  }
 }
 burger.onclick=()=>drawer(!expanded(burger))
-for(const b of toggles){
- b.onclick=()=>{show(expanded(b)&&hovered!==b?null:b);hovered=null}
- b.onpointerenter=e=>{
-  if(e.pointerType==='mouse'&&!mobile.matches&&!expanded(b)){
-   clearTimeout(timer)
-   timer=setTimeout(()=>{
-    if($('#login-avatar')?.getAttribute('aria-expanded')==='true')$('#login-avatar').click()
-    hovered=b
-    show(b)
-   },180)
-  }
+toggle.onclick=()=>show(!expanded(toggle)||hovered)
+toggle.onpointerenter=e=>{
+ if(e.pointerType==='mouse'&&!mobile.matches&&!expanded(toggle)){
+  clearTimeout(timer)
+  timer=setTimeout(()=>{show(true);hovered=true},180)
  }
- b.onpointerleave=()=>{clearTimeout(timer);hovered=null}
- b.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();show(b);panel(b).querySelector('a').focus()}}
 }
+toggle.onpointerleave=()=>{clearTimeout(timer);hovered=false}
+toggle.onkeydown=e=>{
+ if(e.key!=='ArrowDown')return
+ e.preventDefault()
+ show(true)
+ tools.querySelector(mobile.matches?'.sn-category':'a').focus()
+}
+header.onpointerleave=e=>{
+ if(e.pointerType==='mouse'&&!mobile.matches&&expanded(toggle)){
+  timer=setTimeout(()=>show(false),180)
+ }
+}
+header.onpointerenter=()=>clearTimeout(timer)
 for(const link of all('#nav>a,.sn-actions,.sn-brand')){
- link.addEventListener('pointerenter',e=>{if(!mobile.matches&&e.pointerType==='mouse')show(null)})
+ link.addEventListener('pointerenter',e=>{if(!mobile.matches&&e.pointerType==='mouse')show(false)})
 }
 for(const b of categories)b.onclick=()=>{
  const on=!expanded(b)
@@ -61,12 +65,12 @@ for(const b of categories)b.onclick=()=>{
 $('#sn-logout').onclick=()=>$('#login-signout')?.click()
 $('#sn-top').onclick=()=>{scrollTo(0,0);$('.sn-brand').focus({preventScroll:true})}
 document.addEventListener('click',e=>{
- if(!nav.contains(e.target)&&!burger.contains(e.target)||e.target.closest('#nav a,#nav [data-info]'))drawer(false)
+ if(!nav.contains(e.target)&&!burger.contains(e.target)||e.target.closest('#nav a'))drawer(false)
 })
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(expanded(burger)){drawer(false);burger.focus()}
-  else if(toggles.some(expanded)){toggles.find(expanded).focus();show(null)}
+  else if(expanded(toggle)){show(false);toggle.focus()}
  }
  if(e.key==='Tab'&&expanded(burger)){
   const links=Array.from(nav.querySelectorAll('button:not(:disabled),a')).filter(a=>a.getClientRects().length)
@@ -77,8 +81,9 @@ document.addEventListener('keydown',e=>{
   }
  }
 })
+nav.addEventListener('focusin',e=>{if(!mobile.matches&&e.target!==toggle&&!tools.contains(e.target))show(false)})
 header.addEventListener('focusout',e=>{if(e.relatedTarget&&!header.contains(e.relatedTarget))drawer(false)})
-document.addEventListener('wheel',e=>{if(!mobile.matches&&!e.target.closest('.sn-panel'))show(null)},{passive:true})
+document.addEventListener('wheel',e=>{if(!mobile.matches&&!e.target.closest('.sn-panel'))show(false)},{passive:true})
 // Keep an in-progress image available when leaving the editor for another tool.
 header.addEventListener('click',protectDraft,true)
 $('#site-foot').addEventListener('click',protectDraft,true)
@@ -92,7 +97,6 @@ function protectDraft(e){
 for(const a of nav.querySelectorAll('a'))if(a.pathname===location.pathname&&!a.hash)a.setAttribute('aria-current','page')
 mobile.addEventListener('change',responsive)
 small.addEventListener('change',footer)
-window.addEventListener('resize',()=>{if(!mobile.matches&&expanded(toggles[1]))show(toggles[1])})
 window.addEventListener('pageshow',()=>drawer(false))
 responsive()
 footer()

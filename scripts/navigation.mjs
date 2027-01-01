@@ -19,54 +19,39 @@ jpg:'M5 2h9l5 5v15H5zM14 2v6h5M8 13h4v3a2 2 0 0 1-4 0',
 png:'M5 2h9l5 5v15H5zM14 2v6h5M10 18v-6h2a2 2 0 0 1 0 4h-2',
 ai:'M10 4q1 9 9 9-8 0-9 9-1-9-9-9 8 0 9-9zM19 2v6m-3-3h6M19 18v4m-2-2h4',
 meme:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 9h.1m7.9 0h.1M8 15q4 5 8 0',
-guide:'M3 4q4-2 9 1 5-3 9-1v15q-4-2-9 1-5-3-9-1zM12 5v15',
-help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17h.01',
-shield:'M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5zM8.5 12l2.5 2.5 5-5',
 account:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2',
 logout:'M10 3H4v18h6m-1-9h12l-4-4m4 4-4 4',mail:'M3 5h18v14H3zM3 6l9 7 9-7',
-upload:'M12 16V3M6 9l6-6 6 6M3 15v5h18v-5',play:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4z',
-
-layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
-
 }
 function i(name,size=19){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[name]+'"/></svg>'}
 const groups=[
 ['Text tools',[['Edit text in image','edit-text-in-image','edit'],['Replace text in image','replace-text-in-image','replace'],['Remove text from image','remove-text-from-image','erase'],['Translate image text','translate-text-in-image','languages'],['Match a font','match-font-in-image','font']]],
 ['Photos &amp; designs',[['Change text in photo','change-text-in-photo','photo'],['Edit screenshot text','edit-text-in-screenshot','screen'],['Edit poster text','edit-text-in-poster','poster'],['Edit product image text','edit-text-in-product-image','box'],['Edit a price','edit-price-in-image','tag']]],
 ['More tools',[['Edit text in JPG','edit-text-in-jpg','jpg'],['Edit text in PNG','edit-text-in-png','png'],['Fix AI image text','fix-text-in-ai-image','ai'],['Edit meme text','edit-text-in-meme','meme']]],
-['Resources',[['How it works','#how-it-works','play'],['Features','#features','layers'],['Editing guide','how-to-edit-text-in-image','guide'],['FAQ','#faq','help'],['Image privacy','privacy-policy','shield']]]
 ]
-
-const slugs=groups.slice(0,3).flatMap(([,list])=>list.map(([,slug])=>'/'+slug))
+const resources=['Resources',[['All tools','tools'],['Pricing','pricing'],['How it works','#how-it-works'],['Features','#features'],['Editing guide','how-to-edit-text-in-image'],['FAQ','#faq']]]
+const slugs=groups.flatMap(([,list])=>list.map(([,slug])=>'/'+slug))
 if(new Set(slugs).size!==tools.length||!tools.every(t=>slugs.includes(t.path)))throw Error('Incomplete tool navigation')
 const brand='<a class="sn-brand" href="/"><img src="/assets/icon.svg" width="36" height="36" alt="">Photo Text Editor</a>'
 const link=([label,slug])=>'<a href="/'+slug+'">'+label+'</a>'
 function control(id,label,cls=''){
  return '<button type="button" aria-controls="'+id+'" aria-expanded="false" class="'+cls+'">'+label+i('down',15)+'</button>'
 }
-function group(n,privacy){
- const [title,list]=groups[n]
- const links=list.map(([label,slug,key])=>{
-  const body='<span class="sn-icon">'+i(key)+'</span>'+(key==='guide'?'Photo Text Editor guide':label)
-  if(privacy&&key==='shield')return '<button data-info="privacy">'+body+'</button>'
-  return link([body,slug])
- }).join('')
- if(n===3)return links
+function group([title,list],n){
+ const links=list.map(([label,slug,key])=>link(['<span class="sn-icon">'+i(key)+'</span>'+label,slug])).join('')
  return '<div class="sn-group sn-g'+n+'">'+control('sn-cat'+n,title+'<small>'+list.length+'</small>','sn-category')+'<div id="sn-cat'+n+'">'+links+'</div></div>'
 }
-function header(privacy,editor){
+function header(editor){
  const start='<a class="sn-start" href="'+(editor?'#editor':'/#editor')+'">Get started</a>'
  return `<header id="site-head"><div class="sn-wrap">
  ${brand}
  <nav id="nav" aria-label="Main">
  <div class="sn-member"><a href="/history">${i('history')}History</a><a href="/account">${i('account')}My account</a></div>
  ${control('sn-tools','Tools','sn-toggle')}
- <div class="sn-panel" id="sn-tools" hidden><div class="sn-grid">${[0,1,2].map(n=>group(n)).join('')}</div>
+ <div class="sn-panel" id="sn-tools" hidden><div class="sn-grid">${groups.map(group).join('')}</div>
  <div class="sn-strip"><a href="/tools">${i('grid',17)}View all 14 tools ${i('right',17)}</a>
  <div class="sn-art" aria-hidden="true"><span>✦</span>${['edit-text-in-poster','change-text-in-photo','match-font-in-image'].map(slug=>'<img alt="" width="54" height="62" src="/assets/tool-'+slug+'.webp">').join('')}<b>✦</b></div></div></div>
  <a href="/#examples">Examples</a>
- ${control('sn-resources','Resources','sn-toggle')}
- <div class="sn-panel" id="sn-resources" hidden>${group(3,privacy)}</div>
+ <a href="/#how-it-works">How it works</a>
  <a href="/pricing">Pricing</a>
  <button class="sn-member" id="sn-logout">${i('logout')}Sign out</button>${start}
  </nav>
@@ -75,8 +60,7 @@ function header(privacy,editor){
  </div><div class="sn-shade" hidden></div></header>`
 }
 function footer(description){
- const columns=groups.map(([title,items],n)=>{
- const rows=n===3?[['All tools','tools'],['Pricing','pricing'],...items.slice(0,4)]:items
+ const columns=[...groups,resources].map(([title,rows],n)=>{
  return '<div class="sn-column">'+control('sn-foot'+n,title)+'<div id="sn-foot'+n+'">'+rows.map(link).join('')+'</div></div>'
  }).join('')
  return `<footer id="site-foot"><div class="sn-wrap"><div class="sn-footgrid">
@@ -90,7 +74,7 @@ export function navigation(html,files,name){
  const renderFooter=()=>footer(description)
  const asset=ext=>'/assets/navigation.'+ext+'?v='+files['assets/navigation.'+ext].slice(0,12)
  if(!html.includes('<header>'))throw Error('Missing site header')
- const layout=html.replace(/<header>[\s\S]*?<\/header>/,()=>header(html.includes('id="dialogbody"'),html.includes('id="editor"')))
+ const layout=html.replace(/<header>[\s\S]*?<\/header>/,()=>header(html.includes('id="editor"')))
  return (layout.includes('<footer>')?layout.replace(/<footer>[\s\S]*?<\/footer>/,renderFooter):layout.replace('</body>',()=>renderFooter()+'</body>'))
   .replace('</head>',`<link rel="stylesheet" href="${asset('css')}"><script type="module" src="${asset('mjs')}"></script></head>`)
 }
