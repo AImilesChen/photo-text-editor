@@ -19,16 +19,24 @@ const checks={
 }
 const issues={
  3:['split','width','type','color'],4:['pressed','width','grid','edgecolor'],5:['split','shadow','line','crop'],
- 6:['marks','width','pattern','signs'],7:['shadow','line','edge','crop'],9:['edge','pattern','shadow','edgecolor'],
+ 6:['marks','width','pattern','signs'],7:['shadow','line','edge','crop'],
  10:['width','marks','order','line'],11:['signs','color','marks','type'],12:['numbers','width','grid','split'],
  13:['type','shadow','color','width'],14:['signs','color','width','numbers'],15:['edgecolor','pattern','color','grid'],16:['grid','edge','numbers','pressed']
 }
+const removalFixes=[
+ ['A strip of ink remains','Extend the mask on one side','Open Background and zoom in on the remaining stroke. Choose Edit again and brush over just the missed strip. Keep the opposite edge in place so the repair stays small. Check the result at the same zoom level as the original.'],
+ ['A straight line bends','Trace the line from both ends','Follow a window frame or a printed rule into the repaired area from each side. If the two ends no longer meet, use the eraser to protect the parts of the line visible between the letters. For a fully covered section, check the original artwork.'],
+ ['A second outline is visible','Include the shadow in the selection','On the cinema poster, the shadow sits below the cream letters. Look under the last letter and inside the gaps. If the dark shapes follow the word, extend the mask in the direction of the shadow and leave the surrounding stripes untouched.'],
+ ['A pale box appears on the photo','Check the texture at normal size','Compare the flat patch with the grain just outside it. If the patch follows the edges of your box, switch to a tighter mask around the individual strokes. Check the downloaded file before sharing it, since messaging apps can add compression marks of their own.']
+]
 export function fixes(id,diagnosis){
- const row=key=>{
-  const [problem,action,detail]=checks[key]
-  return `<details><summary><span>${problem}</span><span>${action}</span><b aria-hidden="true"></b></summary><p>${detail}</p></details>`
- }
+ const rows=id===9?removalFixes:issues[id].map(key=>checks[key])
+ const table=`<table class="rm-fixes" aria-label="Common problems and quick fixes">
+ <thead><tr><th scope="col">What you see</th><th scope="col">What to try</th></tr></thead>
+ <tbody>${rows.map(([problem,action,detail])=>{
+  return `<tr><th scope="row">${problem}</th><td><strong>${action}</strong><p>${detail}</p></td></tr>`
+ }).join('')}</tbody></table>`
  return `<div class="band"><section class="wrap space corrections"><div class="kicker">Troubleshooting</div>
  <h2>Common problems and <em>quick fixes</em></h2><p>${diagnosis}</p>
- <div class="et-faq"><div class="legend"><span>What you see</span><span>What to try</span></div>${issues[id].map(row).join('')}</div></section></div>`
+ ${table}</section></div>`
 }

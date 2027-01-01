@@ -11,7 +11,10 @@ export function editImagePage(html,put,files,lesson=false){
  }
  const resource=(ext,base='edit-image')=>{
   const path='assets/'+base+'.'+ext
-  if(!files[path])put(path,fs.readFileSync('src/'+base+'.'+ext))
+  if(!files[path]){
+   const file=fs.readFileSync('src/'+base+'.'+ext)
+   put(path,path==='assets/edit-image.css'?Buffer.concat([file,fs.readFileSync('src/visual-guide.css')]):file)
+  }
   return '/'+path+'?v='+files[path].slice(0,12)
  }
  const start=html.indexOf('<section class="rowblock article">')

@@ -1,4 +1,5 @@
 import {fixes} from './lesson-checks.mjs'
+import {controls} from './visual-guide.mjs'
 import {searchCopy} from './search-copy.mjs'
 import {lessons} from './tool-lessons.mjs'
 import fs from 'node:fs'
@@ -18,10 +19,10 @@ const img=(src,alt='',lazy=true)=>`<img src="${src}" alt="${alt}" decoding="asyn
 const url=(id,after=false)=>'/assets/lessons/'+id+(after?'-after.':'-before.')+(id===15?'jpg':[4,16].includes(id)?'png':'webp')
 const example=(src,label)=>`<button class="link" data-artwork="lesson" data-sample data-sample-src="${src}">${label} →</button>`
 const marker='<b aria-hidden="true"></b>'
-function articles(section,first){
+function guideItems(section){
  const items=Array.from(section.matchAll(/<div><h3>(.*?)<\/h3>([\s\S]*?)<\/div>/g))
  if(!items.length)throw Error('Missing guide text')
- return items.map(([,name,copy],k)=>`<details${first&&!k?' open':''}><summary>${name}${marker}</summary><div>${copy}</div></details>`).join('')
+ return items
 }
 export function lessonTemplate(html,parts,put){
  const id=Number(html.match(/data-task="(\d+)"/)[1])
@@ -62,6 +63,7 @@ export function lessonTemplate(html,parts,put){
  const scale=Math.min(2.6,86/width)
  const center=value=>Math.max(50/scale,Math.min(100-50/scale,value))
  const focus=`style="--x:${center(left+width/2)}%;--y:${center(top+height/2)}%;--focus:${scale}"`
+ const takeaway=`<div class="takeaway"><h3>What to look for</h3><p>${copy.detail}</p><p>${inspect}</p><p>${limit}</p></div>`
  const guide=`<div class="et-design lesson" id="et-guide">
  <section class="wrap et-pair space" id="examples">
  <div class="description"><div class="kicker">${term} · Before &amp; after</div><h2>${headline}</h2>
@@ -79,18 +81,16 @@ export function lessonTemplate(html,parts,put){
  <section class="wrap space" id="features"><div class="kicker">Details to check</div>
  <h2>${reading.match(/<h2>(.*?)<\/h2>/)[1]}</h2>
  <div class="et-pair lesson-view">
- <figure ${focus}><button class="lens" aria-pressed="false" aria-label="Zoom in on the edited area">
+ <div class="rm-example${top>=65?' low-target':''}"><figure ${focus}><button class="lens" aria-pressed="false" aria-label="Zoom in on the edited area">
  ${img(last,name+' with the edit applied')}<i style="left:${left}%;top:${top}%;width:${width}%;height:${height}%"></i>
- <span>Zoom in ＋</span></button><figcaption>Look closely · ${name}</figcaption></figure>
- <div class="lesson-notes">${articles(reading,true)}</div></div>
- <div class="takeaway"><h3>What to look for</h3><p>${copy.detail}</p><p>${inspect}</p><p>${limit}</p></div></section>
+ <span>Zoom in ＋</span></button><figcaption>Look closely · ${name}</figcaption></figure>${takeaway}</div>
+ <div class="lesson-notes">${guideItems(reading).map(([,title,body])=>`<article><h3>${title}</h3>${body}</article>`).join('')}</div></div>
+ </section>
  <div class="warm"><section class="wrap space" id="cases"><div class="kicker">More samples</div><h2>${copy.heading}</h2>
  <p class="practice-intro">${copy.practice}</p>\n <div class="practice">${[a,b].map(([num,label,description])=>`<article>
  <button class="work-sample" data-sample data-artwork="lesson" data-sample-src="${url(num)}">${img(url(num),lessons[num][0])}<span>Try this image →</span></button>
  <h3>${label}</h3><p>${description}</p></article>`).join('')}</div></section></div>
- <section class="wrap space et-faq" id="techniques"><div><div class="kicker">Editor controls</div><h2>${copy.tip}</h2>
- <a class="link" href="#editor">${id===6?'Fix AI text above':'Back to '+term} ↑</a></div>
- <div class="lesson-notes">${articles(tips,false)}</div></section>
+ ${controls(guideItems(tips),copy,id,first,last,from,to)}
  ${fixes(id,copy.diagnosis)}
  <section class="wrap space et-faq" id="faq">${base.split('id="faq">')[1].split('<details>')[0].replace(/<h2>.*?<\/h2>/,'<h2>'+term+' FAQ</h2>')}${faq}</div></section>
  <section class="wrap space" id="more"><div class="line"><h2>Related tools</h2><a class="link" href="/tools">All tools →</a></div>

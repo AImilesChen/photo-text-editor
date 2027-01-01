@@ -49,7 +49,12 @@ export default {
       ["Can I remove text from an image and put a new caption there later?","Yes. Save a clean copy if you need the picture for several future captions. If you already know the new line, replacing the original directly also gives the editor a sample of its size and style before it disappears."],
       ["Is it safe to remove text from an image before sharing private information?","For sensitive information, use a proper redaction process and inspect the final file separately. A plausible repair can still leave readable fragments. Only edit pictures you have permission to change and keep the unedited original in a safe place."]
     ],
-    notes: ["bounds","removal","texture","compare"],
+    notes: [
+      ["Keep the border outside the box","To remove unwanted text beside a frame, zoom in and draw a box around the word in the image text remover. On this label, leave the flower and the package weight outside the box.","Open Selection & mask in Advanced settings. Use the brush to include missed strokes and the eraser to protect the paper inside the o."],
+      ["Check for a second outline","Look just below the cream letters on the poster. Each one casts a dark shadow. Selecting the bright strokes alone can leave a second copy of the word behind.","If an outline remains, choose Edit again. Brush over the shadow in Selection & mask, keeping the thin stripes between the letters clear. Choose Remove Text to preview the repair."],
+      ["Follow the texture through the repair","Trace the shoreline from the untouched sand on the left to the water on the right. The curve should continue smoothly across the area where the date used to be.","Check the grain at normal size, then zoom in. If a patch repeats or a line bends, narrow the mask around the strokes. A clean copy of the artwork can help when a unique detail was completely covered."],
+      ["Compare both sides of the edit","In the image text remover, drag the divider slowly over the old date. Watch the water above the letters and the sand below. A sudden change in color or grain can reveal a repair even when the numbers are gone.","Switch to After and view the whole picture. If one corner still catches your eye, choose Edit again and adjust just that part of the mask."]
+    ],
     questions: ["local","input","credits","restore"],
     links: ["replace-text-in-image","change-text-in-photo","edit-text-in-meme","edit-text-in-jpg"]
   },

@@ -148,19 +148,15 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .reveal>b{font-size:12px;top:12px;left:12px}
 .et-design .cases article h3{margin-top:20px}
 .et-design .cases p,.et-design .et-steps p{font-size:15.5px}
-.et-design .tips{margin-top:44px;position:relative;display:flex;align-items:center;min-height:370px}
-.et-design .tips>div{width:43%}
 .et-design details{border-bottom:1px solid var(--line)}
 .et-design summary{list-style:none;display:flex;align-items:center;gap:13px;font-size:19px;font-weight:660;letter-spacing:-.027em;padding:21px 0;line-height:1.3}
 .et-design summary::-webkit-details-marker{display:none}
 .et-design summary svg{flex-shrink:0}
 .et-design summary svg+svg{margin-left:auto}
-.et-design summary:hover,.et-design .tips details[open] summary{color:var(--blue)}
+.et-design summary:hover{color:var(--blue)}
 .et-design details[open] summary svg+svg{transform:rotate(180deg)}
-.et-design .guidecopy{padding:0 0 22px 34px;font-size:15px}
-.et-design .guidecopy p+p{margin-top:10px}
-.et-design .zoom{position:absolute;right:0;top:50%;width:50%;transform:translateY(-50%);text-align:center}
-.et-design .zoom>div{border-radius:18px;overflow:hidden;aspect-ratio:1.8;position:relative;background:#edf1fa}
+.et-design .zoom{text-align:center}
+.et-design .zoom>div{overflow:hidden;aspect-ratio:1.8;position:relative;background:#edf1fa}
 .et-design .zoom img{width:100%;height:100%;object-fit:cover;transform:scale(1.85);transform-origin:50% 37%}
 .et-design .zoom span{position:absolute;border:2px solid white;width:18%;aspect-ratio:1;top:17%;left:62%;border-radius:50%;box-shadow:0 0 0 2px #2852ed,0 0 0 600px #10183630}
 .et-design .z1 span{top:37%;left:70%}
@@ -196,7 +192,6 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .et-caption{font-size:13px}
 .et-design .et-steps h3{font-size:20px}
 .et-design .description>p{font-size:15px}
-.et-design .tips>div{width:46%}
 .et-design .sea,.et-design .exhibit{padding:6% 4%}
 .et-design .cardArt{width:92%}
 .et-design .end img{top:25%}
@@ -222,10 +217,6 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .feature .link{margin-top:12px}
 .et-design .kicker{margin-bottom:10px}
 .et-design .exhibit{gap:15px}
-.et-design .tips{margin-top:16px}
-.et-design .tips>div{width:100%}
-.et-design .zoom{position:static;transform:none;width:100%;margin:0 auto 18px}
-.et-design .guidecopy{padding:0 0 16px}
 .et-design .et-faq{gap:27px}
 .et-design .et-faq .link{margin-top:12px}
 .et-design .et-faq details:first-child summary{padding-top:20px}
@@ -279,15 +270,12 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .end{padding-block:35px}
 .et-design .center .link{font-size:15px}
 .et-design .et-faq .link{font-size:15px}
-.et-design .tips summary{gap:9px}
 }
 @media(prefers-reduced-motion:reduce){
 .et-design *{transition:none!important}
 }
 .et-design .sea .outlined{top:27%;height:17%;left:28%;width:48%}
 .et-design .note{border:0}
-.et-design .note summary{color:var(--blue);font-size:15px;justify-content:start;gap:6px;padding:14px 0 0}
-.et-design .note[open] svg{transform:rotate(180deg)}
 .et-design .note h4{margin:14px 0 0}
 .et-design .note p{margin-top:8px}
 .et-design #tips .zoom img{display:block}
@@ -320,7 +308,7 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design .chips button{padding:8px 20px}
 .et-design .et-steps .drawing{background:#e3ebff}
 .et-design .reveal{aspect-ratio:1.5}
-.et-design .guidecopy .link,.et-design .cases .link{margin-top:12px}
+.et-design .rm-body .link,.et-design .cases .link{margin-top:12px}
 .et-design .cases .link{font-size:14px}
 .et-design .zoom>div{aspect-ratio:1.65}
 .et-design .z0 img{transform:scale(1.65);transform-origin:50% 56%}
@@ -346,7 +334,6 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 @media(min-width:801px){
 .et-design #examples{grid-template-columns:33% 1fr;column-gap:6%}
 .et-design .feature{column-gap:6.5%}
-.et-design .tips{min-height:405px}
 .et-design .feature .description>p{font-size:15.75px;line-height:1.65}
 .et-design .feature .description h2{font-size:clamp(32px,2.85vw,42px)}
 }
@@ -389,8 +376,9 @@ main.shell.et-page{max-width:none;width:100%;padding:0}
 .et-design #tips h2 em{white-space:nowrap}
 @media(min-width:1001px){
 .et-design .cases article{display:flex;flex-direction:column}
-.et-design .cases article>p{flex:1}
-.et-design .cases:has(.note[open]) article>p{flex:0 auto}
+.et-design .cases .note{display:flex;flex-direction:column;flex:1}
+.et-design .cases .note h4{padding-top:14px;border-top:1px solid var(--line)}
+.et-design .cases .note button{margin-top:auto;align-self:flex-start;padding-top:14px}
 }
 @media(max-width:600px){
 .et-design #et-switch button{font-size:12px}

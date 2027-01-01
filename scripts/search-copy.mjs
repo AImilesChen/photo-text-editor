@@ -27,12 +27,11 @@ export const searchCopy={
   tip:'Replace multiple words without losing alignment'
  },
  '/remove-text-from-image':{
-  checks:["To remove unwanted text beside a frame, keep the straight edge outside the selection in the image text remover.","Check the repair in the image text remover from both sides of the old line. A change in grain can stand out even when the lettering is gone."],
   term:'Image Text Remover',title:'Image Text Remover | Remove Unwanted Text From Photos',
   action:'remove text from an image',support:'remove unwanted text',
   lead:'Select the words in the image text remover and preview the repaired background.',
   lesson:'Use the image text remover on a sale sign while keeping the store name intact.',
-  detail:'The image text remover needs a clean edge to sample. On sand, leave a narrow strip of untouched grain between the last digit and the waterline.',
+  detail:'The image text remover needs a clean edge to sample. Zoom in on the bottom right and follow the shoreline past the last digit. Look for a continuous curve with no abrupt change in color.',
   diagnosis:'If the image text remover leaves a dark fringe, look for a shadow outside your selection. If part of the horizon disappears, narrow the mask.',
   scenario:['Can the image text remover recover a detail hidden behind a word?',
    'Only approximately. The image text remover uses nearby colors and textures to fill the gap. If a letter covers a unique face or logo, look for the original photo before you publish.'],
@@ -41,7 +40,7 @@ export const searchCopy={
   meta:'Remove unwanted text from a photo, screenshot or poster. Select one or more lines with the image text remover and preview the repaired background for free.',
   heading:'Image text remover for dates and labels',
   practice:'Use the image text remover to erase a date from a poster or clear a label on a bottle. In Photo Text Editor, tap each unwanted line once and choose Remove Text. Compare the repaired area with the untouched surface beside it.',
-  tip:'How to remove unwanted text near a border'
+  tip:'How to remove unwanted text cleanly'
  },
  '/translate-text-in-image':{
   h1:'Image Translation <em>Editor</em>',

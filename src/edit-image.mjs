@@ -7,7 +7,6 @@ const scenes=[
  ['card','Clara','Sophie',20],
  ['cafe','Oat latte','Iced oat latte',14]
 ]
-all('.note').forEach(d=>d.ontoggle=()=>{if(d.open)all('.note').forEach(x=>{if(x!==d)x.open=false})})
 const slider=$('#et-compare input')
 slider.oninput=()=>{
  $('#et-compare').style.setProperty('--v',slider.value+'%')
@@ -41,11 +40,6 @@ all('.reveal').forEach(btn=>btn.onclick=()=>{
  const on=btn.getAttribute('aria-pressed')!=='true'
  btn.setAttribute('aria-pressed',on);btn.querySelector('b').textContent=on?'After':'Before'
  btn.querySelector('strong').textContent=on?'Show before':'Show after'
-})
-all('.tips summary').forEach(s=>s.onclick=e=>{
- e.preventDefault()
- if(!s.parentNode.open){all(".tips details").forEach(d=>d.open=d===s.parentNode)
- if(matchMedia('(max-width:800px)').matches && s.getBoundingClientRect().top<document.querySelector('#site-head').offsetHeight) s.scrollIntoView({block:'start'})}
 })
 document.querySelector('#drop').addEventListener('click',e=>{
  if(!e.target.closest('button'))document.querySelector('#drop .upload').click()

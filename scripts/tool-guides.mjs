@@ -23,9 +23,6 @@ const lessons={
  tracking:['Use spacing to balance a line',
   'Take a look at the gaps between the letters in the original. Wide spacing in a short heading can be a deliberate part of the design. If the new line has more characters, try narrowing those gaps a little while preserving the height of the letters.',
   'Adjust Spacing in small steps. If you don’t see it, open Type & position under Advanced settings. Watch the closest pair of letters as you go. Stop when their strokes begin to touch. Try a line break if needed.'],
- removal:['Check for faint outlines',
-  'After removal, the area around the letters can still show a pale shadow or a dark outline. Drag the divider over the old text and look at the ends of each stroke. Check the new background at normal size as well as close up.',
-  'Choose Edit again if an outline remains. Open Selection & mask in Advanced settings and brush over the missing edge. Keep the mask away from nearby details, then choose Remove Text to preview the repair again.'],
  layers:['Inspect the repair on its own',
   'A thin shadow, a glow or a second outline may extend beyond the obvious shapes. If a ghost of the old word remains, open the result and choose Background. Check whether the mark is present even with the new lettering out of the way.',
   'Go back to the selection to correct missing edges. Include the faint outlines in the mask and protect details that belong to the picture. A clean repair suggests a spacing or weight issue instead.'],
@@ -71,6 +68,7 @@ export function expandGuide(html,path,tools){
   return `<a href="${t.path}"><strong>${escape(t.name)} <span aria-hidden="true">↗</span></strong>${escape(t.summary)}</a>`
  }).join('')
  const controls=notes.map((key,i)=>{
+  if(Array.isArray(key))return item(key)
   const [heading,intro,steps]=lessons[key]
   const example=i===0?profile.checks?.[0]:i===notes.length-1?profile.checks?.[1]:null
   return item([heading,example||intro,steps])
