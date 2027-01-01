@@ -60,7 +60,7 @@ try{
   await page.waitForSelector('#gallery:visible')
   assert.ok(await page.locator('.result-thumb').count())
   if(['jpeg','png'].includes(t.mode)){
-   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('.card-download').first().click()])
+   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#download').first().click()])
    const result=await sharp(await file.path()).metadata()
    assert.deepEqual([result.format,result.width,result.height],[t.mode,sample.width,sample.height])
   }

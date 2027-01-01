@@ -83,7 +83,6 @@ try{
    })
    await page.locator('#image').screenshot({path:'.cache/record-'+(cloud?'fixture':'local')+'-'+view+'.png'})
   }
-  await page.click('#all-results')
   await page.locator('#result-cards').screenshot({path:'.cache/record-'+(cloud?'fixture':'local')+'.png'})
   console.log('Dark pixels left in the centre',residue)
   assert.ok(residue<50)
@@ -106,7 +105,6 @@ try{
     assert.ok(Math.abs(label.width-original[k].width)<=5)
    }
    assert.equal(result[1].gaps,original[1].gaps)
-   await page.click('#all-results')
   }
   assert.equal(calls,cloud?1:0)
   assert.deepEqual(errors,[])

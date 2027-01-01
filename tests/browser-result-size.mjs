@@ -77,7 +77,6 @@ try{
    assert.ok(visible.equals(pixels),'PNG matches After view')
    measurements.push(measure(pixels))
    if(cloud)await page.locator('#image').screenshot({path:'.cache/poster-result-'+i+'.png'})
-   await page.click('#all-results')
   }
   console.log('A–D',measurements)
   // The uppercase option has no descenders. Compare its cap height to

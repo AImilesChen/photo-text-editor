@@ -35,7 +35,8 @@ try{
   await p.waitForSelector('#scan-notice-0')
   const tool=path==='/'?'home':await p.getAttribute('#editor','data-tool')
   async function checkContent(){
-   for(const selector of ['h1',path==='/'?'#pv':'#et-guide','#faq','#site-foot']){
+   assert.equal(await p.isVisible('h1'),!await p.locator('#editor[data-results]').count(),path+' page title')
+   for(const selector of [path==='/'?'#pv':'#et-guide','#faq','#site-foot']){
     assert.ok(await p.isVisible(selector),path+' hidden '+selector)
    }
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow on '+path)
@@ -106,8 +107,20 @@ try{
   }
   await p.waitForSelector('#result:visible')
   await checkContent()
+  for(const width of [1280,901,768,375,320]){
+   await p.setViewportSize({width,height:820})
+   await checkContent()
+   const inside=await p.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect()
+    const box=rect('.workspace')
+    return ['#viewport','#download','#format','#download-all','#side','#again'].every(s=>{
+     const r=rect(s)
+     return !r.width||(r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1)
+    })&&(document.querySelector('#gallery').hidden||(innerWidth>900?rect('#gallery').left>=rect('#viewport').right:rect('#gallery').top>rect('#viewport').bottom))
+   })
+   assert.ok(inside,path+' result controls '+width)
+  }
   await p.setViewportSize({width:375,height:820})
-  await checkContent()
   if(tool==='remove'||tool==='home')await p.screenshot({path:out+tool+'-result.png'})
   if(tool==='remove'){
    await p.click('#site-head .hamb')
@@ -125,6 +138,8 @@ try{
   assert.equal(await p.inputValue('#format'),jpg?'jpeg':'png')
   if(tool==='remove'){
    assert.ok(await p.isHidden('#gallery'))
+   assert.equal(await p.inputValue('#compare'),'100')
+   await p.click('#compare-view')
    assert.equal(await p.inputValue('#compare'),'50')
    await p.click('#nav a[href="/remove-text-from-image"]')
    assert.ok(await p.isVisible('#result'))

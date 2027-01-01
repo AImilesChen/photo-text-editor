@@ -7,7 +7,11 @@
 <option value="browser">English</option><option value="local">Local multilingual OCR</option><option value="manual">Manual</option>
 </select><button id="retry"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg> Rescan</button></div>
 <button id="cancel" hidden>Cancel</button><a href="#edit" id="jump">Edit text ↓</a></div>
-</div></div>
+</div>
+<div class="result-views"><div class="switch"><button id="before">Before</button><button id="compare-view">Compare</button><button id="after" class="chosen">After</button><button id="clean">Background</button></div>
+<button id="side" aria-pressed="false">View side by side</button>
+<label hidden>Compare<input type="range" id="compare" min="0" max="100" value="100"></label></div>
+</div>
 <aside id="edit">
 <!--IDLE-->
 <div id="controls" hidden>
@@ -58,26 +62,23 @@
 <div id="change-list" hidden><div class="panelhead"><strong></strong><button id="clear-changes">Clear all</button></div><div id="change-rows"></div><button id="generate" class="btn primary w-full">Generate image</button></div>
 </div>
 <div id="result" hidden>
-<div class="panelhead"><h2>Your result</h2><p class="hint" id="dimensions"></p><button id="again"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 17 3l4 4L8 20l-5 1z"/></svg> Edit again</button></div>
-<div class="result-views"><div class="switch"><button id="before">Before</button><button id="compare-view">Compare</button><button id="after" class="chosen">After</button><button id="clean">Background</button></div>
-<button id="side" aria-pressed="false">View side by side</button>
-<label hidden>Compare<input type="range" id="compare" min="0" max="100" value="100"></label></div>
+<button id="again">← Back to editor</button>
+<div class="panelhead"><h2>Your result</h2><button id="start-over">New image</button></div>
+<div id="gallery" hidden><div id="result-cards" role="group" aria-label="Choose a version"></div></div>
+<p class="hint" id="dimensions"></p>
 <div id="result-changes"></div>
 <div class="exports"><label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
 <label id="quality-row" hidden>JPG quality (%)<input type="number" id="quality" min="10" max="100" value="92"></label>
-<button class="btn primary" id="download">Download PNG</button></div>
+<button class="btn primary" id="download">Download PNG</button>
+<button id="download-all" hidden>Download all</button></div>
 </div></aside></div>
 <section id="results-page" aria-labelledby="results-heading" hidden>
-<div class="results-top"><button id="return-edit">← Back to editor</button><button id="drafts">Drafts</button></div>
-<h2 id="results-heading" tabindex="-1">Results</h2>
+
+<h2 id="results-heading" tabindex="-1">Generating…</h2>
 <div id="render-task" role="status">
  <div class="task-head"><span id="render-label">Preparing image…</span><span id="render-count"></span></div>
  <div class="progress-track"><progress id="render-progress" aria-label="Generation progress"></progress></div>
  <button id="cancel-render">Cancel</button>
-</div>
-<div id="gallery" hidden>
- <div id="result-cards"></div>
- <div class="gallery-actions"><button id="start-over">New image</button><button id="download-all" class="btn primary">Download all</button></div>
 </div>
 </section>
 <div class="editor-reset"><button id="clear">← Clear image</button><button id="finish">← New image</button><span>Local editing</span></div>

@@ -72,7 +72,8 @@ try{
  r.versions=await p.locator('.result-thumb').evaluateAll(v=>v.map(el=>el.title))
  const hashes=[]
  for(let n=0;n<r.versions.length;n++){
- const [file]=await Promise.all([p.waitForEvent('download'),p.locator('.card-download').nth(n).click()])
+ await p.locator('.result-thumb').nth(n).click()
+ const [file]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
  const f=output+i+'-'+'ABCD'[n]+'.png'
  const local=await file.path()
  const {width,height}=await sharp(local).metadata()

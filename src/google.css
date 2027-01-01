@@ -24,6 +24,9 @@
 dialog.pte-download{width:min(92vw,425px);padding:28px;border:1px solid #d6deef;border-radius:20px;color:#141b30;background:white;box-shadow:0 22px 90px #17275628}
 .pte-download::backdrop{background:#10193266}
 .pte-download h2{font-size:24px;margin:0 0 10px}
+.pte-download #pte-download-balance{font-weight:650;color:#344663}
+dialog.pte-download [value=clean]{font-size:clamp(13px,3.7vw,15px);line-height:1.35;text-wrap:balance}
+@media(max-width:460px){dialog.pte-download{padding:20px 15px}}
 .pte-download p{font-size:15px;line-height:1.55;margin:0 0 16px;color:#495771}
 .pte-download .btn{display:flex;align-items:center;justify-content:center;width:100%;border-radius:12px;padding:12px 8px;margin:8px 0 0;font-size:15px;min-height:46px;height:auto;white-space:normal}
 .pte-download .btn.primary{background:#244af3;color:white}
