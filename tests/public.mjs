@@ -91,7 +91,11 @@ try{
  assert.match(await p.innerText('#trial-note'),/3 free credits on sign-up/)
  assert.equal(await p.locator('header [data-info=privacy], #sn-resources').count(),0)
  assert.ok(await p.isVisible('footer a[href="/privacy-policy"]'))
- assert.equal(await p.getAttribute('#nav a[href="/#how-it-works"]','href'),'/#how-it-works')
+ for(const hash of ['#examples','#how-it-works']){
+  assert.equal(await p.locator('header a[href="/'+hash+'"]').count(),0)
+  assert.ok(await p.isVisible('footer a[href="/'+hash+'"]'))
+  assert.ok(await p.isVisible(hash))
+ }
  await p.setInputFiles('#file','lab/data/screenshot-0-img.png')
  await p.waitForSelector('#editor.editing')
  assert.ok(await p.isHidden('#controls'))

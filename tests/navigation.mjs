@@ -30,9 +30,9 @@ try{
   member=idx%2===0
   await p.goto(base+path)
   if(member)await p.waitForSelector('#login-avatar')
-  assert.deepEqual(await p.locator('#nav>.sn-toggle,#nav>a:not(.sn-start)').allTextContents(),['Tools','Examples','How it works','Pricing'])
+  assert.deepEqual(await p.locator('#nav>.sn-toggle,#nav>a:not(.sn-start)').allTextContents(),['Tools','Pricing'])
   assert.equal(await p.locator('#nav #sn-resources,header a[href="/#faq"],header [data-info="privacy"],header a[href="/privacy-policy"]').count(),0)
-  for(const href of ['/#faq','/#features','/how-to-edit-text-in-image','/privacy-policy']){
+  for(const href of ['/#examples','/#how-it-works','/#faq','/#features','/how-to-edit-text-in-image','/privacy-policy']){
    assert.equal(await p.locator('footer a[href="'+href+'"]').count(),1)
   }
   for(const selector of ['.sn-grid a','.sn-column a']){
@@ -64,7 +64,7 @@ try{
    }else if(width===390||width===320){
     await p.click('.hamb')
     assert.ok(await p.isHidden('#sn-tools'))
-    assert.ok(await p.isVisible('#nav a[href="/#how-it-works"]'))
+    assert.ok(await p.isVisible('#nav a[href="/pricing"]'))
     if(!idx&&width===390)await shot('mobile')
     await p.click('[aria-controls="sn-tools"]')
     await p.waitForSelector('#sn-tools:visible')
@@ -73,10 +73,16 @@ try{
     await p.waitForSelector('.sn-g2 a:visible')
     await p.click('.sn-g0 button')
     assert.ok(await p.isHidden('.sn-g2 a'))
-    await p.click('#nav a[href="/#how-it-works"]')
-    await p.waitForURL(base+'/#how-it-works')
+    await p.click('#nav a[href="/pricing"]')
+    await p.waitForURL(base+'/pricing')
     assert.ok(await p.isHidden('#nav'))
-    await p.waitForSelector('#how-it-works')
+    if(!idx){
+     const hash=width===390?'#examples':'#how-it-works'
+     await p.click('[aria-controls="sn-foot3"]')
+     await p.click('footer a[href="/'+hash+'"]')
+     await p.waitForURL(base+'/'+hash)
+     await p.waitForSelector(hash)
+    }
     await p.goto(base+path)
     if(member)await p.waitForSelector('#login-avatar')
     await p.click('[aria-controls="sn-foot1"]')

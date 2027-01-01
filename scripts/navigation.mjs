@@ -28,7 +28,7 @@ const groups=[
 ['Photos &amp; designs',[['Change text in photo','change-text-in-photo','photo'],['Edit screenshot text','edit-text-in-screenshot','screen'],['Edit poster text','edit-text-in-poster','poster'],['Edit product image text','edit-text-in-product-image','box'],['Edit a price','edit-price-in-image','tag']]],
 ['More tools',[['Edit text in JPG','edit-text-in-jpg','jpg'],['Edit text in PNG','edit-text-in-png','png'],['Fix AI image text','fix-text-in-ai-image','ai'],['Edit meme text','edit-text-in-meme','meme']]],
 ]
-const resources=['Resources',[['All tools','tools'],['Pricing','pricing'],['How it works','#how-it-works'],['Features','#features'],['Editing guide','how-to-edit-text-in-image'],['FAQ','#faq']]]
+const resources=['Resources',[['All tools','tools'],['Pricing','pricing'],['Examples','#examples'],['How it works','#how-it-works'],['Features','#features'],['Editing guide','how-to-edit-text-in-image'],['FAQ','#faq']]]
 const slugs=groups.flatMap(([,list])=>list.map(([,slug])=>'/'+slug))
 if(new Set(slugs).size!==tools.length||!tools.every(t=>slugs.includes(t.path)))throw Error('Incomplete tool navigation')
 const brand='<a class="sn-brand" href="/"><img src="/assets/icon.svg" width="36" height="36" alt="">Photo Text Editor</a>'
@@ -50,8 +50,6 @@ function header(editor){
  <div class="sn-panel" id="sn-tools" hidden><div class="sn-grid">${groups.map(group).join('')}</div>
  <div class="sn-strip"><a href="/tools">${i('grid',17)}View all 14 tools ${i('right',17)}</a>
  <div class="sn-art" aria-hidden="true"><span>✦</span>${['edit-text-in-poster','change-text-in-photo','match-font-in-image'].map(slug=>'<img alt="" width="54" height="62" src="/assets/tool-'+slug+'.webp">').join('')}<b>✦</b></div></div></div>
- <a href="/#examples">Examples</a>
- <a href="/#how-it-works">How it works</a>
  <a href="/pricing">Pricing</a>
  <button class="sn-member" id="sn-logout">${i('logout')}Sign out</button>${start}
  </nav>
