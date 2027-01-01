@@ -1,31 +1,27 @@
 const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s))
 const header=$('#site-head'),nav=$('#nav'),burger=header.querySelector('.hamb'),shade=$('.sn-shade')
 const mobile=matchMedia('(max-width:980px)'),small=matchMedia('(max-width:700px)')
-const toggle=$('.sn-toggle'),tools=$('#sn-tools'),categories=all('.sn-category')
+const toggles=all('#nav .sn-toggle')
+const panel=b=>document.getElementById(b.getAttribute('aria-controls'))
 const expanded=b=>b.getAttribute('aria-expanded')==='true'
 const set=(b,on)=>b.setAttribute('aria-expanded',String(on))
-let timer,hovered=false
-function show(on){
+let timer,hovered,active
+function show(button=null){
  clearTimeout(timer)
- hovered=false
- if(on&&$('#login-avatar')?.getAttribute('aria-expanded')==='true')$('#login-avatar').click()
- set(toggle,on)
- tools.hidden=!on
- if(!on&&mobile.matches)categories.forEach(b=>set(b,false))
+ hovered=null
+ if(button&&$('#login-avatar')?.getAttribute('aria-expanded')==='true')$('#login-avatar').click()
+ active=button
+ for(const b of toggles){
+  set(b,b===active)
+  panel(b).hidden=b!==active
+ }
 }
 function drawer(on){
  set(burger,on)
  nav.classList.toggle('sn-visible',on)
  shade.hidden=!on
- show(false)
+ show()
  if(on)nav.scrollTop=0
-}
-function responsive(){
- drawer(false)
- for(const b of categories){
-  b.disabled=!mobile.matches
-  set(b,!mobile.matches)
- }
 }
 function footer(){
  for(const b of all('.sn-column button')){
@@ -35,33 +31,32 @@ function footer(){
  }
 }
 burger.onclick=()=>drawer(!expanded(burger))
-toggle.onclick=()=>show(!expanded(toggle)||hovered)
-toggle.onpointerenter=e=>{
- if(e.pointerType==='mouse'&&!mobile.matches&&!expanded(toggle)){
+for(const toggle of toggles){
+ toggle.onclick=()=>show((!expanded(toggle)||hovered===toggle)?toggle:null)
+ panel(toggle).onpointerenter=()=>clearTimeout(timer)
+ toggle.onpointerenter=e=>{
   clearTimeout(timer)
-  timer=setTimeout(()=>{show(true);hovered=true},180)
+  if(e.pointerType==='mouse'&&!mobile.matches&&!expanded(toggle)){
+   timer=setTimeout(()=>{show(toggle);hovered=toggle},160)
+  }
+ }
+ toggle.onpointerleave=()=>{clearTimeout(timer);hovered=null}
+ toggle.onkeydown=e=>{
+  if(e.key!=='ArrowDown')return
+  e.preventDefault()
+  show(toggle)
+  panel(toggle).querySelector('a').focus()
  }
 }
-toggle.onpointerleave=()=>{clearTimeout(timer);hovered=false}
-toggle.onkeydown=e=>{
- if(e.key!=='ArrowDown')return
- e.preventDefault()
- show(true)
- tools.querySelector(mobile.matches?'.sn-category':'a').focus()
+// Allow diagonal travel from a trigger to the links across its panel.
+function scheduleClose(e){
+ if(e.pointerType!=='mouse'||mobile.matches)return
+ clearTimeout(timer)
+ if(active)timer=setTimeout(()=>show(),180)
 }
-header.onpointerleave=e=>{
- if(e.pointerType==='mouse'&&!mobile.matches&&expanded(toggle)){
-  timer=setTimeout(()=>show(false),180)
- }
-}
+header.onpointerleave=scheduleClose
 header.onpointerenter=()=>clearTimeout(timer)
-for(const link of all('#nav>a,.sn-actions,.sn-brand')){
- link.addEventListener('pointerenter',e=>{if(!mobile.matches&&e.pointerType==='mouse')show(false)})
-}
-for(const b of categories)b.onclick=()=>{
- const on=!expanded(b)
- categories.forEach(c=>set(c,on&&b===c))
-}
+for(const link of all('#nav>a,.sn-actions,.sn-brand'))link.addEventListener('pointerenter',scheduleClose)
 $('#sn-logout').onclick=()=>$('#login-signout')?.click()
 $('#sn-top').onclick=()=>{scrollTo(0,0);$('.sn-brand').focus({preventScroll:true})}
 document.addEventListener('click',e=>{
@@ -70,7 +65,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(expanded(burger)){drawer(false);burger.focus()}
-  else if(expanded(toggle)){show(false);toggle.focus()}
+  else if(active){const button=active;show();button.focus()}
  }
  if(e.key==='Tab'&&expanded(burger)){
   const links=Array.from(nav.querySelectorAll('button:not(:disabled),a')).filter(a=>a.getClientRects().length)
@@ -81,9 +76,9 @@ document.addEventListener('keydown',e=>{
   }
  }
 })
-nav.addEventListener('focusin',e=>{if(!mobile.matches&&e.target!==toggle&&!tools.contains(e.target))show(false)})
+nav.addEventListener('focusin',e=>{if(!mobile.matches&&active&&e.target!==active&&!panel(active).contains(e.target))show()})
 header.addEventListener('focusout',e=>{if(e.relatedTarget&&!header.contains(e.relatedTarget))drawer(false)})
-document.addEventListener('wheel',e=>{if(!mobile.matches&&!e.target.closest('.sn-panel'))show(false)},{passive:true})
+document.addEventListener('wheel',e=>{if(!mobile.matches&&!e.target.closest('.sn-panel'))show()},{passive:true})
 // Keep an in-progress image available when leaving the editor for another tool.
 header.addEventListener('click',protectDraft,true)
 $('#site-foot').addEventListener('click',protectDraft,true)
@@ -95,10 +90,10 @@ function protectDraft(e){
  a.rel='noopener'
 }
 for(const a of nav.querySelectorAll('a'))if(a.pathname===location.pathname&&!a.hash)a.setAttribute('aria-current','page')
-mobile.addEventListener('change',responsive)
+mobile.addEventListener('change',()=>drawer(false))
 small.addEventListener('change',footer)
 window.addEventListener('pageshow',()=>drawer(false))
-responsive()
+drawer(false)
 footer()
 
 async function service(path,body){

@@ -30,18 +30,28 @@ try{
   member=idx%2===0
   await p.goto(base+path)
   if(member)await p.waitForSelector('#login-avatar')
-  assert.deepEqual(await p.locator('#nav>.sn-toggle,#nav>a:not(.sn-start)').allTextContents(),['Tools','Pricing'])
+  assert.deepEqual(await p.locator('#nav>.sn-toggle,#nav>a:not(.sn-start)').allTextContents(),['Edit Text','Remove Text','More Tools','Pricing'])
   assert.equal(await p.locator('#nav #sn-resources,header a[href="/#faq"],header [data-info="privacy"],header a[href="/privacy-policy"]').count(),0)
   for(const href of ['/#examples','/#how-it-works','/#faq','/#features','/how-to-edit-text-in-image','/privacy-policy']){
    assert.equal(await p.locator('footer a[href="'+href+'"]').count(),1)
   }
-  for(const selector of ['.sn-grid a','.sn-column a']){
+  assert.equal(await p.locator('#nav>a[href="/remove-text-from-image"]').count(),1)
+  assert.equal(await p.locator('#sn-tools .sn-group a').count(),8)
+  assert.equal(await p.locator('#sn-more a').count(),5)
+  for(const selector of ['#nav a:not(.sn-start)','.sn-column a']){
    const paths=await p.locator(selector).evaluateAll(nodes=>nodes.map(a=>a.pathname))
-   assert.ok(tools.every(t=>paths.includes(t.path)),selector)
+   assert.ok(tools.every(t=>paths.filter(path=>path===t.path).length===1),selector)
   }
-  for(const width of [1366,1024,981,768,390,320]){
+  for(const width of [1366,1161,1024,981,768,390,320]){
    await size(width)
+   if(width>980){
+    const [logo,main,actions]=await Promise.all(['#site-head .sn-brand','#nav','.sn-actions'].map(sel=>p.locator(sel).boundingBox()))
+    assert.equal((await p.locator('#site-head').boundingBox()).height,68)
+    assert.ok(logo.x+logo.width<main.x&&main.x+main.width<actions.x,'menu collision at '+width)
+    if(width>=1161)assert.ok(Math.abs(main.x+main.width/2-width/2)<2,'menu off centre '+width)
+   }
    if(width===1366){
+    if(!idx)await shot('header')
     await p.click('[aria-controls="sn-tools"]')
     await p.waitForSelector('#sn-tools:visible')
     if(!idx)await shot('tools')
@@ -52,7 +62,12 @@ try{
     await p.waitForSelector('#sn-tools a:focus')
     await p.keyboard.press('Escape')
     assert.ok(await p.isHidden('#sn-tools'))
-    if(!idx)await shot('header')
+    await p.focus('[aria-controls="sn-more"]')
+    await p.keyboard.press('ArrowDown')
+    await p.waitForSelector('#sn-more a:focus')
+    if(!idx)await shot('more')
+    await p.keyboard.press('Escape')
+    assert.ok(await p.isHidden('#sn-more'))
     if(member){
      await p.click('#login-avatar')
      await p.waitForSelector('#login-menu:visible')
@@ -68,11 +83,11 @@ try{
     if(!idx&&width===390)await shot('mobile')
     await p.click('[aria-controls="sn-tools"]')
     await p.waitForSelector('#sn-tools:visible')
-    assert.equal(await p.locator('.sn-category[aria-expanded=true]').count(),0)
-    await p.click('.sn-g2 button')
-    await p.waitForSelector('.sn-g2 a:visible')
-    await p.click('.sn-g0 button')
-    assert.ok(await p.isHidden('.sn-g2 a'))
+    if(!idx&&width===390)await shot('mobile-edit')
+    await p.click('[aria-controls="sn-more"]')
+    await p.waitForSelector('#sn-more a:visible')
+    assert.ok(await p.isHidden('#sn-tools'))
+    assert.ok(await p.evaluate(()=>document.querySelector('#nav').scrollWidth<=document.querySelector('#nav').clientWidth))
     await p.click('#nav a[href="/pricing"]')
     await p.waitForURL(base+'/pricing')
     assert.ok(await p.isHidden('#nav'))
@@ -91,6 +106,21 @@ try{
     if(!idx&&width===390)await shot('mobile-footer')
     await p.click('#sn-top')
    }
+  }
+  if(!idx){
+   await size(1366)
+   await p.hover('[aria-controls="sn-tools"]')
+   await p.waitForSelector('#sn-tools:visible')
+   await p.hover('#nav>a[href="/remove-text-from-image"]')
+   await p.hover('#sn-tools a[href="/edit-text-in-poster"]')
+   await p.waitForTimeout(220)
+   assert.ok(await p.isVisible('#sn-tools'),'diagonal pointer movement closed the panel')
+   await p.hover('[aria-controls="sn-more"]')
+   await p.waitForSelector('#sn-more:visible')
+   assert.ok(await p.isHidden('#sn-tools'))
+   await p.click('#nav>a[href="/remove-text-from-image"]')
+   await p.waitForURL(base+'/remove-text-from-image')
+   await p.waitForSelector('#nav>a[aria-current="page"][href="/remove-text-from-image"]')
   }
   console.log(path,'OK')
  }

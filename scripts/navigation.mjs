@@ -36,9 +36,19 @@ const link=([label,slug])=>'<a href="/'+slug+'">'+label+'</a>'
 function control(id,label,cls=''){
  return '<button type="button" aria-controls="'+id+'" aria-expanded="false" class="'+cls+'">'+label+i('down',15)+'</button>'
 }
-function group([title,list],n){
- const links=list.map(([label,slug,key])=>link(['<span class="sn-icon">'+i(key)+'</span>'+label,slug])).join('')
- return '<div class="sn-group sn-g'+n+'">'+control('sn-cat'+n,title+'<small>'+list.length+'</small>','sn-category')+'<div id="sn-cat'+n+'">'+links+'</div></div>'
+const byKey=new Map(groups.flatMap(([,rows])=>rows.map(row=>[row[2],row])))
+const editGroups=[
+ ['Text &amp; photos',['edit','replace','photo','screen']],
+ ['Designs &amp; products',['poster','meme','box','tag']]
+]
+const moreKeys=['font','languages','ai','jpg','png']
+const mainKeys=[...editGroups.flatMap(([,keys])=>keys),'erase',...moreKeys]
+if(mainKeys.length!==tools.length||new Set(mainKeys).size!==tools.length||mainKeys.some(key=>!byKey.has(key)))throw Error('Invalid header tool groups')
+function toolLinks(keys){
+ return keys.map(key=>{
+  const [label,slug]=byKey.get(key)
+  return link(['<span class="sn-icon">'+i(key)+'</span>'+label,slug])
+ }).join('')
 }
 function header(editor){
  const start='<a class="sn-start" href="'+(editor?'#editor':'/#editor')+'">Get started</a>'
@@ -46,10 +56,13 @@ function header(editor){
  ${brand}
  <nav id="nav" aria-label="Main">
  <div class="sn-member"><a href="/history">${i('history')}History</a><a href="/account">${i('account')}My account</a></div>
- ${control('sn-tools','Tools','sn-toggle')}
- <div class="sn-panel" id="sn-tools" hidden><div class="sn-grid">${groups.map(group).join('')}</div>
+ ${control('sn-tools','Edit Text','sn-toggle')}
+ <div class="sn-panel" id="sn-tools" hidden><div class="sn-grid">${editGroups.map(([title,keys])=>'<div class="sn-group"><div class="sn-label">'+title+'</div>'+toolLinks(keys)+'</div>').join('')}</div>
  <div class="sn-strip"><a href="/tools">${i('grid',17)}View all 14 tools ${i('right',17)}</a>
  <div class="sn-art" aria-hidden="true"><span>✦</span>${['edit-text-in-poster','change-text-in-photo','match-font-in-image'].map(slug=>'<img alt="" width="54" height="62" src="/assets/tool-'+slug+'.webp">').join('')}<b>✦</b></div></div></div>
+ ${link(['Remove Text',byKey.get('erase')[1]])}
+ ${control('sn-more','More Tools','sn-toggle')}
+ <div class="sn-panel" id="sn-more" hidden><div class="sn-group">${toolLinks(moreKeys)}</div></div>
  <a href="/pricing">Pricing</a>
  <button class="sn-member" id="sn-logout">${i('logout')}Sign out</button>${start}
  </nav>
